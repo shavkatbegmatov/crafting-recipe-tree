@@ -56,6 +56,10 @@ public class SecurityConfig {
                 .requestMatchers("/api/inventory/**").authenticated()
                 // Foydalanuvchining o'yin kontraktlari — autentifikatsiya shart (GET ham).
                 .requestMatchers("/api/contracts/**").authenticated()
+                // Market narxlari: recorder JWT emas, X-Market-Token bilan yuboradi — token
+                // MarketController'da tekshiriladi. O'qish — faqat kirgan foydalanuvchilar uchun.
+                .requestMatchers(HttpMethod.POST, "/api/market/snapshots").permitAll()
+                .requestMatchers("/api/market/**").authenticated()
                 // Public endpoints
                 .requestMatchers(HttpMethod.GET, "/api/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/**").permitAll()

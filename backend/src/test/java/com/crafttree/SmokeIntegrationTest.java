@@ -76,4 +76,24 @@ class SmokeIntegrationTest {
                 Map.of("username", "nosuchuser", "password", "wrong"), String.class);
         assertThat(res.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
     }
+
+    @Test
+    void marketReadRequiresLogin() {
+        var res = rest.getForEntity("/api/market/bases", String.class);
+        assertThat(res.getStatusCode()).isIn(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void marketIngestRejectsMissingToken() {
+        var body = Map.of(
+                "baseId", "d1a00000-0000-4000-8000-000000000003",
+                "capturedAt", "2026-01-01T00:00:00Z",
+                "source", "capture",
+                "items", java.util.List.of(Map.of(
+                        "code", "Zircon",
+                        "asks", java.util.List.of(Map.of("price", 65.0)),
+                        "bids", java.util.List.of())));
+        var res = rest.postForEntity("/api/market/snapshots", body, String.class);
+        assertThat(res.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
 }

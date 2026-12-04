@@ -1,0 +1,301 @@
+"""ERZ market narxlari yozuvchisi.
+
+O'yinda market oynasi ochilganda server yuboradigan order kitobini (har item
+bo'yicha eng yaxshi sotish/xarid order'lari) passiv o'qib, vaqt bilan SQLite'ga
+saqlaydi.
+
+    python recorder.py run                      # jonli yozish (administrator)
+    python recorder.py pcap capture.pcapng      # pktmon yozuvidan import
+    python recorder.py latest [--base Dia]      # oxirgi narxlar
+    python recorder.py history Zircon           # item narx tarixi
+    python recorder.py export-csv prices.csv    # Excel uchun eksport
+    python recorder.py import-screenshot s.json # skrinshotdan o'qilgan narxlar
+    python recorder.py name-base <base_id> "Хаб «Диа»"
+    python recorder.py site-config --url https://api.erz-online.uz   # saytga ulash (token so'raladi)
+    python recorder.py sync                     # yuborilmaganlarini saytga yuborish
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import getpass
+import json
+import os
+import sys
+import time
+from datetime import datetime
+
+import erz_capture
+import market_db
+import site_sync
+from erz_protocol import ITEM_ID, find_market_messages
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DEFAULT_DB = os.path.join(HERE, 'data', 'market.sqlite3')
+BASES_FILE = os.path.join(HERE, 'bases.json')
+SITE_FILE = os.path.join(HERE, 'data', 'site.json')
+
+
+def load_bases() -> dict:
+    try:
+        with open(BASES_FILE, encoding='utf-8') as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return {}
+
+
+def save_bases(bases: dict):
+    with open(BASES_FILE, 'w', encoding='utf-8') as f:
+        json.dump(bases, f, ensure_ascii=False, indent=2)
+        f.write('\n')
+
+
+def open_db(path: str):
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    return market_db.connect(path)
+
+
+class Recorder:
+    def __init__(self, db, verbose=True, pusher=None):
+        self.db = db
+        self.bases = load_bases()
+        self.verbose = verbose
+        self.saved = 0
+        self.pusher = pusher
+
+    def on_binary(self, frame: bytes, ts: float):
+        for bases in find_market_messages(frame):
+            for bs in bases:
+                self.on_market(bs, ts)
+
+    def on_market(self, bs: dict, ts: float):
+        base_id, items = bs['base_id'], bs['items']
+        name = self.bases.get(base_id)
+        last = market_db.last_snapshot(self.db, base_id)
+        h = market_db.content_hash(items)
+        stamp = datetime.fromtimestamp(ts).strftime('%Y-%m-%d %H:%M:%S')
+        label = name or base_id
+        if last and last[2] == h:
+            if self.verbose:
+                print(f'[{stamp}] {label}: o\'zgarish yo\'q')
+            return
+        market_db.save_snapshot(self.db, unix=ts, base_id=base_id, base_name=name, items=items,
+                                source='capture')
+        self.saved += 1
+        n_orders = sum(len(i['asks']) + len(i['bids']) for i in items)
+        print(f'[{stamp}] {label}: {len(items)} item, {n_orders} order saqlandi')
+        if self.pusher:
+            self.pusher.notify()
+        if not name:
+            print(f'    Yangi baza. Nom berish: python recorder.py name-base {base_id} "Хаб ..."')
+
+
+def cmd_run(a):
+    db = open_db(a.db)
+    cfg = None if a.no_push else site_sync.load_config(SITE_FILE)
+    pusher = site_sync.Pusher(a.db, cfg) if cfg else None
+    rec = Recorder(db, pusher=pusher)
+    demux = erz_capture.Demux(a.server, rec.on_binary)
+    print(f'Yozish boshlandi (server {", ".join(a.server)}). O\'yinda market oynasini oching. To\'xtatish: Ctrl+C')
+    if pusher:
+        print(f'Saytga yuborish yoqilgan: {cfg["url"]}')
+        pusher.start()
+    try:
+        for pkt, ts in erz_capture.sniff(a.server):
+            demux.ip_packet(pkt, ts)
+    except PermissionError:
+        sys.exit('Administrator huquqi kerak (start-recorder.bat orqali ishga tushiring).')
+    except OSError as e:
+        if getattr(e, 'winerror', None) == 10013:
+            sys.exit('Administrator huquqi kerak (start-recorder.bat orqali ishga tushiring).')
+        raise
+    except KeyboardInterrupt:
+        pass
+    print(f'To\'xtatildi. Saqlangan snapshotlar: {rec.saved}')
+
+
+def cmd_pcap(a):
+    db = open_db(a.db)
+    rec = Recorder(db)
+    demux = erz_capture.Demux(a.server, rec.on_binary)
+    for f in a.files:
+        for pkt, ts in erz_capture.read_pcapng(f):
+            demux.ip_packet(pkt, ts)
+    print(f'Saqlangan snapshotlar: {rec.saved}')
+
+
+def _resolve_base(db, text: str | None):
+    if not text:
+        return None
+    rows = db.execute('SELECT DISTINCT base_id, base_name FROM snapshots').fetchall()
+    for bid, bname in rows:
+        if text.lower() in bid.lower() or (bname and text.lower() in bname.lower()):
+            return bid
+    sys.exit(f'Baza topilmadi: {text}')
+
+
+def cmd_latest(a):
+    db = open_db(a.db)
+    base = _resolve_base(db, a.base)
+    q = ('SELECT id, captured_at, base_id, base_name, source FROM snapshots s '
+         'WHERE captured_unix = (SELECT MAX(captured_unix) FROM snapshots WHERE base_id = s.base_id)')
+    params = ()
+    if base:
+        q += ' AND base_id = ?'
+        params = (base,)
+    for sid, at, bid, bname, src in db.execute(q, params).fetchall():
+        print(f'\n== {bname or bid}  ({at}, {src})')
+        print(f'{"item":<16}{"sotish (ask)":>14}{"xarid (bid)":>14}{"ask kg":>12}{"bid kg":>12}')
+        for code, ask, bid_p, av, bv in db.execute(
+                'SELECT item_code, best_ask, best_bid, ask_volume_kg, bid_volume_kg FROM best_prices '
+                'WHERE snapshot_id = ? ORDER BY item_id', (sid,)):
+            f = lambda v, d=2: '-' if v is None else f'{v:,.{d}f}'.replace(',', ' ')
+            print(f'{code:<16}{f(ask):>14}{f(bid_p):>14}{f(av, 0):>12}{f(bv, 0):>12}')
+
+
+def cmd_history(a):
+    db = open_db(a.db)
+    code = a.item
+    if code not in ITEM_ID:
+        matches = [k for k in ITEM_ID if k.lower().startswith(code.lower())]
+        if len(matches) != 1:
+            sys.exit(f'Item noaniq: {code}. Variantlar: {", ".join(matches) or "yo`q"}')
+        code = matches[0]
+    base = _resolve_base(db, a.base)
+    q = ('SELECT captured_at, COALESCE(base_name, base_id), source, best_ask, best_bid FROM best_prices '
+         'WHERE item_code = ?')
+    params = [code]
+    if base:
+        q += ' AND base_id = ?'
+        params.append(base)
+    print(f'{code} narx tarixi')
+    for at, bname, src, ask, bid in db.execute(q + ' ORDER BY captured_unix', params):
+        print(f'{at}  {bname:<22} {src:<10} ask {ask if ask is not None else "-":>10}  bid {bid if bid is not None else "-":>10}')
+
+
+def cmd_export(a):
+    db = open_db(a.db)
+    cols = ['captured_at', 'base_id', 'base_name', 'source', 'item_code', 'best_ask', 'best_bid',
+            'ask_volume_kg', 'bid_volume_kg']
+    with open(a.out, 'w', newline='', encoding='utf-8-sig') as f:
+        w = csv.writer(f)
+        w.writerow(cols)
+        n = 0
+        for row in db.execute(f'SELECT {", ".join(cols)} FROM best_prices ORDER BY captured_unix, item_id'):
+            w.writerow(row)
+            n += 1
+    print(f'{n} qator yozildi: {a.out}')
+
+
+def cmd_import_screenshot(a):
+    """JSON: {captured_at, base_id, base_name?, note?, prices: {ItemCode: [ask|null, bid|null]}}"""
+    db = open_db(a.db)
+    bases = load_bases()
+    for path in a.files:
+        with open(path, encoding='utf-8') as f:
+            d = json.load(f)
+        unix = datetime.fromisoformat(d['captured_at']).timestamp()
+        items = []
+        for code, (ask, bid) in d['prices'].items():
+            items.append({'item_id': ITEM_ID[code], 'item': code,
+                          'asks': [] if ask is None else [{'price': ask, 'amount_kg': None}],
+                          'bids': [] if bid is None else [{'price': bid, 'amount_kg': None}]})
+        dup = db.execute('SELECT 1 FROM snapshots WHERE base_id = ? AND captured_unix = ? AND source = ?',
+                         (d['base_id'], unix, 'screenshot')).fetchone()
+        if dup:
+            print(f'{path}: allaqachon bor, o\'tkazib yuborildi')
+            continue
+        market_db.save_snapshot(db, unix=unix, base_id=d['base_id'],
+                                base_name=d.get('base_name') or bases.get(d['base_id']),
+                                items=items, source='screenshot', note=d.get('note'))
+        print(f'{path}: {len(items)} item saqlandi ({d["captured_at"]})')
+
+
+def cmd_name_base(a):
+    bases = load_bases()
+    bases[a.base_id] = a.name
+    save_bases(bases)
+    db = open_db(a.db)
+    db.execute('UPDATE snapshots SET base_name = ? WHERE base_id = ?', (a.name, a.base_id))
+    db.commit()
+    print(f'{a.base_id} -> {a.name}')
+
+
+def cmd_site_config(a):
+    cfg = site_sync.load_config(SITE_FILE)
+    if not a.url and not a.token:
+        if cfg:
+            print(f'url:   {cfg["url"]}\ntoken: {site_sync.mask(cfg["token"])}')
+        else:
+            print('Sayt sozlanmagan. Misol: python recorder.py site-config --url https://api.erz-online.uz')
+        return
+    url = a.url or (cfg or {}).get('url')
+    if not url:
+        sys.exit('--url kerak')
+    token = (a.token or getpass.getpass('Saytdagi recorder tokeni (erzm_...): ')).strip()
+    if not token.startswith('erzm_'):
+        sys.exit('Token "erzm_" bilan boshlanishi kerak (saytda Market sahifasida yaratiladi).')
+    site_sync.save_config(SITE_FILE, url, token)
+    print(f'Saqlandi: {SITE_FILE}\nYuborilmagan snapshotlarni yuborish: python recorder.py sync')
+
+
+def cmd_sync(a):
+    cfg = site_sync.load_config(SITE_FILE)
+    if not cfg:
+        sys.exit('Avval saytni sozlang: python recorder.py site-config --url <manzil>')
+    db = open_db(a.db)
+    pending = len(site_sync.pending_ids(db))
+    print(f'{cfg["url"]} ga yuborilmagan snapshotlar: {pending}')
+    if not pending:
+        return
+    try:
+        sent, rejected = site_sync.sync_pending(db, cfg)
+    except site_sync.AuthError as e:
+        sys.exit(f'Token qabul qilinmadi: {e}')
+    except site_sync.RetryLater as e:
+        sys.exit(f'Sayt bilan aloqa yo\'q: {e}. Keyinroq qayta urinib ko\'ring.')
+    print(f'Yuborildi: {sent}, rad etildi: {rejected}, avval bor edi: {pending - sent - rejected}')
+
+
+def main():
+    if hasattr(sys.stdout, 'reconfigure'):
+        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    p = argparse.ArgumentParser(description='ERZ market narxlari yozuvchisi')
+    p.add_argument('--db', default=DEFAULT_DB, help='SQLite fayl yo\'li')
+    p.add_argument('--server', action='append', help='o\'yin serveri IP (bir necha marta berish mumkin)')
+    sub = p.add_subparsers(dest='cmd', required=True)
+    sp = sub.add_parser('run', help='jonli yozish')
+    sp.add_argument('--no-push', action='store_true', help='saytga yubormaslik')
+    sp.set_defaults(fn=cmd_run)
+    sp = sub.add_parser('pcap', help='pcapng fayldan import')
+    sp.add_argument('files', nargs='+')
+    sp.set_defaults(fn=cmd_pcap)
+    sp = sub.add_parser('latest', help='oxirgi narxlar')
+    sp.add_argument('--base')
+    sp.set_defaults(fn=cmd_latest)
+    sp = sub.add_parser('history', help='item narx tarixi')
+    sp.add_argument('item')
+    sp.add_argument('--base')
+    sp.set_defaults(fn=cmd_history)
+    sp = sub.add_parser('export-csv', help='CSV eksport')
+    sp.add_argument('out')
+    sp.set_defaults(fn=cmd_export)
+    sp = sub.add_parser('import-screenshot', help='skrinshot JSON import')
+    sp.add_argument('files', nargs='+')
+    sp.set_defaults(fn=cmd_import_screenshot)
+    sp = sub.add_parser('name-base', help='baza ID ga nom berish')
+    sp.add_argument('base_id')
+    sp.add_argument('name')
+    sp.set_defaults(fn=cmd_name_base)
+    sp = sub.add_parser('site-config', help='saytga ulash (url + token)')
+    sp.add_argument('--url', help='masalan https://api.erz-online.uz')
+    sp.add_argument('--token', help='berilmasa yashirin so\'raladi')
+    sp.set_defaults(fn=cmd_site_config)
+    sub.add_parser('sync', help='yuborilmaganlarini saytga yuborish').set_defaults(fn=cmd_sync)
+    a = p.parse_args()
+    a.server = tuple(a.server or erz_capture.DEFAULT_SERVERS)
+    a.fn(a)
+
+
+if __name__ == '__main__':
+    main()

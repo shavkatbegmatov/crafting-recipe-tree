@@ -1,8 +1,26 @@
 FROM maven:3.9-eclipse-temurin-17 AS build
 WORKDIR /app
+
+# Bog'liqliklar ALOHIDA qatlamda yuklanadi. Ilgari pom.xml va src birga ko'chirilardi:
+# har qanday kod o'zgarishi qatlamni bekor qilib, butun ~/.m2 ni Maven Central'dan
+# qaytadan yuklatardi va CI Central'ning rate-limit'iga (HTTP 429) uchrab yiqilgan.
+# Endi pom.xml o'zgarmaguncha bu qatlam CI'ning GHA keshidan (cache-to: type=gha,
+# mode=max) olinadi va Central'ga umuman murojaat qilinmaydi.
+#
+# Yuklash uchun manba kodsiz "quruq" build ishlatiladi: u real build'dagi plaginlar va
+# versiyalarni aynan o'zi hal qiladi. `dependency:go-offline` YAROQSIZ: 3.8.x plagini
+# tranzitiv bog'liqliklarda Spring Boot'ning dependencyManagement'ini e'tiborsiz
+# qoldiradi va boshqa versiyalarni yuklaydi (masalan spring-orm 6.2.5 o'rniga 6.2.4).
+# target o'chiriladi — quruq build'ning bo'sh jar'i keyingi build'ga aralashmasin.
+#
+# BuildKit cache mount (--mount=type=cache) ATAYLAB ishlatilmaydi: mount ichidagi
+# fayllar qatlamga kirmaydi, GHA keshi esa faqat qatlamlarni saqlaydi — CI'da har
+# safar yangi builder ko'tariladi va mount bo'sh bo'lib qolardi.
 COPY pom.xml .
+RUN mvn -B -q package -DskipTests -Dspring-boot.repackage.skip=true && rm -rf target
+
 COPY src ./src
-RUN mvn package -DskipTests -B
+RUN mvn -B package -DskipTests
 
 FROM eclipse-temurin:17-jre
 WORKDIR /app

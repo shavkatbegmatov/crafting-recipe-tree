@@ -1,0 +1,312 @@
+package com.crafttree.service;
+
+import com.crafttree.dto.*;
+import com.crafttree.entity.CraftItem;
+import com.crafttree.entity.MarketBase;
+import com.crafttree.entity.MarketSnapshot;
+import com.crafttree.entity.User;
+import com.crafttree.repository.CraftItemRepository;
+import com.crafttree.repository.MarketBaseRepository;
+import com.crafttree.repository.MarketSnapshotRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.*;
+
+/**
+ * ERZ market narxlari: recorder yuborgan snapshotlarni saqlash va sayt uchun o'qish.
+ * <p>
+ * Snapshot va hab — JPA; order'lar va har item bo'yicha eng yaxshi narxlar
+ * ({@code market_orders}, {@code market_prices}) esa ko'p qatorli bo'lgani uchun JDBC batch
+ * bilan yoziladi va agregat so'rovlar bilan o'qiladi.
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class MarketService {
+
+    /** Recorder soati biroz oldinda bo'lishi mumkin — kelajakdagi vaqtga shuncha ruxsat. */
+    static final Duration MAX_CLOCK_SKEW = Duration.ofMinutes(10);
+    static final Instant MIN_CAPTURED_AT = Instant.parse("2025-01-01T00:00:00Z");
+    static final int MAX_HISTORY_DAYS = 365;
+    static final int MAX_HISTORY_POINTS = 5000;
+    /** O'zgarish qaysi davr bo'yicha hisoblanadi. */
+    static final Duration CHANGE_WINDOW = Duration.ofHours(24);
+
+    private final MarketBaseRepository baseRepository;
+    private final MarketSnapshotRepository snapshotRepository;
+    private final CraftItemRepository craftItemRepository;
+    private final GameVersionService gameVersionService;
+    private final JdbcTemplate jdbc;
+
+    // ------------------------------------------------------------------ ingest
+
+    @Transactional
+    public MarketIngestResultDto ingest(User uploader, MarketIngestRequest req) {
+        validate(req);
+
+        Optional<MarketSnapshot> dup = snapshotRepository.findByBaseIdAndCapturedAtAndSource(
+                req.baseId(), req.capturedAt(), req.source());
+        if (dup.isPresent()) {
+            return new MarketIngestResultDto("duplicate", dup.get().getId());
+        }
+
+        String baseName = blankToNull(req.baseName());
+        MarketBase base = baseRepository.findById(req.baseId()).orElse(null);
+        if (base == null) {
+            base = baseRepository.saveAndFlush(MarketBase.builder().id(req.baseId()).name(baseName).build());
+        } else if (baseName != null && !baseName.equals(base.getName())) {
+            base.setName(baseName);
+        }
+
+        MarketSnapshot snapshot = snapshotRepository.saveAndFlush(MarketSnapshot.builder()
+                .base(base)
+                .capturedAt(req.capturedAt())
+                .source(req.source())
+                .uploadedBy(uploader)
+                .note(blankToNull(req.note()))
+                .build());
+
+        Long sid = snapshot.getId();
+        OffsetDateTime at = OffsetDateTime.ofInstant(req.capturedAt(), ZoneOffset.UTC);
+        List<Object[]> orderRows = new ArrayList<>();
+        List<Object[]> priceRows = new ArrayList<>();
+        for (MarketIngestRequest.Item item : req.items()) {
+            addOrders(orderRows, sid, item.code(), "ask", item.asks());
+            addOrders(orderRows, sid, item.code(), "bid", item.bids());
+            priceRows.add(new Object[]{
+                    sid, req.baseId(), at, item.code(), item.index(),
+                    bestPrice(item.asks(), true),
+                    bestPrice(item.bids(), false),
+                    volume(item.asks()),
+                    volume(item.bids())});
+        }
+        if (!orderRows.isEmpty()) {
+            jdbc.batchUpdate("INSERT INTO market_orders (snapshot_id, item_code, side, rank, price, amount_kg, owner, npc) "
+                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)", orderRows);
+        }
+        jdbc.batchUpdate("INSERT INTO market_prices (snapshot_id, base_id, captured_at, item_code, item_index, "
+                + "best_ask, best_bid, ask_volume_kg, bid_volume_kg) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", priceRows);
+
+        log.info("Market snapshot #{}: base={}, {} item, {} order ({}, {})", sid, req.baseId(),
+                req.items().size(), orderRows.size(), req.source(), uploader.getUsername());
+        return new MarketIngestResultDto("created", sid);
+    }
+
+    void validate(MarketIngestRequest req) {
+        Instant now = Instant.now();
+        if (req.capturedAt().isAfter(now.plus(MAX_CLOCK_SKEW)) || req.capturedAt().isBefore(MIN_CAPTURED_AT)) {
+            throw new IllegalArgumentException("capturedAt is out of range");
+        }
+        Set<String> codes = new HashSet<>();
+        for (MarketIngestRequest.Item item : req.items()) {
+            if (!codes.add(item.code())) {
+                throw new IllegalArgumentException("Duplicate item code: " + item.code());
+            }
+            if (item.asks().isEmpty() && item.bids().isEmpty()) {
+                throw new IllegalArgumentException("Item has no orders: " + item.code());
+            }
+        }
+    }
+
+    private static void addOrders(List<Object[]> rows, Long sid, String code, String side,
+                                  List<MarketIngestRequest.Order> orders) {
+        for (int rank = 0; rank < orders.size(); rank++) {
+            MarketIngestRequest.Order o = orders.get(rank);
+            rows.add(new Object[]{sid, code, side, (short) rank, o.price(), o.amountKg(),
+                    blankToNull(o.owner()), o.npc()});
+        }
+    }
+
+    /** Eng yaxshi narx: sotishda (ask) eng arzoni, xaridda (bid) eng qimmati. */
+    static Double bestPrice(List<MarketIngestRequest.Order> orders, boolean lowest) {
+        Double best = null;
+        for (MarketIngestRequest.Order o : orders) {
+            if (best == null || (lowest ? o.price() < best : o.price() > best)) {
+                best = o.price();
+            }
+        }
+        return best;
+    }
+
+    /** Umumiy hajm; skrinshotdagidek miqdor umuman ma'lum bo'lmasa — {@code null}. */
+    static Double volume(List<MarketIngestRequest.Order> orders) {
+        double sum = 0;
+        boolean any = false;
+        for (MarketIngestRequest.Order o : orders) {
+            if (o.amountKg() != null) {
+                sum += o.amountKg();
+                any = true;
+            }
+        }
+        return any ? sum : null;
+    }
+
+    // ------------------------------------------------------------------ o'qish
+
+    @Transactional(readOnly = true)
+    public List<MarketBaseDto> bases() {
+        return jdbc.query("""
+                SELECT b.id, b.name, count(s.id) AS cnt, max(s.captured_at) AS last_at
+                  FROM market_bases b
+                  LEFT JOIN market_snapshots s ON s.base_id = b.id
+                 GROUP BY b.id, b.name
+                 ORDER BY max(s.captured_at) DESC NULLS LAST, b.id
+                """, (rs, i) -> new MarketBaseDto(
+                rs.getString("id"), rs.getString("name"), rs.getLong("cnt"), instant(rs, "last_at")));
+    }
+
+    @Transactional(readOnly = true)
+    public MarketLatestDto latest(String baseId) {
+        MarketBase base = baseRepository.findById(baseId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "MARKET_BASE_NOT_FOUND"));
+        Optional<MarketSnapshot> last = snapshotRepository.findFirstByBaseIdOrderByCapturedAtDescIdDesc(baseId);
+        MarketBaseDto baseDto = new MarketBaseDto(base.getId(), base.getName(),
+                snapshotRepository.countByBaseId(baseId), last.map(MarketSnapshot::getCapturedAt).orElse(null));
+        if (last.isEmpty()) {
+            return new MarketLatestDto(baseDto, null, null, null, List.of());
+        }
+        MarketSnapshot snap = last.get();
+
+        Map<String, List<MarketOrderDto>> asks = new HashMap<>();
+        Map<String, List<MarketOrderDto>> bids = new HashMap<>();
+        jdbc.query("SELECT item_code, side, price, amount_kg, owner, npc FROM market_orders "
+                + "WHERE snapshot_id = ? ORDER BY item_code, side, rank", rs -> {
+            MarketOrderDto o = new MarketOrderDto(rs.getDouble("price"), dbl(rs, "amount_kg"),
+                    rs.getString("owner"), rs.getBoolean("npc"));
+            ("ask".equals(rs.getString("side")) ? asks : bids)
+                    .computeIfAbsent(rs.getString("item_code"), k -> new ArrayList<>()).add(o);
+        }, snap.getId());
+
+        Map<String, Double[]> reference = referencePrices(baseId, snap);
+        Map<String, CraftItem> catalog = catalogByCode();
+
+        List<MarketItemPriceDto> items = jdbc.query("""
+                SELECT item_code, item_index, best_ask, best_bid, ask_volume_kg, bid_volume_kg
+                  FROM market_prices
+                 WHERE snapshot_id = ?
+                 ORDER BY item_index NULLS LAST, item_code
+                """, (rs, i) -> {
+            String code = rs.getString("item_code");
+            CraftItem ci = catalog.get(normalize(code));
+            Double[] ref = reference.getOrDefault(code, new Double[2]);
+            return new MarketItemPriceDto(code, intOrNull(rs, "item_index"),
+                    ci != null ? ci.getId() : null,
+                    ci != null ? ci.getName() : null,
+                    ci != null ? ci.getNameUz() : null,
+                    ci != null ? ci.getNameEn() : null,
+                    ci != null ? ci.getNameUzCyr() : null,
+                    ci != null ? ci.getImageUrl() : null,
+                    dbl(rs, "best_ask"), dbl(rs, "best_bid"),
+                    dbl(rs, "ask_volume_kg"), dbl(rs, "bid_volume_kg"),
+                    ref[0], ref[1],
+                    asks.getOrDefault(code, List.of()), bids.getOrDefault(code, List.of()));
+        }, snap.getId());
+
+        return new MarketLatestDto(baseDto, snap.getId(), snap.getCapturedAt(), snap.getSource(), items);
+    }
+
+    /**
+     * O'zgarishni hisoblash uchun solishtiriladigan narxlar (har item: [ask, bid]):
+     * 24 soat oldingi eng so'nggi narx; u yo'q bo'lsa (tarix hali qisqa) — oyna ichidagi eng
+     * birinchi narx. Joriy snapshotning o'zi hisobga olinmaydi.
+     */
+    private Map<String, Double[]> referencePrices(String baseId, MarketSnapshot snap) {
+        OffsetDateTime cutoff = OffsetDateTime.ofInstant(snap.getCapturedAt().minus(CHANGE_WINDOW), ZoneOffset.UTC);
+        OffsetDateTime current = OffsetDateTime.ofInstant(snap.getCapturedAt(), ZoneOffset.UTC);
+        Map<String, Double[]> ref = new HashMap<>();
+        jdbc.query("""
+                SELECT DISTINCT ON (item_code) item_code, best_ask, best_bid
+                  FROM market_prices
+                 WHERE base_id = ? AND captured_at > ? AND captured_at <= ? AND snapshot_id <> ?
+                 ORDER BY item_code, captured_at ASC
+                """, rs -> {
+            ref.put(rs.getString("item_code"), new Double[]{dbl(rs, "best_ask"), dbl(rs, "best_bid")});
+        }, baseId, cutoff, current, snap.getId());
+        jdbc.query("""
+                SELECT DISTINCT ON (item_code) item_code, best_ask, best_bid
+                  FROM market_prices
+                 WHERE base_id = ? AND captured_at <= ?
+                 ORDER BY item_code, captured_at DESC
+                """, rs -> {
+            ref.put(rs.getString("item_code"), new Double[]{dbl(rs, "best_ask"), dbl(rs, "best_bid")});
+        }, baseId, cutoff);
+        return ref;
+    }
+
+    @Transactional(readOnly = true)
+    public List<MarketPricePointDto> history(String baseId, String itemCode, int days) {
+        int d = Math.max(1, Math.min(days, MAX_HISTORY_DAYS));
+        OffsetDateTime from = OffsetDateTime.now(ZoneOffset.UTC).minusDays(d);
+        List<MarketPricePointDto> points = new ArrayList<>(jdbc.query("""
+                SELECT p.captured_at, s.source, p.best_ask, p.best_bid, p.ask_volume_kg, p.bid_volume_kg
+                  FROM market_prices p
+                  JOIN market_snapshots s ON s.id = p.snapshot_id
+                 WHERE p.base_id = ? AND p.item_code = ? AND p.captured_at >= ?
+                 ORDER BY p.captured_at DESC
+                 LIMIT ?
+                """, (rs, i) -> new MarketPricePointDto(instant(rs, "captured_at"), rs.getString("source"),
+                dbl(rs, "best_ask"), dbl(rs, "best_bid"), dbl(rs, "ask_volume_kg"), dbl(rs, "bid_volume_kg")),
+                baseId, itemCode, from, MAX_HISTORY_POINTS));
+        Collections.reverse(points);
+        return points;
+    }
+
+    // ------------------------------------------------------------------ yordamchilar
+
+    /**
+     * O'yin kodi → saytdagi joriy versiya itemi. Moslik inglizcha nom (yoki item kaliti)
+     * bo'yicha, harf/raqamdan boshqa belgilarsiz: "MeteoricIron" ≡ "Meteoric Iron".
+     */
+    private Map<String, CraftItem> catalogByCode() {
+        Long versionId;
+        try {
+            versionId = gameVersionService.getCurrent().getId();
+        } catch (IllegalStateException e) {
+            return Map.of();
+        }
+        Map<String, CraftItem> map = new HashMap<>();
+        for (CraftItem ci : craftItemRepository.findAllByVersion(versionId)) {
+            if (ci.getNameEn() != null && !ci.getNameEn().isBlank()) {
+                map.putIfAbsent(normalize(ci.getNameEn()), ci);
+            }
+            if (ci.getItemKey() != null) {
+                map.putIfAbsent(normalize(ci.getItemKey().replaceFirst("-\\d+$", "")), ci);
+            }
+        }
+        return map;
+    }
+
+    static String normalize(String s) {
+        return s.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s.trim();
+    }
+
+    private static Double dbl(ResultSet rs, String col) throws SQLException {
+        return rs.getObject(col, Double.class);
+    }
+
+    private static Integer intOrNull(ResultSet rs, String col) throws SQLException {
+        int v = rs.getInt(col);
+        return rs.wasNull() ? null : v;
+    }
+
+    private static Instant instant(ResultSet rs, String col) throws SQLException {
+        OffsetDateTime t = rs.getObject(col, OffsetDateTime.class);
+        return t == null ? null : t.toInstant();
+    }
+}

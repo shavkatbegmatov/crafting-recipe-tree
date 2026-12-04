@@ -1,4 +1,4 @@
-import { Boxes, Menu, LogIn, UserPlus, Calculator, Wand2, Star, Package, GitCompare, ClipboardList } from 'lucide-react'
+import { Boxes, Menu, LogIn, UserPlus, Calculator, Wand2, Star, Package, GitCompare, ClipboardList, CandlestickChart } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../contexts/AuthContext'
@@ -87,6 +87,17 @@ export default function Header({ onToggleSidebar }: Props) {
         >
           <ClipboardList size={14} />
           <span className="hidden sm:inline">{t('contracts.menuLink')}</span>
+        </Link>
+      )}
+
+      {user && (
+        <Link
+          to="/market"
+          className="flex items-center gap-1 text-xs px-2 py-1 rounded text-skin-muted
+            hover:text-dark-gold hover:bg-dark-hover/60 transition-colors"
+        >
+          <CandlestickChart size={14} />
+          <span className="hidden sm:inline">{t('market.menuLink')}</span>
         </Link>
       )}
 

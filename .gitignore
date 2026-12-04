@@ -56,6 +56,9 @@ uploads_to_upload/
 # Claude Code session state
 .claude/
 
+# ERZ market recorder — yig'ilgan narxlar bazasi (shaxsiy ma'lumot)
+tools/erz-market-recorder/data/
+
 # Python (services/rembg)
 __pycache__/
 *.pyc
