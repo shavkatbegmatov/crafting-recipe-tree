@@ -62,6 +62,13 @@ describe('mergeRawTotals', () => {
     expect(res.rawMaterials.map((m) => m.id)).toEqual([2, 3, 1])
   })
 
+  it('kasr miqdor — xomashyo kasr, vaqt butun soniyaga yaxlitlanadi', () => {
+    // Kontraktdagi "Вода 27.08": xomashyo o'zi, 1 dona = 1 birlik.
+    const res = mergeRawTotals([{ data: total(30, [raw(1, 1)]), quantity: 27.08 }])
+    expect(res.rawMaterials[0].totalQuantity).toBeCloseTo(27.08)
+    expect(res.totalCraftTimeSeconds).toBe(812) // 30 * 27.08 = 812.4
+  })
+
   it('asl kirish obyektini o\'zgartirmaydi (immutability)', () => {
     const mat = raw(1, 2)
     const data = total(0, [mat])

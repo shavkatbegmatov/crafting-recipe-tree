@@ -65,6 +65,12 @@ class SmokeIntegrationTest {
     }
 
     @Test
+    void contractsRequireAuth() {
+        var res = rest.getForEntity("/api/contracts", String.class);
+        assertThat(res.getStatusCode()).isIn(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN);
+    }
+
+    @Test
     void loginWithBadCredentialsReturns401() {
         var res = rest.postForEntity("/api/auth/login",
                 Map.of("username", "nosuchuser", "password", "wrong"), String.class);

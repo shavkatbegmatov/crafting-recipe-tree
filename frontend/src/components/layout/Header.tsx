@@ -1,4 +1,4 @@
-import { Boxes, Menu, LogIn, UserPlus, Calculator, Wand2, Star, Package, GitCompare } from 'lucide-react'
+import { Boxes, Menu, LogIn, UserPlus, Calculator, Wand2, Star, Package, GitCompare, ClipboardList } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../contexts/AuthContext'
@@ -76,6 +76,17 @@ export default function Header({ onToggleSidebar }: Props) {
         >
           <Package size={14} />
           <span className="hidden sm:inline">{t('inventory.menuLink')}</span>
+        </Link>
+      )}
+
+      {user && (
+        <Link
+          to="/contracts"
+          className="flex items-center gap-1 text-xs px-2 py-1 rounded text-skin-muted
+            hover:text-dark-gold hover:bg-dark-hover/60 transition-colors"
+        >
+          <ClipboardList size={14} />
+          <span className="hidden sm:inline">{t('contracts.menuLink')}</span>
         </Link>
       )}
 

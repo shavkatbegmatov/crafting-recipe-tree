@@ -54,6 +54,8 @@ public class SecurityConfig {
                 .requestMatchers("/api/favorites/**").authenticated()
                 // Foydalanuvchining inventari — autentifikatsiya shart (GET ham).
                 .requestMatchers("/api/inventory/**").authenticated()
+                // Foydalanuvchining o'yin kontraktlari — autentifikatsiya shart (GET ham).
+                .requestMatchers("/api/contracts/**").authenticated()
                 // Public endpoints
                 .requestMatchers(HttpMethod.GET, "/api/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/**").permitAll()
