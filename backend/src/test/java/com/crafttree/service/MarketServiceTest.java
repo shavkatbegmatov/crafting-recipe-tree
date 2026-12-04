@@ -1,0 +1,169 @@
+package com.crafttree.service;
+
+import com.crafttree.dto.MarketIngestRequest;
+import com.crafttree.dto.MarketIngestRequest.Item;
+import com.crafttree.dto.MarketIngestRequest.Order;
+import com.crafttree.dto.MarketIngestResultDto;
+import com.crafttree.entity.MarketBase;
+import com.crafttree.entity.MarketSnapshot;
+import com.crafttree.entity.User;
+import com.crafttree.repository.CraftItemRepository;
+import com.crafttree.repository.MarketBaseRepository;
+import com.crafttree.repository.MarketSnapshotRepository;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.startsWith;
+import static org.mockito.Mockito.*;
+
+/** {@link MarketService}: snapshot qabul qilish (validatsiya, takror, eng yaxshi narx hisobi). */
+@ExtendWith(MockitoExtension.class)
+class MarketServiceTest {
+
+    @Mock
+    MarketBaseRepository baseRepository;
+    @Mock
+    MarketSnapshotRepository snapshotRepository;
+    @Mock
+    CraftItemRepository craftItemRepository;
+    @Mock
+    GameVersionService gameVersionService;
+    @Mock
+    JdbcTemplate jdbc;
+
+    @InjectMocks
+    MarketService service;
+
+    private static final String DIA = "d1a00000-0000-4000-8000-000000000003";
+    private final User uploader = User.builder().id(1L).username("admin").build();
+
+    private static MarketIngestRequest request(Instant at, List<Item> items) {
+        return new MarketIngestRequest(DIA, "Хаб «Диа»", at, "capture", null, items);
+    }
+
+    private static Item zircon() {
+        return new Item("Zircon", 19,
+                List.of(new Order(65.0, 120.0, "NPC", true), new Order(66.5, 30.0, "Bob", false)),
+                List.of(new Order(63.15, 50.0, "Ann", false), new Order(60.0, null, null, false)));
+    }
+
+    @Test
+    @DisplayName("ingest: yangi hab yaratiladi, order va eng yaxshi narx qatorlari yoziladi")
+    void ingestCreates() {
+        Instant at = Instant.now().minusSeconds(5);
+        when(snapshotRepository.findByBaseIdAndCapturedAtAndSource(DIA, at, "capture")).thenReturn(Optional.empty());
+        when(baseRepository.findById(DIA)).thenReturn(Optional.empty());
+        when(baseRepository.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(snapshotRepository.saveAndFlush(any())).thenAnswer(inv -> {
+            MarketSnapshot s = inv.getArgument(0);
+            s.setId(42L);
+            return s;
+        });
+
+        MarketIngestResultDto res = service.ingest(uploader, request(at, List.of(zircon())));
+
+        assertThat(res).isEqualTo(new MarketIngestResultDto("created", 42L));
+        ArgumentCaptor<MarketBase> base = ArgumentCaptor.forClass(MarketBase.class);
+        verify(baseRepository).saveAndFlush(base.capture());
+        assertThat(base.getValue().getName()).isEqualTo("Хаб «Диа»");
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<Object[]>> orders = ArgumentCaptor.forClass(List.class);
+        verify(jdbc).batchUpdate(startsWith("INSERT INTO market_orders"), orders.capture());
+        assertThat(orders.getValue()).hasSize(4);
+        assertThat(orders.getValue().get(0)).containsExactly(42L, "Zircon", "ask", (short) 0, 65.0, 120.0, "NPC", true);
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<Object[]>> prices = ArgumentCaptor.forClass(List.class);
+        verify(jdbc).batchUpdate(startsWith("INSERT INTO market_prices"), prices.capture());
+        Object[] row = prices.getValue().get(0);
+        // snapshot, base, vaqt, kod, indeks, best ask, best bid, ask hajmi, bid hajmi
+        assertThat(row[3]).isEqualTo("Zircon");
+        assertThat(row[4]).isEqualTo(19);
+        assertThat(row[5]).isEqualTo(65.0);
+        assertThat(row[6]).isEqualTo(63.15);
+        assertThat(row[7]).isEqualTo(150.0);
+        assertThat(row[8]).isEqualTo(50.0);
+    }
+
+    @Test
+    @DisplayName("ingest: avval yuborilgan snapshot qayta yozilmaydi")
+    void ingestDuplicate() {
+        Instant at = Instant.now().minusSeconds(5);
+        MarketSnapshot existing = MarketSnapshot.builder().id(7L).build();
+        when(snapshotRepository.findByBaseIdAndCapturedAtAndSource(DIA, at, "capture")).thenReturn(Optional.of(existing));
+
+        assertThat(service.ingest(uploader, request(at, List.of(zircon()))))
+                .isEqualTo(new MarketIngestResultDto("duplicate", 7L));
+        verify(snapshotRepository, never()).saveAndFlush(any());
+        verifyNoInteractions(jdbc);
+    }
+
+    @Test
+    @DisplayName("ingest: mavjud hab nomi yangilanadi, bo'sh nom eskisini o'chirmaydi")
+    void ingestRenamesBase() {
+        Instant at = Instant.now().minusSeconds(5);
+        MarketBase base = MarketBase.builder().id(DIA).name("eski").build();
+        when(snapshotRepository.findByBaseIdAndCapturedAtAndSource(any(), any(), any())).thenReturn(Optional.empty());
+        when(baseRepository.findById(DIA)).thenReturn(Optional.of(base));
+        when(snapshotRepository.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        service.ingest(uploader, request(at, List.of(zircon())));
+        assertThat(base.getName()).isEqualTo("Хаб «Диа»");
+
+        service.ingest(uploader, new MarketIngestRequest(DIA, "  ", at.plusSeconds(1), "capture", null, List.of(zircon())));
+        assertThat(base.getName()).isEqualTo("Хаб «Диа»");
+    }
+
+    @Test
+    @DisplayName("validate: kelajakdagi vaqt, takror item va bo'sh item rad etiladi")
+    void validateRejects() {
+        Instant future = Instant.now().plus(Duration.ofHours(1));
+        assertThatThrownBy(() -> service.validate(request(future, List.of(zircon()))))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        Instant now = Instant.now();
+        assertThatThrownBy(() -> service.validate(request(now, List.of(zircon(), zircon()))))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Duplicate");
+
+        Item empty = new Item("Water", 23, List.of(), List.of());
+        assertThatThrownBy(() -> service.validate(request(now, List.of(empty))))
+                .isInstanceOf(IllegalArgumentException.class);
+        verifyNoInteractions(jdbc);
+    }
+
+    @Test
+    @DisplayName("eng yaxshi narx va hajm: skrinshotda miqdor noma'lum — hajm null")
+    void bestPriceAndVolume() {
+        List<Order> asks = List.of(new Order(12.0, null, null, false), new Order(11.5, null, null, false));
+        assertThat(MarketService.bestPrice(asks, true)).isEqualTo(11.5);
+        assertThat(MarketService.bestPrice(asks, false)).isEqualTo(12.0);
+        assertThat(MarketService.bestPrice(List.of(), true)).isNull();
+        assertThat(MarketService.volume(asks)).isNull();
+        assertThat(MarketService.volume(List.of(new Order(1.0, 2.5, null, false), new Order(1.0, null, null, false))))
+                .isEqualTo(2.5);
+    }
+
+    @Test
+    @DisplayName("o'yin kodi sayt itemi nomiga mos: MeteoricIron ≡ Meteoric Iron ≡ meteoric-iron")
+    void normalize() {
+        assertThat(MarketService.normalize("MeteoricIron"))
+                .isEqualTo(MarketService.normalize("Meteoric Iron"))
+                .isEqualTo(MarketService.normalize("meteoric-iron"));
+    }
+}

@@ -1,0 +1,67 @@
+package com.crafttree.controller;
+
+import com.crafttree.dto.*;
+import com.crafttree.entity.User;
+import com.crafttree.service.MarketService;
+import com.crafttree.service.MarketTokenService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+/**
+ * ERZ o'yini market narxlari.
+ * <ul>
+ *   <li>{@code POST /snapshots} — recorder (tools/erz-market-recorder) narx yuboradi; JWT emas,
+ *       {@code X-Market-Token} sarlavhasidagi admin tokeni bilan (SecurityConfig'da permitAll,
+ *       token shu yerda tekshiriladi).</li>
+ *   <li>Qolgan GET'lar — saytga kirgan foydalanuvchilar uchun.</li>
+ * </ul>
+ */
+@RestController
+@RequestMapping("/api/market")
+@RequiredArgsConstructor
+@Tag(name = "Market", description = "O'yin marketidagi narxlar tarixi")
+public class MarketController {
+
+    public static final String TOKEN_HEADER = "X-Market-Token";
+
+    private final MarketService marketService;
+    private final MarketTokenService tokenService;
+
+    @PostMapping("/snapshots")
+    @Operation(summary = "Recorder'dan market snapshoti qabul qilish (X-Market-Token)")
+    public ResponseEntity<MarketIngestResultDto> ingest(
+            @RequestHeader(value = TOKEN_HEADER, required = false) String token,
+            @Valid @RequestBody MarketIngestRequest request) {
+        User uploader = tokenService.authenticate(token);
+        MarketIngestResultDto result = marketService.ingest(uploader, request);
+        return ResponseEntity.status("created".equals(result.status()) ? HttpStatus.CREATED : HttpStatus.OK)
+                .body(result);
+    }
+
+    @GetMapping("/bases")
+    @Operation(summary = "Narxlari yozilgan hablar")
+    public List<MarketBaseDto> bases() {
+        return marketService.bases();
+    }
+
+    @GetMapping("/latest")
+    @Operation(summary = "Habning eng oxirgi narxlari va order kitobi")
+    public MarketLatestDto latest(@RequestParam String base) {
+        return marketService.latest(base);
+    }
+
+    @GetMapping("/history")
+    @Operation(summary = "Item narx tarixi (eng yaxshi ask/bid)")
+    public List<MarketPricePointDto> history(@RequestParam String base,
+                                             @RequestParam String item,
+                                             @RequestParam(defaultValue = "30") int days) {
+        return marketService.history(base, item, days);
+    }
+}
