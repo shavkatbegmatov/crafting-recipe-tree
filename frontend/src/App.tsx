@@ -26,6 +26,7 @@ const CalculatorPage = lazy(() => import('./pages/CalculatorPage'))
 const CraftableSearchPage = lazy(() => import('./pages/CraftableSearchPage'))
 const FavoritesPage = lazy(() => import('./pages/FavoritesPage'))
 const InventoryPage = lazy(() => import('./pages/InventoryPage'))
+const ContractsPage = lazy(() => import('./pages/ContractsPage'))
 const ComparePage = lazy(() => import('./pages/ComparePage'))
 
 export default function App() {
@@ -53,6 +54,7 @@ export default function App() {
               <Route path="craftable" element={<CraftableSearchPage />} />
               <Route path="favorites" element={<FavoritesPage />} />
               <Route path="inventory" element={<InventoryPage />} />
+              <Route path="contracts" element={<ContractsPage />} />
               <Route path="compare" element={<ComparePage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>

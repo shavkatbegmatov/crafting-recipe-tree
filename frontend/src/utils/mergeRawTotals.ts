@@ -41,5 +41,6 @@ export function mergeRawTotals(inputs: RawTotalsInput[]): MergedTotals {
   }
 
   const rawMaterials = Array.from(rawMap.values()).sort((a, b) => b.totalQuantity - a.totalQuantity)
-  return { rawMaterials, totalCraftTimeSeconds }
+  // Kasr miqdor (masalan, kontraktdagi 27.08) vaqtni kasr soniyaga aylantirmasin.
+  return { rawMaterials, totalCraftTimeSeconds: Math.round(totalCraftTimeSeconds) }
 }
