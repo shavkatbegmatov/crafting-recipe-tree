@@ -129,6 +129,7 @@ const emptyForm: CreateItemData = {
   descriptionEn: '',
   descriptionUzCyr: '',
   craftTimeSeconds: 0,
+  gameCode: '',
 }
 
 function SinglePanel({ categories }: { categories?: Category[] }) {
@@ -160,7 +161,7 @@ function SinglePanel({ categories }: { categories?: Category[] }) {
 
   return (
     <section className="panel p-5 space-y-4">
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <Field label={t('itemCreate.category')} required>
           <select
             value={categoryId}
@@ -181,6 +182,16 @@ function SinglePanel({ categories }: { categories?: Category[] }) {
             min={0}
             value={form.craftTimeSeconds ?? 0}
             onChange={(e) => set('craftTimeSeconds', Number(e.target.value))}
+            className="w-full bg-dark-bg border border-dark-border rounded px-3 py-2 text-sm text-skin-base focus:outline-none focus:border-dark-gold/50 font-mono"
+          />
+        </Field>
+        <Field label={t('edit.gameCode')}>
+          <input
+            value={form.gameCode ?? ''}
+            onChange={(e) => set('gameCode', e.target.value)}
+            placeholder="MeteoricIron"
+            title={t('edit.gameCodeHint')}
+            spellCheck={false}
             className="w-full bg-dark-bg border border-dark-border rounded px-3 py-2 text-sm text-skin-base focus:outline-none focus:border-dark-gold/50 font-mono"
           />
         </Field>
@@ -258,8 +269,9 @@ function SinglePanel({ categories }: { categories?: Category[] }) {
 
 /**
  * Bir qator = bitta item. Maydonlar `;` yoki tabulyatsiya bilan ajratiladi:
- *   Nomi ; Kategoriya ; NomiUZ ; NomiEN ; NomiUZCYR ; KraftVaqti
+ *   Nomi ; Kategoriya ; NomiUZ ; NomiEN ; NomiUZCYR ; KraftVaqti ; O'yinKodi
  * Faqat nom majburiy — kategoriya ko'rsatilmasa yuqoridagi tanlov ishlatiladi.
+ * O'yin kodini backend tekshiradi (yaroqsizi qatorda sabab bilan qaytadi).
  */
 function parseLines(text: string): CreateItemData[] {
   return text
@@ -268,7 +280,7 @@ function parseLines(text: string): CreateItemData[] {
     .filter((l) => l.length > 0 && !l.startsWith('#'))
     .map((line) => {
       const parts = line.split(/[;\t]/).map((p) => p.trim())
-      const [name, categoryCode, nameUz, nameEn, nameUzCyr, craftTime] = parts
+      const [name, categoryCode, nameUz, nameEn, nameUzCyr, craftTime, gameCode] = parts
       const row: CreateItemData = { name }
       if (categoryCode) row.categoryCode = categoryCode
       if (nameUz) row.nameUz = nameUz
@@ -276,6 +288,7 @@ function parseLines(text: string): CreateItemData[] {
       if (nameUzCyr) row.nameUzCyr = nameUzCyr
       const secs = Number(craftTime)
       if (craftTime && Number.isFinite(secs) && secs >= 0) row.craftTimeSeconds = secs
+      if (gameCode) row.gameCode = gameCode
       return row
     })
 }
@@ -336,7 +349,7 @@ function BulkPanel({ categories }: { categories?: Category[] }) {
           }}
           rows={10}
           spellCheck={false}
-          placeholder={'Кремний\nМедь; RAW\nСталь; MATERIAL; Po`lat; Steel; Пўлат; 12'}
+          placeholder={'Кремний\nМедь; RAW\nСталь; MATERIAL; Po`lat; Steel; Пўлат; 12; Steel'}
           className="w-full bg-dark-bg border border-dark-border rounded px-3 py-2 text-sm text-skin-base focus:outline-none focus:border-dark-gold/50 font-mono resize-y"
         />
         <p className="text-xs text-skin-dark mt-1 whitespace-pre-line">

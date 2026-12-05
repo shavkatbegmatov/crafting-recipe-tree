@@ -40,5 +40,9 @@ public record BulkCreateResultDto(
         public static final String NAME_TOO_LONG = "NAME_TOO_LONG";
         public static final String CATEGORY_UNKNOWN = "CATEGORY_UNKNOWN";
         public static final String CATEGORY_MISSING = "CATEGORY_MISSING";
+        /** O'yin kodi qoidaga mos emas ({@code detail} — kiritilgan qiymat). */
+        public static final String GAME_CODE_INVALID = "GAME_CODE_INVALID";
+        /** Shu o'yin kodi versiyada boshqa itemga berilgan ({@code detail} — kod). */
+        public static final String GAME_CODE_EXISTS = "GAME_CODE_EXISTS";
     }
 }

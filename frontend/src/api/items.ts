@@ -92,6 +92,8 @@ export interface CreateItemData {
   descriptionUzCyr?: string
   craftTimeSeconds?: number
   tagIds?: number[]
+  /** O'yindagi kodi; ixtiyoriy. */
+  gameCode?: string
 }
 
 /** Yangi item — joriy (yoki berilgan) versiyada yaratiladi. */
@@ -185,6 +187,8 @@ export interface UpdateItemData {
   descriptionUz?: string
   descriptionEn?: string
   descriptionUzCyr?: string
+  /** Berilmasa o'zgarmaydi, bo'sh satr — kodni olib tashlaydi. */
+  gameCode?: string
 }
 
 export async function updateItem(id: number, data: UpdateItemData): Promise<CraftItem> {

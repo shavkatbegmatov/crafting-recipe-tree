@@ -16,6 +16,7 @@ import com.crafttree.repository.InventoryRepository;
 import com.crafttree.repository.RecipeIngredientRepository;
 import com.crafttree.repository.RecipeRepository;
 import com.crafttree.repository.TagRepository;
+import com.crafttree.util.GameCodes;
 import com.crafttree.util.ItemKeys;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.Cacheable;
@@ -134,8 +135,13 @@ public class CraftItemService {
             throw new IllegalArgumentException(
                     name + " nomli item " + gv.getVersion() + " versiyasida allaqachon bor");
         }
+        String gameCode = GameCodes.normalize(request.getGameCode());
+        if (gameCode != null && craftItemRepository.existsByGameCodeAndGameVersionId(gameCode, gv.getId())) {
+            throw new IllegalArgumentException(
+                    gameCode + " o'yin kodi " + gv.getVersion() + " versiyasida boshqa itemga berilgan");
+        }
 
-        CraftItem item = buildItem(request, name, category, gv);
+        CraftItem item = buildItem(request, name, gameCode, category, gv);
         applyTags(item, request.getTagIds());
         craftItemRepository.save(item);
         auditService.log(AuditAction.CREATE, "ITEM", item.getId(),
@@ -158,6 +164,7 @@ public class CraftItemService {
 
         // Shu chaqiruv ichidagi takrorlarni ham ushlaymiz (dryRun'da bazaga yozilmaydi).
         Set<String> seenNames = new HashSet<>();
+        Set<String> seenCodes = new HashSet<>();
         List<BulkCreateResultDto.Row> report = new ArrayList<>();
         int willCreate = 0;
         int duplicates = 0;
@@ -182,6 +189,17 @@ public class CraftItemService {
                 report.add(new BulkCreateResultDto.Row(line, name, code,
                         BulkCreateResultDto.Row.INVALID,
                         BulkCreateResultDto.Row.NAME_TOO_LONG, null));
+                invalid++;
+                continue;
+            }
+
+            String gameCode;
+            try {
+                gameCode = GameCodes.normalize(row.getGameCode());
+            } catch (IllegalArgumentException e) {
+                report.add(new BulkCreateResultDto.Row(line, name, code,
+                        BulkCreateResultDto.Row.INVALID,
+                        BulkCreateResultDto.Row.GAME_CODE_INVALID, row.getGameCode()));
                 invalid++;
                 continue;
             }
@@ -215,9 +233,23 @@ public class CraftItemService {
                 duplicates++;
                 continue;
             }
+            // Kod takrori ham DUPLICATE: ro'yxatni qayta joylashtirish (masalan o'yin katalogi
+            // ikkinchi marta) bir xil itemni ikki marta yaratmasin.
+            if (gameCode != null) {
+                boolean codeInDb = craftItemRepository.existsByGameCodeAndGameVersionId(gameCode, gv.getId());
+                if (codeInDb || !seenCodes.add(gameCode)) {
+                    seenNames.remove(dedupKey);
+                    report.add(new BulkCreateResultDto.Row(line, name, code,
+                            BulkCreateResultDto.Row.DUPLICATE,
+                            codeInDb ? BulkCreateResultDto.Row.GAME_CODE_EXISTS
+                                     : BulkCreateResultDto.Row.DUP_IN_LIST, gameCode));
+                    duplicates++;
+                    continue;
+                }
+            }
 
             if (!dryRun) {
-                CraftItem item = buildItem(row, name, category, gv);
+                CraftItem item = buildItem(row, name, gameCode, category, gv);
                 applyTags(item, row.getTagIds());
                 craftItemRepository.save(item);
             }
@@ -233,11 +265,13 @@ public class CraftItemService {
         return new BulkCreateResultDto(dryRun, gv.getVersion(), willCreate, duplicates, invalid, report);
     }
 
-    private CraftItem buildItem(CreateItemRequest src, String name, Category category, GameVersion gv) {
+    private CraftItem buildItem(CreateItemRequest src, String name, String gameCode,
+                                Category category, GameVersion gv) {
         // Tarjima bo'sh bo'lsa null qoldiriladi — UI o'zi asosiy nomga qaytadi.
         // Bo'sh satrni yozib qo'yish "tarjima bor" degan yolg'on taassurot berardi.
         return CraftItem.builder()
                 .name(name)
+                .gameCode(gameCode)
                 .nameUz(blankToNull(src.getNameUz()))
                 .nameEn(blankToNull(src.getNameEn()))
                 .nameUzCyr(blankToNull(src.getNameUzCyr()))
@@ -381,6 +415,18 @@ public class CraftItemService {
         if (request.getDescriptionUz() != null) item.setDescriptionUz(request.getDescriptionUz());
         if (request.getDescriptionEn() != null) item.setDescriptionEn(request.getDescriptionEn());
         if (request.getDescriptionUzCyr() != null) item.setDescriptionUzCyr(request.getDescriptionUzCyr());
+        if (request.getGameCode() != null) {
+            String gameCode = GameCodes.normalize(request.getGameCode()); // "" -> null: kod olib tashlanadi
+            if (gameCode != null && !gameCode.equals(item.getGameCode())) {
+                craftItemRepository.findByGameCodeAndGameVersionId(gameCode, item.getGameVersion().getId())
+                        .filter(other -> !other.getId().equals(item.getId()))
+                        .ifPresent(other -> {
+                            throw new IllegalArgumentException(gameCode + " o'yin kodi allaqachon '"
+                                    + other.getName() + "' itemiga berilgan");
+                        });
+            }
+            item.setGameCode(gameCode);
+        }
 
         item.setUpdatedAt(java.time.LocalDateTime.now());
         craftItemRepository.save(item);
@@ -432,6 +478,7 @@ public class CraftItemService {
                 .categoryNameUzCyr(item.getCategory().getNameUzCyr())
                 .craftTimeSeconds(item.getCraftTimeSeconds())
                 .imageUrl(item.getImageUrl())
+                .gameCode(item.getGameCode())
                 .tags(item.getTags().stream()
                         .map(tag -> TagDto.builder()
                                 .id(tag.getId())

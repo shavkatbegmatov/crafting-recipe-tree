@@ -160,6 +160,7 @@ public class ExportService {
                     .descriptionEn(item.getDescriptionEn())
                     .descriptionUzCyr(item.getDescriptionUzCyr())
                     .categoryCode(item.getCategory() != null ? item.getCategory().getCode() : null)
+                    .gameCode(item.getGameCode())
                     .craftTimeSeconds(item.getCraftTimeSeconds())
                     .imageFilename(PortageImagePaths.filenameOf(item.getImageUrl()))
                     .tagCodes(tagCodes)

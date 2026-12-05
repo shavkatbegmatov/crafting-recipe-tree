@@ -266,18 +266,26 @@ public class MarketService {
     // ------------------------------------------------------------------ yordamchilar
 
     /**
-     * O'yin kodi → saytdagi joriy versiya itemi. Moslik inglizcha nom (yoki item kaliti)
-     * bo'yicha, harf/raqamdan boshqa belgilarsiz: "MeteoricIron" ≡ "Meteoric Iron".
+     * O'yin kodi → saytdagi joriy versiya itemi. Avval itemga yozilgan o'yin kodi
+     * (aniq moslik), u bo'lmasa inglizcha nom yoki item kaliti bo'yicha — harf/raqamdan
+     * boshqa belgilarsiz: "MeteoricIron" ≡ "Meteoric Iron".
      */
-    private Map<String, CraftItem> catalogByCode() {
+    Map<String, CraftItem> catalogByCode() {
         Long versionId;
         try {
             versionId = gameVersionService.getCurrent().getId();
         } catch (IllegalStateException e) {
             return Map.of();
         }
+        List<CraftItem> items = craftItemRepository.findAllByVersion(versionId);
         Map<String, CraftItem> map = new HashMap<>();
-        for (CraftItem ci : craftItemRepository.findAllByVersion(versionId)) {
+        // Aniq kodlar birinchi: nom bo'yicha taxmin boshqa itemni "egallab" qo'ymasin.
+        for (CraftItem ci : items) {
+            if (ci.getGameCode() != null) {
+                map.put(normalize(ci.getGameCode()), ci);
+            }
+        }
+        for (CraftItem ci : items) {
             if (ci.getNameEn() != null && !ci.getNameEn().isBlank()) {
                 map.putIfAbsent(normalize(ci.getNameEn()), ci);
             }

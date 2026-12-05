@@ -50,6 +50,11 @@ public interface CraftItemRepository extends JpaRepository<CraftItem, Long> {
     /** Nom versiya ichida noyob (uq_craft_items_name_version) — yaratishdan oldin tekshiriladi. */
     boolean existsByNameIgnoreCaseAndGameVersionId(String name, Long versionId);
 
+    /** O'yin kodi versiya ichida noyob (uq_craft_items_game_code_version). */
+    Optional<CraftItem> findByGameCodeAndGameVersionId(String gameCode, Long versionId);
+
+    boolean existsByGameCodeAndGameVersionId(String gameCode, Long versionId);
+
     /** Nusxa olishda manba versiyaning butun to'plami. */
     List<CraftItem> findAllByGameVersionId(Long versionId);
 

@@ -4,6 +4,8 @@ import com.crafttree.dto.MarketIngestRequest;
 import com.crafttree.dto.MarketIngestRequest.Item;
 import com.crafttree.dto.MarketIngestRequest.Order;
 import com.crafttree.dto.MarketIngestResultDto;
+import com.crafttree.entity.CraftItem;
+import com.crafttree.entity.GameVersion;
 import com.crafttree.entity.MarketBase;
 import com.crafttree.entity.MarketSnapshot;
 import com.crafttree.entity.User;
@@ -165,5 +167,23 @@ class MarketServiceTest {
         assertThat(MarketService.normalize("MeteoricIron"))
                 .isEqualTo(MarketService.normalize("Meteoric Iron"))
                 .isEqualTo(MarketService.normalize("meteoric-iron"));
+    }
+
+    @Test
+    @DisplayName("katalog: itemga yozilgan o'yin kodi nom bo'yicha taxmindan ustun")
+    void catalogPrefersGameCode() {
+        when(gameVersionService.getCurrent()).thenReturn(GameVersion.builder().id(2L).version("5.9.0").build());
+        // Ro'yxatda birinchi turgan "Drill" nomli item kodi yo'q — u "Drill" kodini egallab qolmasligi kerak.
+        CraftItem byName = CraftItem.builder().id(1L).name("Бур").nameEn("Drill").itemKey("drill").build();
+        CraftItem byCode = CraftItem.builder().id(2L).name("Бур Mk1").nameEn("Drill Mk1")
+                .itemKey("drill-mk1").gameCode("Drill").build();
+        CraftItem plain = CraftItem.builder().id(3L).name("Циркон").nameEn("Zircon").itemKey("zircon").build();
+        when(craftItemRepository.findAllByVersion(2L)).thenReturn(List.of(byName, byCode, plain));
+
+        var catalog = service.catalogByCode();
+
+        assertThat(catalog.get(MarketService.normalize("Drill"))).isSameAs(byCode);
+        assertThat(catalog.get(MarketService.normalize("Zircon"))).isSameAs(plain);
+        assertThat(catalog.get(MarketService.normalize("DrillMk1"))).isSameAs(byCode);
     }
 }
