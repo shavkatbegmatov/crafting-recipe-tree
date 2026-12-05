@@ -2,6 +2,7 @@ package com.crafttree.controller;
 
 import com.crafttree.dto.*;
 import com.crafttree.entity.User;
+import com.crafttree.service.GameStorageService;
 import com.crafttree.service.MarketService;
 import com.crafttree.service.MarketTokenService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -20,6 +21,7 @@ import java.util.List;
  *   <li>{@code POST /snapshots} — recorder (tools/erz-market-recorder) narx yuboradi; JWT emas,
  *       {@code X-Market-Token} sarlavhasidagi admin tokeni bilan (SecurityConfig'da permitAll,
  *       token shu yerda tekshiriladi).</li>
+ *   <li>{@code POST /storage} — recorder o'yindagi baza omborining holatini yuboradi (xuddi shu token).</li>
  *   <li>Qolgan GET'lar — saytga kirgan foydalanuvchilar uchun.</li>
  * </ul>
  */
@@ -33,6 +35,7 @@ public class MarketController {
 
     private final MarketService marketService;
     private final MarketTokenService tokenService;
+    private final GameStorageService gameStorageService;
 
     @PostMapping("/snapshots")
     @Operation(summary = "Recorder'dan market snapshoti qabul qilish (X-Market-Token)")
@@ -43,6 +46,15 @@ public class MarketController {
         MarketIngestResultDto result = marketService.ingest(uploader, request);
         return ResponseEntity.status("created".equals(result.status()) ? HttpStatus.CREATED : HttpStatus.OK)
                 .body(result);
+    }
+
+    @PostMapping("/storage")
+    @Operation(summary = "Recorder'dan o'yindagi baza ombori holatini qabul qilish (X-Market-Token)")
+    public GameStorageIngestResultDto storage(
+            @RequestHeader(value = TOKEN_HEADER, required = false) String token,
+            @Valid @RequestBody GameStorageRequest request) {
+        User owner = tokenService.authenticate(token);
+        return gameStorageService.ingest(owner, request);
     }
 
     @GetMapping("/bases")

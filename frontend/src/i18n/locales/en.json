@@ -477,7 +477,18 @@
     "saving": "Saving...",
     "saved": "Saved",
     "resultsTitle": "What you can craft from your inventory",
-    "loginRequired": "Sign in to use the inventory"
+    "loginRequired": "Sign in to use the inventory",
+    "gameStorage": {
+      "title": "My in-game storage",
+      "hint": "Latest state captured by the recorder from game traffic. Your home base storage is written to the inventory automatically.",
+      "reload": "Refresh",
+      "home": "Home base",
+      "itemsCount": "{{count}} kinds",
+      "empty": "Storage is empty",
+      "notInCatalog": "This game code isn't in the site catalog",
+      "kg": "kg",
+      "unknownHint": "{{count}} materials are not in the catalog — once an admin adds the game code to the item, it reaches the inventory too."
+    }
   },
   "market": {
     "menuLink": "Market",

@@ -13,6 +13,7 @@ saqlaydi.
     python recorder.py name-base <base_id> "Хаб «Диа»"
     python recorder.py site-config --url https://api.erz-online.uz   # saytga ulash (token so'raladi)
     python recorder.py sync                     # yuborilmaganlarini saytga yuborish
+    python recorder.py storage                  # baza omborlari (o'yin trafigidan)
 """
 from __future__ import annotations
 
@@ -21,6 +22,7 @@ import csv
 import getpass
 import json
 import os
+import struct
 import sys
 import time
 from datetime import datetime
@@ -28,12 +30,18 @@ from datetime import datetime
 import erz_capture
 import market_db
 import site_sync
-from erz_protocol import ITEM_ID, find_known_bases, find_market_messages
+from erz_protocol import (ITEM_ID, TYPE_INIT_GAMEPLAY, TYPE_USER_BASE_INVENTORY, find_base_inventories,
+                          find_market_messages, find_user_info, has_message_type,
+                          message_starts)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DB = os.path.join(HERE, 'data', 'market.sqlite3')
 BASES_FILE = os.path.join(HERE, 'bases.json')
 SITE_FILE = os.path.join(HERE, 'data', 'site.json')
+RAW_DIR = os.path.join(HERE, 'data', 'raw')
+# Tuzilishi hali to'liq o'rganilmagan xabarlar — keyin tahlil qilish uchun xom holda saqlanadi
+RAW_TYPES = {TYPE_USER_BASE_INVENTORY, TYPE_INIT_GAMEPLAY}
+RAW_MAX_BYTES = 50 * 1024 * 1024
 
 
 def load_bases() -> dict:
@@ -55,22 +63,90 @@ def open_db(path: str):
     return market_db.connect(path)
 
 
+def _stamp(ts: float) -> str:
+    return datetime.fromtimestamp(ts).strftime('%Y-%m-%d %H:%M:%S')
+
+
 class Recorder:
-    def __init__(self, db, verbose=True, pusher=None):
+    def __init__(self, db, verbose=True, pusher=None, raw_dir: str | None = RAW_DIR):
         self.db = db
         self.bases = load_bases()
         self.verbose = verbose
         self.saved = 0
+        self.storage_updates = 0
         self.pusher = pusher
+        self.raw_dir = raw_dir
         self.name_hints = set()  # o'yindagi nomi bases.json'dagidan farq qilgan hablar (bir marta aytiladi)
+        self.home_base_id = market_db.get_meta(db, 'home_base_id')
+        self.warned_no_home = False
 
     def on_binary(self, frame: bytes, ts: float):
-        known = find_known_bases(frame)
-        if known:
-            self.on_known_bases(known, ts)
+        if self.raw_dir and has_message_type(frame, RAW_TYPES):
+            self.save_raw(frame, ts)
+        info = find_user_info(frame)
+        if info:
+            if info['bases']:
+                self.on_known_bases(info['bases'], ts)
+            if info['home_base_id']:
+                self.on_home_base(info['home_base_id'], ts)
+        for inv in find_base_inventories(frame):
+            self.on_base_inventory(inv, ts)
         for bases in find_market_messages(frame):
             for bs in bases:
                 self.on_market(bs, ts)
+
+    def save_raw(self, frame: bytes, ts: float):
+        """Freymni `data/raw/frames-YYYYMMDD.bin` ga yozadi: f64 vaqt + u32 uzunlik + baytlar (LE)."""
+        os.makedirs(self.raw_dir, exist_ok=True)
+        path = os.path.join(self.raw_dir, datetime.fromtimestamp(ts).strftime('frames-%Y%m%d.bin'))
+        try:
+            if os.path.getsize(path) > RAW_MAX_BYTES:
+                return
+        except OSError:
+            pass
+        with open(path, 'ab') as f:
+            f.write(struct.pack('<dI', ts, len(frame)) + bytes(frame))
+        types = ', '.join(str(frame[p]) for p in message_starts(frame) if frame[p] in RAW_TYPES)
+        print(f'[{_stamp(ts)}] xom xabar (tur {types}, freym {len(frame)} bayt) saqlandi: {path}')
+
+    def on_home_base(self, base_id: str, ts: float):
+        if base_id == self.home_base_id:
+            return
+        self.home_base_id = base_id
+        market_db.set_meta(self.db, 'home_base_id', base_id)
+        # Saytdagi "uy bazasi" belgisi yangilansin — omborlar qayta yuboriladi
+        self.db.execute('UPDATE base_storage SET pushed_unix = NULL')
+        self.db.commit()
+        print(f'[{_stamp(ts)}] Uy bazasi: {self.bases.get(base_id) or base_id}')
+        if self.pusher:
+            self.pusher.notify()
+
+    def on_base_inventory(self, inv: dict, ts: float):
+        """Baza ombori: to'liq holat almashtiriladi, patch avvalgi holat ustiga yoziladi."""
+        base_id = inv['base_id'] or self.home_base_id
+        if not base_id:
+            if not self.warned_no_home:
+                self.warned_no_home = True
+                print(f'[{_stamp(ts)}] Ombor xabari keldi, lekin qaysi baza ekani noma\'lum '
+                      f'(uy bazasi o\'yin kirishida aniqlanadi) — o\'tkazib yuborildi')
+            return
+        prev = market_db.load_storage(self.db, base_id)
+        if inv['patch']:
+            items, complete = (dict(prev[0]), prev[1]) if prev else ({}, False)
+            items.update(inv['items'])
+        else:
+            items, complete = dict(inv['items']), True
+        if complete:
+            items = {k: v for k, v in items.items() if v > 0}
+        name = self.bases.get(base_id)
+        market_db.save_storage(self.db, base_id=base_id, base_name=name, unix=ts, items=items, complete=complete)
+        self.storage_updates += 1
+        total = f'{sum(items.values()):,.2f}'.replace(',', ' ')
+        kind = 'o\'zgarish' if inv['patch'] else 'to\'liq holat'
+        kinds = sum(1 for v in items.values() if v > 0)
+        print(f'[{_stamp(ts)}] Ombor ({name or base_id}): {kind}, {kinds} xil, {total} kg')
+        if self.pusher:
+            self.pusher.notify()
 
     def on_known_bases(self, known: list[dict], ts: float):
         """Hab nomlarini o'yin o'zi yuboradigan ro'yxatdan oladi (ruscha, bo'lmasa inglizcha).
@@ -144,7 +220,7 @@ def cmd_run(a):
         raise
     except KeyboardInterrupt:
         pass
-    print(f'To\'xtatildi. Saqlangan snapshotlar: {rec.saved}')
+    print(f'To\'xtatildi. Saqlangan snapshotlar: {rec.saved}, ombor yangilanishlari: {rec.storage_updates}')
 
 
 def cmd_pcap(a):
@@ -278,16 +354,40 @@ def cmd_sync(a):
         sys.exit('Avval saytni sozlang: python recorder.py site-config --url <manzil>')
     db = open_db(a.db)
     pending = len(site_sync.pending_ids(db))
-    print(f'{cfg["url"]} ga yuborilmagan snapshotlar: {pending}')
-    if not pending:
+    storages = len(site_sync.pending_storages(db))
+    print(f'{cfg["url"]} ga yuborilmagan snapshotlar: {pending}, omborlar: {storages}')
+    if not pending and not storages:
         return
     try:
         sent, rejected = site_sync.sync_pending(db, cfg)
+        sent_storages = site_sync.sync_storages(db, cfg)
     except site_sync.AuthError as e:
         sys.exit(f'Token qabul qilinmadi: {e}')
     except site_sync.RetryLater as e:
         sys.exit(f'Sayt bilan aloqa yo\'q: {e}. Keyinroq qayta urinib ko\'ring.')
-    print(f'Yuborildi: {sent}, rad etildi: {rejected}, avval bor edi: {pending - sent - rejected}')
+    print(f'Yuborildi: {sent}, rad etildi: {rejected}, avval bor edi: {pending - sent - rejected}; '
+          f'omborlar: {sent_storages}')
+
+
+def cmd_storage(a):
+    db = open_db(a.db)
+    home = market_db.get_meta(db, 'home_base_id')
+    bases = load_bases()
+    rows = market_db.storages(db)
+    print(f'Uy bazasi: {bases.get(home) or home or "noma`lum (o`yinga kirilganda aniqlanadi)"}')
+    if not rows:
+        print('Ombor ma\'lumoti hali yo\'q. Recorder ishlab turganda o\'yinda ombor oynasini oching '
+              '(yoki bot yukini bazaga tushirsin).')
+        return
+    for st in rows:
+        flag = ' [uy]' if st['base_id'] == home else ''
+        state = '' if st['complete'] else ' (faqat o\'zgarishlar — to\'liq holat hali kelmagan)'
+        sent = 'yuborilgan' if st['pushed_unix'] == st['captured_unix'] else (
+            f'rad etilgan: {st["push_error"]}' if st['push_error'] else 'yuborilmagan')
+        print(f'\n== {st["base_name"] or st["base_id"]}{flag}  ({_stamp(st["captured_unix"])}, {sent}){state}')
+        for code, kg in sorted(st['items'].items(), key=lambda x: -x[1]):
+            if kg > 0:
+                print(f'   {code:<16}{kg:>14,.2f} kg'.replace(',', ' '))
 
 
 def main():
@@ -325,6 +425,7 @@ def main():
     sp.add_argument('--token', help='berilmasa yashirin so\'raladi')
     sp.set_defaults(fn=cmd_site_config)
     sub.add_parser('sync', help='yuborilmaganlarini saytga yuborish').set_defaults(fn=cmd_sync)
+    sub.add_parser('storage', help='baza omborlari (o\'yin trafigidan)').set_defaults(fn=cmd_storage)
     a = p.parse_args()
     a.server = tuple(a.server or erz_capture.DEFAULT_SERVERS)
     a.fn(a)

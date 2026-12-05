@@ -3,9 +3,11 @@ package com.crafttree.controller;
 import com.crafttree.dto.CraftLogDto;
 import com.crafttree.dto.CraftRequest;
 import com.crafttree.dto.CraftResultDto;
+import com.crafttree.dto.GameStorageDto;
 import com.crafttree.dto.InventoryEntryDto;
 import com.crafttree.entity.User;
 import com.crafttree.service.CraftService;
+import com.crafttree.service.GameStorageService;
 import com.crafttree.service.InventoryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -29,6 +31,7 @@ public class InventoryController {
 
     private final InventoryService inventoryService;
     private final CraftService craftService;
+    private final GameStorageService gameStorageService;
 
     @GetMapping
     @Operation(summary = "Mening inventarim (item id + miqdor)")
@@ -44,6 +47,12 @@ public class InventoryController {
             @RequestBody List<InventoryEntryDto> entries,
             @RequestParam(required = false) String version) {
         return inventoryService.replace(user, entries, version);
+    }
+
+    @GetMapping("/game-storage")
+    @Operation(summary = "O'yindagi baza omborlarim (recorder yuborgan oxirgi holat)")
+    public List<GameStorageDto> gameStorage(@AuthenticationPrincipal User user) {
+        return gameStorageService.list(user);
     }
 
     @PostMapping("/craft")

@@ -477,7 +477,18 @@
     "saving": "Saqlanmoqda...",
     "saved": "Saqlandi",
     "resultsTitle": "Inventaringizdan nima yasash mumkin",
-    "loginRequired": "Inventar uchun tizimga kiring"
+    "loginRequired": "Inventar uchun tizimga kiring",
+    "gameStorage": {
+      "title": "O'yindagi omborlarim",
+      "hint": "Recorder o'yin trafigidan olgan oxirgi holat. Uy bazangiz ombori inventarga avtomatik yoziladi.",
+      "reload": "Yangilash",
+      "home": "Uy bazasi",
+      "itemsCount": "{{count}} xil",
+      "empty": "Ombor bo'sh",
+      "notInCatalog": "Saytdagi katalogda bu o'yin kodi yo'q",
+      "kg": "kg",
+      "unknownHint": "{{count}} ta material katalogda topilmadi — admin item'ga o'yin kodini qo'shsa, inventarga ham tushadi."
+    }
   },
   "market": {
     "menuLink": "Market",
