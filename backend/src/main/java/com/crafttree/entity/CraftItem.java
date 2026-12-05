@@ -77,6 +77,14 @@ public class CraftItem {
     @Column(name = "item_key", nullable = false, length = 140)
     private String itemKey;
 
+    /**
+     * O'yindagi kodi ({@code ItemType} enum nomi, masalan {@code WasteRock}). O'yin
+     * ma'lumoti (market narxlari, ombor) sayt itemiga shu orqali aniq bog'lanadi.
+     * Ixtiyoriy; versiya ichida unique (partial index, V31).
+     */
+    @Column(name = "game_code", length = 32)
+    private String gameCode;
+
     @Column(name = "craft_time_seconds")
     private Integer craftTimeSeconds;
 

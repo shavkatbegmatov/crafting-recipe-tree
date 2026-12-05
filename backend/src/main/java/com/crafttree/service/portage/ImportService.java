@@ -22,6 +22,7 @@ import com.crafttree.repository.RecipeIngredientRepository;
 import com.crafttree.repository.RecipeRepository;
 import com.crafttree.repository.TagRepository;
 import com.crafttree.service.GameVersionService;
+import com.crafttree.util.GameCodes;
 import com.crafttree.util.ItemKeys;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -43,6 +44,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 @Service
@@ -95,8 +97,11 @@ public class ImportService {
         // Itemlar versiyaga bog'langan: "mavjud" deb faqat SHU versiyadagilar hisoblanadi,
         // aks holda boshqa versiyadagi bir xil nomli item yangilanib ketardi.
         Map<String, CraftItem> existingItems = new HashMap<>();
+        // Nomi o'zgartirilgan item ham o'yin kodi orqali topilsin — aks holda takror yaratilardi.
+        Map<String, CraftItem> existingByGameCode = new HashMap<>();
         for (CraftItem i : craftItemRepository.findAllByVersion(gameVersionService.getCurrent().getId())) {
             existingItems.put(i.getName(), i);
+            if (i.getGameCode() != null) existingByGameCode.put(i.getGameCode(), i);
         }
 
         report.setCategories(new SectionSummaryDto());
@@ -156,6 +161,9 @@ public class ImportService {
         for (ExportItemDto dto : pkg.getItems()) {
             try {
                 CraftItem existing = existingItems.get(dto.getName());
+                if (existing == null && dto.getGameCode() != null && GameCodes.isValid(dto.getGameCode())) {
+                    existing = existingByGameCode.get(dto.getGameCode().trim());
+                }
                 ItemUpsertResult res = upsertItem(existing, dto, options, archiveImages,
                         existingCats, existingTags, uploadsDir, report);
                 applyToSummary(report.getItems(), res.action);
@@ -299,9 +307,14 @@ public class ImportService {
         }
 
         ImportOptionsDto.ConflictMode mode = options.getConflictMode();
+        String gameCode = importedGameCode(dto, report);
 
         if (existing == null) {
             GameVersion targetVersion = gameVersionService.getCurrent();
+            if (gameCode != null && craftItemRepository.existsByGameCodeAndGameVersionId(gameCode, targetVersion.getId())) {
+                report.getWarnings().add("game code taken: " + gameCode + " (item " + dto.getName() + ") — kodsiz yaratildi");
+                gameCode = null;
+            }
             // Kalit inglizcha nomdan hosil qilinadi (kirill bo'lsa asl nomdan) — shu tufayli
             // xuddi shu item boshqa versiyaga import qilinganda ham bir xil kalit chiqadi.
             String keySource = (dto.getNameEn() != null && !dto.getNameEn().isBlank())
@@ -321,6 +334,7 @@ public class ImportService {
                     .category(category)
                     .gameVersion(targetVersion)
                     .itemKey(itemKey)
+                    .gameCode(gameCode)
                     .craftTimeSeconds(dto.getCraftTimeSeconds())
                     .tags(tagSet)
                     .createdAt(LocalDateTime.now())
@@ -348,6 +362,20 @@ public class ImportService {
         if (!Objects.equals(existing.getCategory().getCode(), category.getCode())) {
             existing.setCategory(category);
             changed = true;
+        }
+
+        // Arxivda kod bo'lmasa (eski format) — REPLACE'da ham o'chirmaymiz: kod yo'qligi
+        // "o'chir" degani emas, shunchaki eski arxiv.
+        if (gameCode != null && !gameCode.equals(existing.getGameCode())) {
+            Optional<CraftItem> holder = craftItemRepository
+                    .findByGameCodeAndGameVersionId(gameCode, existing.getGameVersion().getId());
+            if (holder.isPresent() && !holder.get().getId().equals(existing.getId())) {
+                report.getWarnings().add("game code taken: " + gameCode + " (item " + dto.getName()
+                        + ") — '" + holder.get().getName() + "' da qoldi");
+            } else if (existing.getGameCode() == null || mode == ImportOptionsDto.ConflictMode.REPLACE) {
+                existing.setGameCode(gameCode);
+                changed = true;
+            }
         }
 
         if (mode == ImportOptionsDto.ConflictMode.REPLACE) {
@@ -543,6 +571,16 @@ public class ImportService {
         if (mode == ImportOptionsDto.ConflictMode.UPDATE && incoming == null) return false;
         setter.accept(incoming);
         return true;
+    }
+
+    /** Arxivdagi o'yin kodi; bo'sh yoki yaroqsiz bo'lsa {@code null} (yaroqsizi — ogohlantirish bilan). */
+    private static String importedGameCode(ExportItemDto dto, ImportReportDto report) {
+        try {
+            return GameCodes.normalize(dto.getGameCode());
+        } catch (IllegalArgumentException ex) {
+            report.getWarnings().add("invalid game code: " + dto.getGameCode() + " (item " + dto.getName() + ")");
+            return null;
+        }
     }
 
     private static String orFallback(String v, String fallback) {

@@ -33,6 +33,13 @@ public class CreateItemRequest {
     private String descriptionEn;
     private String descriptionUzCyr;
 
+    /**
+     * O'yindagi kodi (masalan {@code WasteRock}) — ixtiyoriy. Tekshiruv servisda
+     * ({@link com.crafttree.util.GameCodes}): ommaviy qo'shishda xato qator butun so'rovni
+     * to'xtatmasdan sababi bilan belgilanishi kerak.
+     */
+    private String gameCode;
+
     /** Bo'sh qoldirilsa 0 — retsept qo'shilganda undan olinadi. */
     @PositiveOrZero(message = "Kraft vaqti manfiy bo'lishi mumkin emas")
     private Integer craftTimeSeconds;

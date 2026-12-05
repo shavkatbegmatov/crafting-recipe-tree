@@ -76,6 +76,12 @@ public class VersionCopyService {
         for (CraftItem src : toCopy) {
             Optional<CraftItem> existing =
                     craftItemRepository.findByItemKeyAndGameVersionId(src.getItemKey(), target.getId());
+            // Kaliti boshqa, lekin o'yin kodi bir xil item — o'yindagi o'sha item (masalan maqsad
+            // versiyaga katalog oldinroq import qilingan). Uni ishlatamiz: yangi nusxa ham takror
+            // bo'lardi, ham kodning versiya ichidagi noyobligini buzardi.
+            if (existing.isEmpty() && src.getGameCode() != null) {
+                existing = craftItemRepository.findByGameCodeAndGameVersionId(src.getGameCode(), target.getId());
+            }
             if (existing.isPresent()) {
                 mapped.put(src.getId(), existing.get());
                 skipped++;
@@ -181,6 +187,7 @@ public class VersionCopyService {
                 .tags(new HashSet<>(src.getTags()))
                 // Versiyalararo bog'lovchi — ataylab o'zgarishsiz ko'chiriladi.
                 .itemKey(src.getItemKey())
+                .gameCode(src.getGameCode())
                 .gameVersion(target)
                 .createdAt(LocalDateTime.now())
                 .updatedAt(LocalDateTime.now())

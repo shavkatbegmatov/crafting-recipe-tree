@@ -29,6 +29,9 @@ public class ExportItemDto {
 
     private String categoryCode;
 
+    /** O'yindagi kodi; eski arxivlarda yo'q (null). */
+    private String gameCode;
+
     private Integer craftTimeSeconds;
 
     private String imageFilename;

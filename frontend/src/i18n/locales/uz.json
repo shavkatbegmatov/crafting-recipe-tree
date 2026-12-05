@@ -172,6 +172,8 @@
     "nameUz": "Nomi (UZ)",
     "nameEn": "Nomi (EN)",
     "nameUzCyr": "Nomi (UZ-kir)",
+    "gameCode": "O'yin kodi",
+    "gameCodeHint": "O'yindagi nomi (masalan MeteoricIron) — ombor va market narxlari shu kod orqali bog'lanadi",
     "descRu": "Tavsif (RU)",
     "descUz": "Tavsif (UZ)",
     "descEn": "Tavsif (EN)",
@@ -846,7 +848,7 @@
     "created": "Yaratildi: {{name}}",
     "defaultCategory": "Sukut bo'yicha kategoriya",
     "listLabel": "Ro'yxat — har qator bitta predmet",
-    "formatHint": "Format: Nomi ; Kategoriya ; Nomi UZ ; Nomi EN ; Nomi UZ-CYR ; Kraft vaqti\nFaqat nom majburiy. Qatorda kategoriya ko'rsatilmasa yuqorida tanlangani olinadi. # bilan boshlangan qatorlar o'tkazib yuboriladi.",
+    "formatHint": "Format: Nomi ; Kategoriya ; Nomi UZ ; Nomi EN ; Nomi UZ-CYR ; Kraft vaqti ; O'yin kodi\nFaqat nom majburiy. Qatorda kategoriya ko'rsatilmasa yuqorida tanlangani olinadi. # bilan boshlangan qatorlar o'tkazib yuboriladi.",
     "parsedCount": "Ajratilgan qator: {{count}}",
     "preview": "Ko'rib chiqish",
     "previewFirst": "Avval natijani ko'rib chiqing",
@@ -870,7 +872,9 @@
       "NAME_EMPTY": "nom bo'sh",
       "NAME_TOO_LONG": "nom 100 belgidan uzun",
       "CATEGORY_UNKNOWN": "noma'lum kategoriya: {{detail}}",
-      "CATEGORY_MISSING": "kategoriya ko'rsatilmagan"
+      "CATEGORY_MISSING": "kategoriya ko'rsatilmagan",
+      "GAME_CODE_INVALID": "o'yin kodi noto'g'ri: {{detail}}",
+      "GAME_CODE_EXISTS": "o'yin kodi {{detail}} boshqa predmetga berilgan"
     },
     "tabDelete": "O'chirish",
     "deleteWarning": "O'chirish qaytarilmaydi. Predmet bilan birga uning retsepti, teglari, sevimlilardagi, inventardagi va kraft tarixidagi yozuvlari ham ketadi. Ingredient sifatida ishlatilayotgan predmet o'chirilmaydi.",

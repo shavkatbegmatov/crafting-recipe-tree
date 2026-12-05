@@ -50,7 +50,9 @@ export default function ItemDetailPage() {
     categoryId: 0,
     name: '', nameUz: '', nameEn: '', nameUzCyr: '',
     description: '', descriptionUz: '', descriptionEn: '', descriptionUzCyr: '',
+    gameCode: '',
   })
+  const [saveError, setSaveError] = useState<string | null>(null)
 
   const startEdit = () => {
     if (!item) return
@@ -65,19 +67,23 @@ export default function ItemDetailPage() {
       descriptionUz: item.descriptionUz || '',
       descriptionEn: item.descriptionEn || '',
       descriptionUzCyr: item.descriptionUzCyr || '',
+      gameCode: item.gameCode || '',
     })
     setSelectedTagIds(item.tags?.map((t) => t.id) || [])
     setEditing(true)
     setSaved(false)
+    setSaveError(null)
   }
 
   const cancelEdit = () => {
     setEditing(false)
     setSaved(false)
+    setSaveError(null)
   }
 
   const handleSave = async () => {
     setSaving(true)
+    setSaveError(null)
     try {
       await updateItem(itemId, { ...editData, categoryId: Number(editData.categoryId) || undefined })
       await setItemTags(itemId, selectedTagIds)
@@ -85,8 +91,10 @@ export default function ItemDetailPage() {
       queryClient.invalidateQueries({ queryKey: ['items'] })
       setSaved(true)
       setTimeout(() => { setEditing(false); setSaved(false) }, 1000)
-    } catch {
-      // error handling
+    } catch (e) {
+      // Masalan o'yin kodi boshqa itemda band — backend sababini qaytaradi.
+      const err = e as { response?: { data?: { message?: string } }; message?: string }
+      setSaveError(err?.response?.data?.message ?? err?.message ?? String(e))
     } finally {
       setSaving(false)
     }
@@ -209,20 +217,33 @@ export default function ItemDetailPage() {
           {/* Edit mode */}
           {editing ? (
             <div className="space-y-4 mt-4">
-              {/* Category selector */}
-              <div>
-                <label className="block text-xs text-skin-muted mb-1">{t('edit.category')}</label>
-                <select
-                  value={editData.categoryId}
-                  onChange={(e) => updateField('categoryId', e.target.value)}
-                  className="w-full sm:w-64 bg-dark-bg border border-dark-border rounded px-3 py-2 text-sm text-skin-base focus:outline-none focus:border-dark-gold/50"
-                >
-                  {categories?.map((cat) => (
-                    <option key={cat.id} value={cat.id}>
-                      {getField(cat, 'name')} ({cat.code})
-                    </option>
-                  ))}
-                </select>
+              {/* Category selector + o'yin kodi */}
+              <div className="flex flex-wrap gap-3">
+                <div className="w-full sm:w-64">
+                  <label className="block text-xs text-skin-muted mb-1">{t('edit.category')}</label>
+                  <select
+                    value={editData.categoryId}
+                    onChange={(e) => updateField('categoryId', e.target.value)}
+                    className="w-full bg-dark-bg border border-dark-border rounded px-3 py-2 text-sm text-skin-base focus:outline-none focus:border-dark-gold/50"
+                  >
+                    {categories?.map((cat) => (
+                      <option key={cat.id} value={cat.id}>
+                        {getField(cat, 'name')} ({cat.code})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="w-full sm:w-64">
+                  <label className="block text-xs text-skin-muted mb-1">{t('edit.gameCode')}</label>
+                  <input
+                    value={editData.gameCode}
+                    onChange={(e) => updateField('gameCode', e.target.value)}
+                    placeholder="MeteoricIron"
+                    title={t('edit.gameCodeHint')}
+                    spellCheck={false}
+                    className="w-full bg-dark-bg border border-dark-border rounded px-3 py-2 text-sm text-skin-base focus:outline-none focus:border-dark-gold/50 font-mono"
+                  />
+                </div>
               </div>
 
               {/* Tags */}
@@ -310,6 +331,11 @@ export default function ItemDetailPage() {
                   {t('edit.cancel')}
                 </button>
               </div>
+              {saveError && (
+                <p className="text-sm text-red-300 bg-red-500/10 border border-red-500/30 rounded px-3 py-2">
+                  {saveError}
+                </p>
+              )}
             </div>
           ) : (
             <>

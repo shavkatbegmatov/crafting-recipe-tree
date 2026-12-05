@@ -232,4 +232,37 @@ class VersionCopyServiceTest {
         assertThat(saved.getIngredientItem().getGameVersion()).isEqualTo(v2);
         assertThat(saved.getQuantity()).isEqualByComparingTo(BigDecimal.valueOf(2));
     }
+
+    @Test
+    @DisplayName("o'yin kodi nusxaga ko'chadi")
+    void copiesGameCode() {
+        CraftItem iron = item(10L, "Meteoric Iron", "meteoric-iron");
+        iron.setGameCode("MeteoricIron");
+        when(craftItemRepository.findAllByGameVersionId(1L)).thenReturn(List.of(iron));
+
+        service.copy(1L, 2L, null, false);
+
+        ArgumentCaptor<CraftItem> saved = ArgumentCaptor.forClass(CraftItem.class);
+        verify(craftItemRepository).save(saved.capture());
+        assertThat(saved.getValue().getGameCode()).isEqualTo("MeteoricIron");
+    }
+
+    @Test
+    @DisplayName("maqsadda shu kodli item bo'lsa (kaliti boshqa) — yangisi yaratilmaydi, o'shanisi ishlatiladi")
+    void reusesTargetItemWithSameGameCode() {
+        CraftItem iron = item(10L, "Метеоритное железо", "meteoritnoe-zhelezo");
+        iron.setGameCode("MeteoricIron");
+        CraftItem imported = CraftItem.builder()
+                .id(500L).name("Meteoric Iron").itemKey("meteoric-iron").gameCode("MeteoricIron")
+                .gameVersion(v2).build();
+        when(craftItemRepository.findAllByGameVersionId(1L)).thenReturn(List.of(iron));
+        when(craftItemRepository.findByGameCodeAndGameVersionId("MeteoricIron", 2L))
+                .thenReturn(Optional.of(imported));
+
+        VersionCopyResultDto res = service.copy(1L, 2L, null, false);
+
+        verify(craftItemRepository, never()).save(any(CraftItem.class));
+        assertThat(res.itemsCopied()).isZero();
+        assertThat(res.itemsSkipped()).isEqualTo(1);
+    }
 }

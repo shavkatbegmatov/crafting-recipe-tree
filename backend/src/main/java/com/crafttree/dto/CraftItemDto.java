@@ -25,6 +25,8 @@ public class CraftItemDto {
     private String categoryNameUzCyr;
     private Integer craftTimeSeconds;
     private String imageUrl;
+    /** O'yindagi kodi (masalan {@code WasteRock}); bog'lanmagan itemda null. */
+    private String gameCode;
     private List<TagDto> tags;
     private List<RecipeIngredientDto> ingredients;
 }

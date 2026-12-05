@@ -38,6 +38,8 @@ export interface CraftItem {
   categoryNameUzCyr: string
   craftTimeSeconds: number
   imageUrl: string | null
+  /** O'yindagi kodi (ItemType nomi, masalan "MeteoricIron"); bo'lmasa null. */
+  gameCode?: string | null
   tags?: Tag[]
   ingredients?: RecipeIngredient[]
 }

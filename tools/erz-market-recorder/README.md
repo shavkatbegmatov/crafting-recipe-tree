@@ -98,3 +98,33 @@ va 71 raqamini metadata'dan qayta olish kerak.
 - Server IP'si o'zgarsa: `python recorder.py --server <ip> run`.
 - O'yin protokolini tahlil qilish o'yin foydalanish shartlariga zid bo'lishi mumkin; vosita faqat
   shaxsiy foydalanish uchun, serverga hech narsa yubormaydi.
+
+## O'yin katalogi (saytdagi itemlar)
+
+Saytdagi itemlar o'yindagi itemlar bilan **o'yin kodi** (`ItemType` nomi, masalan `MeteoricIron`)
+orqali bog'lanadi: market narxlari va keyinchalik ombor ma'lumotlari shu kod bo'yicha itemga tushadi.
+O'yindagi barcha itemlarni saytga birdaniga qo'shish uchun:
+
+```
+python game_catalog.py --out data/game_catalog.txt
+```
+
+Skript `global-metadata.dat` ni Steam kutubxonalaridan o'zi topadi (topolmasa `--metadata <yo'l>`),
+`ItemType` enumidan 113 ta itemni oladi (pullar — Fed, Cred, Erzc — tashlab ketiladi) va har birini
+ommaviy qo'shish paneli formatida chiqaradi:
+
+```
+Meteoric Iron ; RAW ; ; Meteoric Iron ; ; ; MeteoricIron
+```
+
+- **Nom** — o'yindagidek: o'yin item nomlarini tarjima qilmaydi, enum nomini so'zlarga ajratadi.
+  Ruscha/o'zbekcha nomlarni keyin item sahifasida qo'shish mumkin.
+- **Kategoriya** — enumdagi bo'lim bo'yicha: xomashyo `RAW`, materiallar va qurilish bloklari
+  `MATERIAL`, butlovchilar va o'q-dorilar `ITEM`, korpus va modullar `MODULE`. Bu kategoriyalar
+  maqsad versiyada bo'lishi kerak — bo'lmasa tekshiruvda "noma'lum kategoriya" deb chiqadi.
+- O'yin enumi recorder'dagi `erz_protocol.ITEMS` dan farq qilsa, skript ogohlantiradi — bu
+  o'yin yangilangani va market item id'larini qayta tekshirish kerakligini bildiradi.
+
+Fayl mazmunini saytdagi item qo'shish sahifasining **Ro'yxatdan** yorlig'iga joylang (itemlar
+sayt tepasida tanlangan o'yin versiyasiga qo'shiladi) va avval **Ko'rib chiqish** bilan tekshiring: allaqachon bor nomlar va band kodlar alohida belgilanadi, faqat yangilari qo'shiladi.
+Retseptlarni keyin qo'lda kiritasiz.
