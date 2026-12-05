@@ -532,7 +532,7 @@
     "noMatch": "Hech narsa topilmadi",
     "recorder": {
       "title": "Recorder ulanishi",
-      "hint": "Narxlar kompyuteringizdagi ERZ market recorder (tools/erz-market-recorder) orqali o'yin trafigidan olinadi va shu token bilan saytga yuboriladi.",
+      "hint": "Narxlar kompyuteringizdagi ERZ market recorder (tools/erz-market-recorder) orqali o'yin trafigidan olinadi va shu token bilan saytga yuboriladi. O'yindagi baza omboringiz ham shu yo'l bilan keladi — uy bazangiz ombori token egasining inventariga yoziladi.",
       "step1": "Quyida token yarating — u faqat bir marta ko'rsatiladi.",
       "step2": "Recorder papkasida buyruqni bajaring va so'ralganda tokenni joylang:",
       "step3": "start-recorder.bat ni ishga tushiring va o'yinda marketni oching — narxlar avtomatik shu sahifaga tushadi. Oldin yig'ilganlarini yuborish: python recorder.py sync",

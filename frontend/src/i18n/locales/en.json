@@ -532,7 +532,7 @@
     "noMatch": "Nothing found",
     "recorder": {
       "title": "Recorder connection",
-      "hint": "Prices are read from game traffic by the ERZ market recorder (tools/erz-market-recorder) on your computer and sent to the site with this token.",
+      "hint": "Prices are read from game traffic by the ERZ market recorder (tools/erz-market-recorder) on your computer and sent to the site with this token. Your in-game base storage arrives the same way — the home base storage is written to the token owner's inventory.",
       "step1": "Create a token below — it is shown only once.",
       "step2": "Run this command in the recorder folder and paste the token when asked:",
       "step3": "Start start-recorder.bat and open the market in the game — prices appear on this page automatically. To send what was collected earlier: python recorder.py sync",
