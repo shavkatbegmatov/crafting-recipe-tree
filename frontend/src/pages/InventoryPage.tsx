@@ -10,6 +10,8 @@ import { useGoBack } from '../hooks/useGoBack'
 import { useAuth } from '../contexts/AuthContext'
 import { useLocalizedField } from '../hooks/useLanguage'
 import { useInventory, useSaveInventory } from '../hooks/useInventory'
+import { useGameStorage } from '../hooks/useGameStorage'
+import GameStoragePanel from '../components/items/GameStoragePanel'
 import MaterialPicker, { type PickedItem } from '../components/items/MaterialPicker'
 import CraftableResultCard from '../components/items/CraftableResultCard'
 import ItemImageIcon from '../components/ui/ItemImageIcon'
@@ -23,7 +25,9 @@ export default function InventoryPage() {
   const contentWidth = useContentWidth('max-w-4xl')
   const goBack = useGoBack('/')
   const { data: categories } = useCategories()
-  const { data: inventory } = useInventory(!!user)
+  const { data: inventory, refetch: refetchInventory } = useInventory(!!user)
+  const { data: storages, refetch: refetchStorages } = useGameStorage(!!user)
+  const [reloading, setReloading] = useState(false)
   const { data: history } = useCraftHistory(!!user)
   const saveInv = useSaveInventory()
 
@@ -49,6 +53,17 @@ export default function InventoryPage() {
     // saveInv barqaror; faqat selected o'zgarishi saqlashni boshlaydi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected, user])
+
+  // O'yin omboridan yangilangan inventarni sahifadagi ro'yxatga qayta yuklash.
+  const reloadFromGame = async () => {
+    setReloading(true)
+    try {
+      const [inv] = await Promise.all([refetchInventory(), refetchStorages()])
+      if (inv.data) setSelected(inv.data.map((e) => ({ id: e.itemId, quantity: e.quantity })))
+    } finally {
+      setReloading(false)
+    }
+  }
 
   const materials = selected.map((s) => ({ itemId: s.id, quantity: s.quantity }))
   const { data, isLoading, isError } = useCraftable(materials)
@@ -101,6 +116,10 @@ export default function InventoryPage() {
         </h1>
         <p className="text-xs text-skin-muted mt-1">{t('inventory.subtitle')}</p>
       </div>
+
+      {storages && storages.length > 0 && (
+        <GameStoragePanel storages={storages} onReloadInventory={reloadFromGame} reloading={reloading} />
+      )}
 
       <MaterialPicker
         selected={selected}

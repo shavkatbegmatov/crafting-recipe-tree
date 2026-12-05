@@ -477,7 +477,18 @@
     "saving": "Saqlanmoqda...",
     "saved": "Saqlandi",
     "resultsTitle": "Inventaringizdan nima yasash mumkin",
-    "loginRequired": "Inventar uchun tizimga kiring"
+    "loginRequired": "Inventar uchun tizimga kiring",
+    "gameStorage": {
+      "title": "O'yindagi omborlarim",
+      "hint": "Recorder o'yin trafigidan olgan oxirgi holat. Uy bazangiz ombori inventarga avtomatik yoziladi.",
+      "reload": "Yangilash",
+      "home": "Uy bazasi",
+      "itemsCount": "{{count}} xil",
+      "empty": "Ombor bo'sh",
+      "notInCatalog": "Saytdagi katalogda bu o'yin kodi yo'q",
+      "kg": "kg",
+      "unknownHint": "{{count}} ta material katalogda topilmadi — admin item'ga o'yin kodini qo'shsa, inventarga ham tushadi."
+    }
   },
   "market": {
     "menuLink": "Market",
@@ -521,7 +532,7 @@
     "noMatch": "Hech narsa topilmadi",
     "recorder": {
       "title": "Recorder ulanishi",
-      "hint": "Narxlar kompyuteringizdagi ERZ market recorder (tools/erz-market-recorder) orqali o'yin trafigidan olinadi va shu token bilan saytga yuboriladi.",
+      "hint": "Narxlar kompyuteringizdagi ERZ market recorder (tools/erz-market-recorder) orqali o'yin trafigidan olinadi va shu token bilan saytga yuboriladi. O'yindagi baza omboringiz ham shu yo'l bilan keladi — uy bazangiz ombori token egasining inventariga yoziladi.",
       "step1": "Quyida token yarating — u faqat bir marta ko'rsatiladi.",
       "step2": "Recorder papkasida buyruqni bajaring va so'ralganda tokenni joylang:",
       "step3": "start-recorder.bat ni ishga tushiring va o'yinda marketni oching — narxlar avtomatik shu sahifaga tushadi. Oldin yig'ilganlarini yuborish: python recorder.py sync",

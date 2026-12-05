@@ -59,6 +59,7 @@ public class SecurityConfig {
                 // Market narxlari: recorder JWT emas, X-Market-Token bilan yuboradi — token
                 // MarketController'da tekshiriladi. O'qish — faqat kirgan foydalanuvchilar uchun.
                 .requestMatchers(HttpMethod.POST, "/api/market/snapshots").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/market/storage").permitAll()
                 .requestMatchers("/api/market/**").authenticated()
                 // Public endpoints
                 .requestMatchers(HttpMethod.GET, "/api/**").permitAll()

@@ -51,6 +51,23 @@ SELECT s.id            AS snapshot_id,
 FROM snapshots s
 JOIN orders o ON o.snapshot_id = s.id
 GROUP BY s.id, o.item_code;
+
+-- Baza omborlarining oxirgi holati (har baza bitta qator; tarix saqlanmaydi)
+CREATE TABLE IF NOT EXISTS base_storage (
+    base_id       TEXT PRIMARY KEY,
+    base_name     TEXT,
+    captured_unix REAL    NOT NULL,
+    items_json    TEXT    NOT NULL,     -- {"ItemCode": kg}
+    complete      INTEGER NOT NULL,     -- 1 = to'liq holat ko'rilgan, 0 = faqat o'zgarishlar (patch) yig'ilgan
+    pushed_unix   REAL,                 -- saytga yuborilgan holatning captured_unix'i
+    push_error    TEXT
+);
+
+-- Kichik kalit-qiymat holat (masalan uy bazasi ID'si)
+CREATE TABLE IF NOT EXISTS meta (
+    key   TEXT PRIMARY KEY,
+    value TEXT
+);
 """
 
 
@@ -110,3 +127,43 @@ def save_snapshot(db: sqlite3.Connection, *, unix: float, base_id: str, base_nam
     db.executemany('INSERT INTO orders VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', rows)
     db.commit()
     return sid
+
+
+# --- kalit-qiymat ------------------------------------------------------------
+
+def get_meta(db: sqlite3.Connection, key: str) -> str | None:
+    row = db.execute('SELECT value FROM meta WHERE key = ?', (key,)).fetchone()
+    return row[0] if row else None
+
+
+def set_meta(db: sqlite3.Connection, key: str, value: str | None):
+    db.execute('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
+               (key, value))
+    db.commit()
+
+
+# --- baza omborlari ----------------------------------------------------------
+
+def load_storage(db: sqlite3.Connection, base_id: str) -> tuple[dict[str, float], bool] | None:
+    """(itemlar, to'liq_mi) yoki None."""
+    row = db.execute('SELECT items_json, complete FROM base_storage WHERE base_id = ?', (base_id,)).fetchone()
+    return (json.loads(row[0]), bool(row[1])) if row else None
+
+
+def save_storage(db: sqlite3.Connection, *, base_id: str, base_name: str | None, unix: float,
+                 items: dict[str, float], complete: bool):
+    """Bazaning oxirgi holatini yozadi; yangi holat qayta yuborilishi uchun push belgilari tozalanadi."""
+    db.execute(
+        'INSERT INTO base_storage (base_id, base_name, captured_unix, items_json, complete) VALUES (?, ?, ?, ?, ?) '
+        'ON CONFLICT (base_id) DO UPDATE SET base_name = COALESCE(excluded.base_name, base_storage.base_name), '
+        'captured_unix = excluded.captured_unix, items_json = excluded.items_json, '
+        'complete = excluded.complete, push_error = NULL',
+        (base_id, base_name, unix, json.dumps(items, ensure_ascii=False, sort_keys=True), int(complete)))
+    db.commit()
+
+
+def storages(db: sqlite3.Connection) -> list[dict]:
+    rows = db.execute('SELECT base_id, base_name, captured_unix, items_json, complete, pushed_unix, push_error '
+                      'FROM base_storage ORDER BY captured_unix DESC').fetchall()
+    return [{'base_id': r[0], 'base_name': r[1], 'captured_unix': r[2], 'items': json.loads(r[3]),
+             'complete': bool(r[4]), 'pushed_unix': r[5], 'push_error': r[6]} for r in rows]

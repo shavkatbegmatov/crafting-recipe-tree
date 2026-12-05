@@ -6,6 +6,10 @@ Sozlama `data/site.json` da (git'ga kirmaydi):
 Token saytda admin tomonidan yaratiladi (Market sahifasi -> "Recorder ulanishi").
 Har snapshot bir marta yuboriladi; sayt bir xil snapshotni ikkinchi marta yozmaydi,
 shuning uchun uzilishdan keyin qayta yuborish xavfsiz.
+
+Baza omborlari (`/api/market/storage`) ham shu token bilan yuboriladi: har baza uchun oxirgi
+holat; sayt eski holatni (vaqti oldinroq) qabul qilmaydi. Uy bazasining ombori saytda
+token egasining inventariga yoziladi.
 """
 from __future__ import annotations
 
@@ -90,11 +94,27 @@ def build_payload(db, snapshot_id: int) -> dict:
     }
 
 
+def build_storage_payload(st: dict, home_base_id: str | None) -> dict:
+    """Baza ombori -> /api/market/storage so'rovi.
+
+    home: uy bazasi noma'lum bo'lsa None (sayt avvalgi belgini saqlaydi).
+    partial: recorder to'liq holatni ko'rmagan (faqat patch'lar) — sayt avvalgi holat ustiga yozadi.
+    """
+    return {
+        'baseId': st['base_id'],
+        'baseName': (st['base_name'] or '')[:128] or None,
+        'home': (st['base_id'] == home_base_id) if home_base_id else None,
+        'partial': not st['complete'],
+        'capturedAt': _iso_utc(st['captured_unix']),
+        'items': [{'code': code, 'amountKg': kg} for code, kg in sorted(st['items'].items())],
+    }
+
+
 # --- HTTP ------------------------------------------------------------------
 
-def push(cfg: dict, payload: dict) -> dict:
+def push(cfg: dict, payload: dict, path: str = '/api/market/snapshots') -> dict:
     req = urllib.request.Request(
-        cfg['url'].rstrip('/') + '/api/market/snapshots',
+        cfg['url'].rstrip('/') + path,
         data=json.dumps(payload, ensure_ascii=False).encode('utf-8'),
         headers={'Content-Type': 'application/json', TOKEN_HEADER: cfg['token'], 'User-Agent': USER_AGENT},
         method='POST')
@@ -105,7 +125,8 @@ def push(cfg: dict, payload: dict) -> dict:
         detail = e.read()[:300].decode('utf-8', 'replace')
         if e.code in (401, 403):
             raise AuthError(f'HTTP {e.code}: {detail}') from None
-        if 400 <= e.code < 500 and e.code != 429:
+        # 404 — saytning eski versiyasida endpoint hali yo'q: keyin qayta urinamiz
+        if 400 <= e.code < 500 and e.code not in (404, 429):
             raise Rejected(f'HTTP {e.code}: {detail}') from None
         raise RetryLater(f'HTTP {e.code}') from None
     except (urllib.error.URLError, TimeoutError, OSError) as e:
@@ -141,6 +162,39 @@ def sync_pending(db, cfg: dict, log=print) -> tuple[int, int]:
     return sent, rejected
 
 
+def pending_storages(db) -> list[dict]:
+    return [st for st in market_db.storages(db)
+            if st['push_error'] is None and (st['pushed_unix'] is None or st['pushed_unix'] < st['captured_unix'])]
+
+
+def sync_storages(db, cfg: dict, log=print) -> int:
+    """Yangilangan baza omborlarini saytga yuboradi. Qaytaradi: yuborilganlar soni.
+
+    AuthError / RetryLater yuqoriga chiqadi.
+    """
+    home = market_db.get_meta(db, 'home_base_id')
+    sent = 0
+    for st in pending_storages(db):
+        try:
+            res = push(cfg, build_storage_payload(st, home), '/api/market/storage')
+        except Rejected as e:
+            db.execute('UPDATE base_storage SET push_error = ? WHERE base_id = ?', (str(e)[:300], st['base_id']))
+            db.commit()
+            log(f'    ombor ({st["base_name"] or st["base_id"]}) saytda rad etildi: {e}')
+            continue
+        db.execute('UPDATE base_storage SET pushed_unix = ? WHERE base_id = ? AND captured_unix = ?',
+                   (st['captured_unix'], st['base_id'], st['captured_unix']))
+        db.commit()
+        sent += 1
+        if res.get('status') == 'updated':
+            inv = res.get('inventoryItems')
+            unknown = res.get('unknownCodes') or []
+            log(f'    ombor saytga yuborildi: {st["base_name"] or st["base_id"]}'
+                + (f', inventarga {inv} item' if inv is not None else '')
+                + (f', katalogda yo\'q: {", ".join(unknown)}' if unknown else ''))
+    return sent
+
+
 class Pusher(threading.Thread):
     """`run` paytida fonda ishlaydi: yangi snapshot saqlanganda (yoki vaqti-vaqti bilan) yuboradi."""
 
@@ -165,6 +219,7 @@ class Pusher(threading.Thread):
                 sent, _ = sync_pending(db, self.cfg)
                 if sent:
                     print(f'    saytga yuborildi: {sent}')
+                sync_storages(db, self.cfg)
                 delay = 60.0
             except AuthError as e:
                 print(f'    [sayt] token qabul qilinmadi ({e}). Yuborish to\'xtatildi — '
