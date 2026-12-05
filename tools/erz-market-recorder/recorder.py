@@ -28,7 +28,7 @@ from datetime import datetime
 import erz_capture
 import market_db
 import site_sync
-from erz_protocol import ITEM_ID, find_market_messages
+from erz_protocol import ITEM_ID, find_known_bases, find_market_messages
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DB = os.path.join(HERE, 'data', 'market.sqlite3')
@@ -62,11 +62,43 @@ class Recorder:
         self.verbose = verbose
         self.saved = 0
         self.pusher = pusher
+        self.name_hints = set()  # o'yindagi nomi bases.json'dagidan farq qilgan hablar (bir marta aytiladi)
 
     def on_binary(self, frame: bytes, ts: float):
+        known = find_known_bases(frame)
+        if known:
+            self.on_known_bases(known, ts)
         for bases in find_market_messages(frame):
             for bs in bases:
                 self.on_market(bs, ts)
+
+    def on_known_bases(self, known: list[dict], ts: float):
+        """Hab nomlarini o'yin o'zi yuboradigan ro'yxatdan oladi (ruscha, bo'lmasa inglizcha).
+
+        Faqat nomsiz hablar nomlanadi — `name-base` bilan qo'lda berilgan nom ustidan yozilmaydi,
+        farq qilsa bir marta eslatiladi.
+        """
+        stamp = datetime.fromtimestamp(ts).strftime('%Y-%m-%d %H:%M:%S')
+        added = []
+        for kb in known:
+            base_id, game_name = kb['base_id'], kb['name_ru'] or kb['name_en']
+            current = self.bases.get(base_id)
+            if current is None:
+                self.bases[base_id] = game_name
+                added.append((base_id, game_name))
+            elif current != game_name and base_id not in self.name_hints:
+                self.name_hints.add(base_id)
+                print(f'[{stamp}] {current}: o\'yindagi nomi boshqa — "{game_name}". '
+                      f'Almashtirish: python recorder.py name-base {base_id} "{game_name}"')
+        if not added:
+            return
+        save_bases(self.bases)
+        for base_id, name in added:
+            # Hali yuborilmagan snapshotlar ham saytga shu nom bilan ketadi
+            self.db.execute('UPDATE snapshots SET base_name = ? WHERE base_id = ? AND base_name IS NULL',
+                            (name, base_id))
+            print(f'[{stamp}] Hab nomi o\'yindan olindi: {name} ({base_id})')
+        self.db.commit()
 
     def on_market(self, bs: dict, ts: float):
         base_id, items = bs['base_id'], bs['items']
@@ -87,7 +119,8 @@ class Recorder:
         if self.pusher:
             self.pusher.notify()
         if not name:
-            print(f'    Yangi baza. Nom berish: python recorder.py name-base {base_id} "Хаб ..."')
+            print(f'    Nomi hali noma\'lum (o\'yin hablar ro\'yxatini yuborganda o\'zi qo\'yiladi). '
+                  f'Qo\'lda: python recorder.py name-base {base_id} "Хаб ..."')
 
 
 def cmd_run(a):

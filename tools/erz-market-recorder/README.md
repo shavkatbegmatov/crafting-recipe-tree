@@ -18,7 +18,16 @@ har o'zgarish alohida snapshot bo'lib saqlanadi, o'zgarmaganlari tashlab yuboril
 [2026-12-05 01:09:05] Хаб «Диа»: 43 item, 331 order saqlandi
 ```
 
-Yangi hab birinchi marta ko'rilganda nom berish:
+Hab nomlari o'yindan **o'zi olinadi**: server kirishda (va keyin ham vaqti-vaqti bilan) o'yinchiga
+ma'lum hablar ro'yxatini nomlari bilan yuboradi — recorder ruscha nomni (bo'lmasa inglizchasini)
+`bases.json` ga yozadi:
+
+```
+[2026-12-06 03:26:58] Hab nomi o'yindan olindi: Южный транзит Корды (70a05000-0000-4000-8000-000000000011)
+```
+
+Faqat nomsiz hablar nomlanadi. Nomni qo'lda almashtirish (o'yindagi nom ustidan yozilmaydi,
+farq qilsa recorder bir marta eslatadi):
 
 ```
 python recorder.py name-base <base_id> "Хаб «Марекс», Карпо"
@@ -75,7 +84,8 @@ Har hodisa `451-["m",...]` matn freymi + binary freymdan iborat; binary ichida x
 turadi, birinchi bayt — tur raqami. Tur raqamlari `global-metadata.dat` dagi `SC*` klasslar
 tartibiga mos (2=`SCPing`, 13=`SCUserInfo`, 33=`SCClanList`, 55=`SCBotExtractionInfo`,
 71=`SCMarketBestOrders`). Item ID — metadata'dagi `ItemType` enum indeksi
-(`Fed=0, Cred=1, Erzc=2, WasteRock=3, …`). Batafsil format: `erz_protocol.py`.
+(`Fed=0, Cred=1, Erzc=2, WasteRock=3, …`). Hab nomlari `SCUserInfo` ichidagi `knownBases`
+ro'yxatidan olinadi (uuid + inglizcha nom + ixtiyoriy ruscha nom). Batafsil format: `erz_protocol.py`.
 
 O'yin yangilanganda enum yoki paket tartibi o'zgarishi mumkin — parser noto'g'ri xabarni qabul
 qilmaydi (qat'iy tekshiruv), shunchaki hech narsa saqlanmay qoladi. Bunday holda `ITEMS` ro'yxatini

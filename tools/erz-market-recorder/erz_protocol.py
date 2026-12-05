@@ -25,6 +25,17 @@ SCMarketBestOrders (71) tuzilishi (little-endian):
         f64    miqdor  (1/100 kg)
         f64    narx    (1/100 ₣ / kg)
         u8     NPC flag; 1 bo'lsa keyin u8 kompaniya raqami
+
+SCUserInfo (13) — foydalanuvchi holati, kirishda va keyin ham vaqti-vaqti bilan keladi.
+Ichida o'yinchiga ma'lum hablar ro'yxati (`knownBases`) bor — hab nomlari shundan olinadi:
+    u8   hablar soni
+    har hab:
+        uuid   base_id
+        u8+str inglizcha nom             (masalan "Carpo Marex Hub")
+        u8     0/1; 1 bo'lsa keyin u8+str ruscha nom ("Хаб «Марекс», Карпо")
+        u8     0/1 (ma'nosi noma'lum)
+    keyin knownRegionIds: u8 soni + u8+str har biri (karpo, dia, corda, ...)
+Xabarning qolgan qismi murakkab, shuning uchun ro'yxat freym ichidan qat'iy tekshiruv bilan qidiriladi.
 """
 from __future__ import annotations
 
@@ -55,8 +66,11 @@ ITEM_ID = {name: i for i, name in enumerate(ITEMS)}
 # Market gridining "Ресурсы" bo'limi aynan shu tartibda (6 ustun).
 RESOURCES = ITEMS[ITEM_ID['WasteRock']:ITEM_ID['Uraninite'] + 1]
 
+TYPE_USER_INFO = 13
 TYPE_MARKET_BEST_ORDERS = 71
 
+_MAX_KNOWN_BASES = 64
+_MAX_NAME_LEN = 64
 _MAX_BASES = 32
 _MAX_ORDERS_PER_SIDE = 64
 
@@ -160,6 +174,69 @@ def parse_best_orders(b: bytes, start: int = 0) -> tuple[list[dict], int]:
             items.append({'item_id': iid, 'item': ITEMS[iid], 'asks': asks, 'bids': bids})
         bases.append({'base_id': base_id, 'items': items})
     return bases, r.p
+
+
+def _flag(r: _Reader) -> int:
+    v = r.u8()
+    if v > 1:
+        raise ParseError('bayroq 0/1 emas')
+    return v
+
+
+def _name(r: _Reader) -> str:
+    s = r.string()
+    if not s or len(s) > _MAX_NAME_LEN or not s.isprintable():
+        raise ParseError('nom g\'alati')
+    return s
+
+
+def parse_known_bases(b: bytes, start: int) -> tuple[list[dict], int]:
+    """`b[start]` dan boshlanadigan knownBases ro'yxatini o'qiydi (SCUserInfo ichida).
+
+    Qat'iylik uchun ro'yxatdan keyingi knownRegionIds ham tekshiriladi.
+    Qaytaradi: ([{base_id, name_en, name_ru}], ro'yxat tugagan offset). Xato bo'lsa ParseError.
+    """
+    r = _Reader(b, start)
+    n = r.u8()
+    if not 1 <= n <= _MAX_KNOWN_BASES:
+        raise ParseError('hablar soni g\'alati')
+    bases, seen = [], set()
+    for _ in range(n):
+        base_id = r.uid()
+        if base_id in seen:
+            raise ParseError('hab takrorlandi')
+        seen.add(base_id)
+        name_en = _name(r)
+        name_ru = _name(r) if _flag(r) else None
+        _flag(r)
+        bases.append({'base_id': base_id, 'name_en': name_en, 'name_ru': name_ru})
+    end = r.p
+    for _ in range(r.u8()):
+        region = r.string()
+        if not region or len(region) > 32 or not (region.isascii() and region.isprintable()):
+            raise ParseError('region id g\'alati')
+    return bases, end
+
+
+def find_known_bases(frame: bytes) -> list[dict]:
+    """SCUserInfo freymidan o'yinchiga ma'lum hablar ro'yxatini topadi (topilmasa — bo'sh ro'yxat).
+
+    Xabar freym boshida turadi; ro'yxat uning ichidan qidiriladi va faqat to'liq, qat'iy
+    tekshiruvdan o'tgani olinadi. Bir nechta nomzod chiqsa — eng uzuni.
+    """
+    if frame[:1] != bytes([TYPE_USER_INFO]):
+        return []
+    best: list[dict] = []
+    for i in range(1, len(frame) - 18):
+        if not 1 <= frame[i] <= _MAX_KNOWN_BASES:
+            continue
+        try:
+            bases, _ = parse_known_bases(frame, i)
+        except (ParseError, IndexError, struct.error):
+            continue
+        if len(bases) > len(best):
+            best = bases
+    return best
 
 
 def find_market_messages(frame: bytes) -> list[list[dict]]:
