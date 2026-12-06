@@ -22,6 +22,7 @@ import java.util.List;
  *       {@code X-Market-Token} sarlavhasidagi admin tokeni bilan (SecurityConfig'da permitAll,
  *       token shu yerda tekshiriladi).</li>
  *   <li>{@code POST /storage} — recorder o'yindagi baza omborining holatini yuboradi (xuddi shu token).</li>
+ *   <li>{@code POST /bases/names} — recorder bilgan hab nomlari (xuddi shu token).</li>
  *   <li>Qolgan GET'lar — saytga kirgan foydalanuvchilar uchun.</li>
  * </ul>
  */
@@ -55,6 +56,15 @@ public class MarketController {
             @Valid @RequestBody GameStorageRequest request) {
         User owner = tokenService.authenticate(token);
         return gameStorageService.ingest(owner, request);
+    }
+
+    @PostMapping("/bases/names")
+    @Operation(summary = "Recorder bilgan hab nomlari (X-Market-Token)")
+    public MarketBaseNamesResultDto baseNames(
+            @RequestHeader(value = TOKEN_HEADER, required = false) String token,
+            @Valid @RequestBody MarketBaseNamesRequest request) {
+        User uploader = tokenService.authenticate(token);
+        return marketService.renameBases(uploader, request);
     }
 
     @GetMapping("/bases")

@@ -60,6 +60,7 @@ public class SecurityConfig {
                 // MarketController'da tekshiriladi. O'qish — faqat kirgan foydalanuvchilar uchun.
                 .requestMatchers(HttpMethod.POST, "/api/market/snapshots").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/market/storage").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/market/bases/names").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/market/map/chunks").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/market/map/bots").permitAll()
                 .requestMatchers("/api/market/**").authenticated()

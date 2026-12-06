@@ -42,4 +42,18 @@ class MarketIngestRequestValidationTest {
         assertThat(validator.validate(request("x", new Order(0.0, 1.0, null, false)))).isNotEmpty();
         assertThat(validator.validate(request("x", new Order(-5.0, 1.0, null, false)))).isNotEmpty();
     }
+
+    @Test
+    @DisplayName("hab nomlari: id formati, ro'yxat bo'sh emas, nom uzunligi chegaralangan")
+    void baseNames() {
+        var ok = new MarketBaseNamesRequest(List.of(
+                new MarketBaseNamesRequest.Entry("70a05000-0000-4000-8000-000000000012", "Западный транзит Эупорие"),
+                new MarketBaseNamesRequest.Entry("pending:mareks", null)));
+        assertThat(validator.validate(ok)).isEmpty();
+        assertThat(validator.validate(new MarketBaseNamesRequest(List.of()))).isNotEmpty();
+        assertThat(validator.validate(new MarketBaseNamesRequest(List.of(
+                new MarketBaseNamesRequest.Entry("bad id", "x"))))).isNotEmpty();
+        assertThat(validator.validate(new MarketBaseNamesRequest(List.of(
+                new MarketBaseNamesRequest.Entry("x", "a".repeat(129)))))).isNotEmpty();
+    }
 }
