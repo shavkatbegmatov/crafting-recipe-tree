@@ -141,12 +141,12 @@ class CraftableSearchServiceTest {
         CraftableItemDto cap = find(res, "Hyper Cap");
         assertThat(cap.fullyCraftable()).isFalse();
         assertThat(cap.chainCraftable()).isEqualTo(2);
-        assertThat(cap.intermediates()).extracting(CraftableItemDto.ChainStep::name, s -> s.quantity().intValue())
+        assertThat(cap.intermediates()).extracting(CraftableItemDto.ItemAmount::name, s -> s.quantity().intValue())
                 .containsExactly(tuple("Electronics", 10));
         // Ikki pog'ona: avval Electronics (chuqurroq), keyin Hyper Cap
         CraftableItemDto block = find(res, "Military Block");
         assertThat(block.chainCraftable()).isEqualTo(2);
-        assertThat(block.intermediates()).extracting(CraftableItemDto.ChainStep::name)
+        assertThat(block.intermediates()).extracting(CraftableItemDto.ItemAmount::name)
                 .containsExactly("Electronics", "Hyper Cap");
         // Bevosita yasaladigan itemda oraliq hisob yo'q
         CraftableItemDto el = find(res, "Electronics");
@@ -167,7 +167,7 @@ class CraftableSearchServiceTest {
         CraftableItemDto cap = find(search(Map.of(1L, 50, 2L, 5)), "Hyper Cap");
         assertThat(cap.maxCraftable()).isZero();
         assertThat(cap.chainCraftable()).isEqualTo(3);
-        assertThat(cap.intermediates()).extracting(CraftableItemDto.ChainStep::name, s -> s.quantity().intValue())
+        assertThat(cap.intermediates()).extracting(CraftableItemDto.ItemAmount::name, s -> s.quantity().intValue())
                 .containsExactly(tuple("Electronics", 5));
     }
 
@@ -182,9 +182,25 @@ class CraftableSearchServiceTest {
         assertThat(find(res, "Military Block")).isNull();
 
         // Electronics bor (bevosita aloqador), lekin alumit yetmaydi
-        CraftableItemDto cap = find(search(Map.of(1L, 10, 2L, 3)), "Hyper Cap");
+        List<CraftableItemDto> res2 = search(Map.of(1L, 10, 2L, 3));
+        CraftableItemDto cap = find(res2, "Hyper Cap");
         assertThat(cap.chainCraftable()).isZero();
         assertThat(cap.intermediates()).isEmpty();
         assertThat(cap.missingCount()).isEqualTo(1);
+        // Aslida yetmaydigani — Electronics emas, xomashyo: 3 ta bor, 7 tasini yasashga 14 alumit, 10 bor → 4
+        assertThat(cap.rawShortfall()).extracting(CraftableItemDto.ItemAmount::name, s -> s.quantity().intValue())
+                .containsExactly(tuple("Alumite", 4));
+        // Bevosita yasaladigan itemda yetishmovchilik yo'q
+        assertThat(find(res2, "Electronics").rawShortfall()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("oraliqlar orqali yasaladigan itemda xomashyo yetishmovchiligi bo'sh")
+    void noShortfallWhenChainCraftable() {
+        chainRecipes();
+
+        CraftableItemDto cap = find(search(Map.of(1L, 50)), "Hyper Cap");
+        assertThat(cap.chainCraftable()).isEqualTo(2);
+        assertThat(cap.rawShortfall()).isEmpty();
     }
 }

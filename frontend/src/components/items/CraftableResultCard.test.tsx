@@ -88,3 +88,34 @@ describe('CraftableResultCard — oraliq itemlar orqali', () => {
     expect(hrefs).toEqual(['/items/7', '/items/5', '/items/2'])
   })
 })
+
+describe('CraftableResultCard — deyarli yetadi', () => {
+  const missing = [
+    { itemId: 2, name: 'Elastomer', nameUz: 'Elastomer', nameEn: 'Elastomer', nameUzCyr: 'Elastomer', required: 500, have: 100 },
+    { itemId: 3, name: 'Ionic Circuit', nameUz: 'Ionic Circuit', nameEn: 'Ionic Circuit', nameUzCyr: 'Ionic Circuit', required: 10, have: 0 },
+  ]
+  const almost = (extra: Partial<CraftableItem>) => item(true, {
+    resultItemName: 'Medium Build Pack', maxCraftable: 0, fullyCraftable: false, completeness: 0.4,
+    missingCount: 2, missing, ...extra,
+  })
+
+  it("retseptdagi ingredientlar o'rniga aslida yetmaydigan xomashyo", () => {
+    render(almost({
+      rawShortfall: [{ itemId: 9, name: 'Coltan', nameUz: 'Coltan', nameEn: 'Coltan', nameUzCyr: 'Coltan', quantity: 59, pieces: false }],
+    }))
+    const text = (host.textContent ?? '').replace(/\s+/g, ' ')
+    expect(text).toContain('Не хватает сырья (на 1 шт):')
+    expect(text).toContain('Coltan— 59 кг')
+    expect(text).not.toContain('Ionic Circuit')
+    // Nishon ham aslida yetmaydiganlar sonini ko'rsatadi
+    expect(text).toContain('ещё 1')
+  })
+
+  it("eski javob (yetishmovchiliksiz) — avvalgidek retseptdagi ingredientlar", () => {
+    render(almost({}))
+    const text = (host.textContent ?? '').replace(/\s+/g, ' ')
+    expect(text).toContain('Ionic Circuit')
+    expect(text).toContain('нужно 10, есть 0')
+    expect(text).toContain('ещё 2')
+  })
+})

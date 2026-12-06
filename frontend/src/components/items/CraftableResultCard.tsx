@@ -5,7 +5,7 @@ import { AlertCircle, Hammer } from 'lucide-react'
 import { useLocalizedField } from '../../hooks/useLanguage'
 import ItemImageIcon from '../ui/ItemImageIcon'
 import NotInGameBadge from '../ui/NotInGameBadge'
-import { isChainCraftable, type CraftableItem } from '../../api/craftable'
+import { isChainCraftable, shortCount, type CraftableItem } from '../../api/craftable'
 import { formatKg, intlLocale } from '../../utils/market'
 
 function fmt(n: number): string {
@@ -77,7 +77,7 @@ export default function CraftableResultCard({ item: c, categoryColor, children }
             className="shrink-0 text-[11px] px-2 py-0.5 rounded-full font-medium"
             style={{ backgroundColor: `${color}22`, color, border: `1px solid ${color}55` }}
           >
-            {t('craftable.missingCount', { count: c.missingCount })}
+            {t('craftable.missingCount', { count: shortCount(c) })}
           </span>
         )}
       </div>
@@ -109,8 +109,23 @@ export default function CraftableResultCard({ item: c, categoryColor, children }
             </div>
             <span className="text-[11px] font-mono shrink-0" style={{ color }}>{pct}%</span>
           </div>
-          {/* Yetishmayotgan ingredientlar */}
-          {c.missing.length > 0 && (
+          {/* Aslida yetmaydigan xomashyo (oraliqlar yasab olinadi deb); eski javobda — retseptdagi ingredientlar */}
+          {c.rawShortfall && c.rawShortfall.length > 0 ? (
+            <div className="mt-2 pl-1 space-y-0.5 text-[11px]">
+              <p className="text-skin-muted" title={t('craftable.shortHint')}>
+                {t('craftable.shortTitle', { unit: unitOf(c.pieces) })}
+              </p>
+              {c.rawShortfall.map((s) => (
+                <div key={s.itemId} className="flex items-center gap-1.5">
+                  <AlertCircle size={11} className="text-amber-400 shrink-0" />
+                  <Link to={`/items/${s.itemId}`} className="text-skin-base hover:text-skin-accent transition-colors">
+                    {getField(s, 'name')}
+                  </Link>
+                  <span className="text-skin-muted">— {formatKg(s.quantity, locale)} {unitOf(s.pieces)}</span>
+                </div>
+              ))}
+            </div>
+          ) : c.missing.length > 0 && (
             <div className="mt-2 pl-1 space-y-0.5">
               {c.missing.map((m) => (
                 <div key={m.itemId} className="flex items-center gap-1.5 text-[11px]">

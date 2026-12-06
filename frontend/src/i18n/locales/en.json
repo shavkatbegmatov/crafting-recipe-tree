@@ -472,7 +472,9 @@
     "needHave": "need {{need}}, have {{have}}",
     "chainTitle": "Craftable via intermediates",
     "chainHint": "Some intermediate items are missing, but you can craft them first from your materials. Crafting on the item page counts the same way.",
-    "chainFirst": "Craft first (per 1 {{unit}}):"
+    "chainFirst": "Craft first (per 1 {{unit}}):",
+    "shortTitle": "Missing materials (per 1 {{unit}}):",
+    "shortHint": "Intermediate items are counted as crafted from your materials — only what is still missing is listed"
   },
   "favorites": {
     "title": "Favorites",
@@ -529,6 +531,13 @@
       "noBuyers": "No hub buys this item",
       "sortGain": "Most profitable first",
       "sortGainHint": "By how much more crafting earns than selling the materials"
+    },
+    "buyMissing": {
+      "title": "Buy on the market",
+      "hint": "Missing materials from sell orders: each at its cheapest hub, cheapest orders first",
+      "noSellers": "No hub sells the missing materials",
+      "sortCheap": "Cheapest first",
+      "sortCheapHint": "By the market cost of the missing materials"
     }
   },
   "market": {
