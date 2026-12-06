@@ -1073,6 +1073,22 @@
     "gravity": "Gravity {{value}} m/s²",
     "openMap": "Show on the map"
   },
+  "miningValue": {
+    "title": "What's worth mining",
+    "subtitle": "Satellite minerals and their market prices: how much you get by selling the mined amount to buyers right away — order volumes included",
+    "amount": "Mined:",
+    "colMineral": "Mineral",
+    "colWhere": "Where to mine",
+    "colBid": "Best price",
+    "bidHint": "Highest buyer (₣/kg) and how much they take at that price",
+    "colRevenue": "Revenue for {{amount}} kg",
+    "revenueHint": "Selling this amount right away at one hub — from the highest buyers down",
+    "colAsk": "Buy",
+    "askHint": "Lowest sell price (₣/kg) — if you buy instead of mining",
+    "upTo": "up to {{amount}} kg",
+    "partial": "buyers take only {{qty}} kg",
+    "footnote": "Mining time, transport and PvP risk are not included. Rare minerals occur less often — mining the same amount takes longer."
+  },
   "profit": {
     "menuLink": "Profit",
     "title": "Crafting profit",

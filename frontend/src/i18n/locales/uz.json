@@ -1073,6 +1073,22 @@
     "gravity": "Gravitatsiya {{value}} m/s²",
     "openMap": "Xaritada ko'rsatish"
   },
+  "miningValue": {
+    "title": "Nimani qazish foydali",
+    "subtitle": "Yo'ldoshlar minerallari va bozor narxlari: qazilganini darhol xaridorlarga sotsangiz qancha tushadi — buyurtmalar hajmi hisobga olingan",
+    "amount": "Qazilgan:",
+    "colMineral": "Mineral",
+    "colWhere": "Qayerda qaziladi",
+    "colBid": "Eng yaxshi narx",
+    "bidHint": "Eng qimmat xaridor (₣/kg) va u shu narxda qancha oladi",
+    "colRevenue": "{{amount}} kg uchun tushum",
+    "revenueHint": "Shu miqdorni bitta habda darhol sotsangiz — qimmat xaridorlardan boshlab",
+    "colAsk": "Sotib olish",
+    "askHint": "Eng arzon sotuv narxi (₣/kg) — qazimasdan sotib olsangiz",
+    "upTo": "{{amount}} kg gacha",
+    "partial": "faqat {{qty}} kg olinadi",
+    "footnote": "Qazish va tashish vaqti hamda PvP xavfi hisobga olinmagan. Kamyob minerallar kamroq uchraydi — shuncha qazishga ko'proq vaqt ketadi."
+  },
   "profit": {
     "menuLink": "Foyda",
     "title": "Craft foydasi",

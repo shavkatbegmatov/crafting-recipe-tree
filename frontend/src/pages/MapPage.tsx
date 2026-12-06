@@ -17,6 +17,7 @@ import {
 import { mapClusters, parseView } from '../utils/mapView'
 import { mapAreas, satelliteAtCell, satelliteName, withUnexplored } from '../utils/mapSatellites'
 import SatelliteBadges from '../components/map/SatelliteBadges'
+import MineralValueTable from '../components/map/MineralValueTable'
 import type { ChunkBounds, MapView } from '../utils/mapView'
 import { humanizeCode, intlLocale, relativeTime } from '../utils/market'
 
@@ -419,6 +420,9 @@ export default function MapPage() {
           </div>
         </>
       )}
+
+      {/* Nimani qazish foydali: yo'ldoshlar minerallari va bozor narxlari */}
+      <MineralValueTable />
     </div>
   )
 }
