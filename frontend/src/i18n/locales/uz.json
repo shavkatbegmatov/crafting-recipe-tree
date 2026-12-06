@@ -20,6 +20,35 @@
     "title": "Kraft retseptlari",
     "subtitle": "Barcha elementlar va ularning retseptlari"
   },
+  "overview": {
+    "title": "Umumiy ko'rinish",
+    "open": "Ochish",
+    "market": "Bozor: {{hubs}} ta hab, yangilangan: {{ago}}",
+    "marketStale": "eskirgan: {{count}}",
+    "staleHint": "Bu habning narxlari 6 soatdan eski — buyurtmalar o'zgargan bo'lishi mumkin",
+    "noMarket": "Bozor narxlari hali yozilmagan",
+    "craft": {
+      "title": "Inventardan yasash",
+      "ready": "hoziroq yasash mumkin",
+      "chain": "yana {{count}} ta — oraliq itemlar orqali",
+      "empty": "Inventar bo'sh — materiallaringizni qo'shing",
+      "none": "Inventardan hozircha hech narsa yasalmaydi"
+    },
+    "storage": {
+      "title": "O'yindagi ombor",
+      "valueHint": "Har bir mol eng foydali habda sotilsa tushadigan pul — xarid buyurtmalari bo'yicha, hajmini hisobga olib",
+      "kinds": "Mollar: {{kinds}} · xaridori bor: {{sellable}}",
+      "better": "Boshqa habda qimmatroq: {{count}} — {{gain}} ₣"
+    },
+    "profit": {
+      "title": "Foydali craft",
+      "perHour": "{{value}} ₣/soat",
+      "none": "Foydali retseptlar topilmadi"
+    },
+    "trade": {
+      "title": "Savdo yo'llari"
+    }
+  },
   "welcome": {
     "eyebrow": "ERZ · fan craft navigator",
     "title": "CRAFT-SEKTORGA KIRISH",
