@@ -83,6 +83,11 @@ export default function GameStoragePanel({ storages, onReloadInventory, reloadin
             {hasPrices && total.unpriced > 0 && (
               <span className="text-[11px] text-skin-dark">· {t('inventory.gameStorage.unpriced', { count: total.unpriced })}</span>
             )}
+            {hasPrices && total.partial > 0 && (
+              <span className="text-[11px] text-amber-400" title={t('inventory.gameStorage.partialHint')}>
+                · {t('inventory.gameStorage.partial', { count: total.partial })}
+              </span>
+            )}
             <Link
               to="/trade?mode=storage"
               className="self-center inline-flex items-center gap-1 text-[11px] text-skin-muted hover:text-dark-gold whitespace-nowrap"
@@ -152,6 +157,8 @@ export default function GameStoragePanel({ storages, onReloadInventory, reloadin
                     {s.items.map((it) => {
                       const v = itemValue(it, index, side)
                       const wide = v.spread != null && v.spread >= WIDE_SPREAD
+                      const qtyUnit = it.pieces ? t('inventory.gameStorage.pcs') : t('inventory.gameStorage.kg')
+                      const unitPrice = v.price == null ? '' : `${formatPrice(v.price, locale)} ${it.pieces ? t('market.unitPcs') : t('market.unit')}`
                       return (
                         <div key={it.code} className="flex items-center gap-2 py-0.5 text-sm min-w-0">
                           <ItemImageIcon imageUrl={it.imageUrl} alt={it.code} size={18} />
@@ -165,15 +172,24 @@ export default function GameStoragePanel({ storages, onReloadInventory, reloadin
                             </span>
                           )}
                           <span className="font-mono text-xs text-dark-gold shrink-0">
-                            {formatKg(it.amountKg, locale)} {it.pieces ? t('inventory.gameStorage.pcs') : t('inventory.gameStorage.kg')}
+                            {formatKg(it.amountKg, locale)} {qtyUnit}
                           </span>
                           {hasPrices && (
                             <span
-                              className="font-mono text-[11px] text-skin-muted shrink-0 w-20 text-right inline-flex items-center justify-end gap-1"
+                              className={`font-mono text-[11px] shrink-0 w-20 text-right inline-flex items-center justify-end gap-1 ${
+                                v.unsold > 0 ? 'text-amber-400' : 'text-skin-muted'
+                              }`}
                               title={
                                 v.price == null
                                   ? t('inventory.gameStorage.noPrice')
-                                  : `${formatPrice(v.price, locale)} ${it.pieces ? t('market.unitPcs') : t('market.unit')}`
+                                  : (side === 'bid' ? t('inventory.gameStorage.avgPrice', { price: unitPrice }) : unitPrice)
+                                    + (v.unsold > 0
+                                      ? ` · ${t('inventory.gameStorage.itemPartial', {
+                                        sold: formatKg(it.amountKg - v.unsold, locale),
+                                        total: formatKg(it.amountKg, locale),
+                                        unit: qtyUnit,
+                                      })}`
+                                      : '')
                                     + (wide ? ` · ${t('profit.spread', { ratio: Math.round(v.spread!) })}` : '')
                               }
                             >

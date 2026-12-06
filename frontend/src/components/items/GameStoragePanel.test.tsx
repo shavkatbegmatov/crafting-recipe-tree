@@ -18,9 +18,10 @@ vi.mock('../../hooks/useMarket', () => ({
     return {
       data: {
         items: [
-          { code: 'WasteRock', bestAsk: 0.88, bestBid: 0.78, askVolumeKg: 1, bidVolumeKg: 1 },
-          { code: 'RoadSector', bestAsk: 10000, bestBid: 3.03, askVolumeKg: 1, bidVolumeKg: 1 },
-          { code: 'Hull', bestAsk: 500, bestBid: null, askVolumeKg: 1, bidVolumeKg: null },
+          { code: 'WasteRock', bestAsk: 0.88, bestBid: 0.78, askVolumeKg: 1, bidVolumeKg: 1, bids: [{ price: 0.78, amountKg: 100000 }] },
+          // Xaridorlar 1000 donagina oladi
+          { code: 'RoadSector', bestAsk: 10000, bestBid: 3.03, askVolumeKg: 1, bidVolumeKg: 1, bids: [{ price: 3.03, amountKg: 1000 }] },
+          { code: 'Hull', bestAsk: 500, bestBid: null, askVolumeKg: 1, bidVolumeKg: null, bids: [] },
         ],
       },
     }
@@ -59,11 +60,11 @@ afterEach(() => {
   host.remove()
 })
 
-const render = () =>
+const render = (storages = STORAGES) =>
   act(() => {
     root.render(
       <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-        <GameStoragePanel storages={STORAGES} onReloadInventory={() => {}} reloading={false} />
+        <GameStoragePanel storages={storages} onReloadInventory={() => {}} reloading={false} />
       </MemoryRouter>,
     )
   })
@@ -101,5 +102,13 @@ describe('GameStoragePanel — bozor qiymati', () => {
     })
     expect(latestCalls.at(-1)).toBe('dia')
     expect(localStorage.getItem('storageValue.hub')).toBe('dia')
+  })
+
+  it('darhol sotish: xaridorlar olmaydigan qoldiq qiymatga kirmaydi', () => {
+    render([storage('mareks', true, [['RoadSector', 1500, true]])])
+    expect(text()).toContain(`${fmt(1000 * 3.03)} ₣`)
+    expect(text()).toContain('partly sellable: 1')
+    const cell = [...host.querySelectorAll('span[title]')].find((s) => s.getAttribute('title')?.includes('Buyers take only'))
+    expect(cell?.getAttribute('title')).toContain('Buyers take only 1,000 of 1,500 pcs')
   })
 })

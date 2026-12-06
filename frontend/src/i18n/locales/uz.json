@@ -490,12 +490,16 @@
       "pcs": "dona",
       "unknownHint": "{{count}} ta material katalogda topilmadi — admin item'ga o'yin kodini qo'shsa, inventarga ham tushadi.",
       "value": "Bozor qiymati",
-      "valueHint": "Ombordagi narsalar tanlangan habdagi market narxida. Darhol sotish — eng yuqori xarid narxida (bid); buyurtma bilan — eng arzon sotish narxida (ask). Narxi yo'q itemlar qiymatga kirmaydi.",
+      "valueHint": "Ombordagi narsalar tanlangan habdagi market narxida. Darhol sotish — xarid buyurtmalariga, qimmatidan boshlab va ularning hajmi doirasida; xaridorlar olmaydigan qoldiq qiymatga kirmaydi. Buyurtma bilan — eng arzon sotish narxida (ask). Narxi yo'q itemlar qiymatga kirmaydi.",
       "priceHub": "Narx",
       "sideBid": "Darhol sotish",
       "sideAsk": "Buyurtma bilan",
       "unpriced": "narxi yo'q: {{count}}",
-      "noPrice": "Bu habda shu tomonda narx yo'q"
+      "noPrice": "Bu habda shu tomonda narx yo'q",
+      "partial": "qisman sotiladi: {{count}}",
+      "partialHint": "Xaridorlar bu itemlarning hammasini olmaydi — sotilmaydigan qoldiq qiymatga kirmagan",
+      "itemPartial": "Xaridorlar {{total}} {{unit}} dan faqat {{sold}} ni oladi",
+      "avgPrice": "o'rtacha {{price}}"
     }
   },
   "market": {
