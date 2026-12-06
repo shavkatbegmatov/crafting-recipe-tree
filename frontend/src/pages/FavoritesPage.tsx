@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { useFavorites } from '../hooks/useFavorites'
 import { useContentWidth } from '../hooks/useContentWidth'
 import { useGoBack } from '../hooks/useGoBack'
+import FavoritesPrices from '../components/items/FavoritesPrices'
 import ItemCard from '../components/items/ItemCard'
 
 export default function FavoritesPage() {
@@ -61,11 +62,15 @@ export default function FavoritesPage() {
           <p className="text-xs text-skin-dark mt-1">{t('favorites.emptyHint')}</p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
-          {favorites.map((item) => (
-            <ItemCard key={item.id} item={item} />
-          ))}
-        </div>
+        <>
+          {/* Sevimlilarning bozordagi narxlari — birortasi habda bo'lsa */}
+          <FavoritesPrices items={favorites} />
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+            {favorites.map((item) => (
+              <ItemCard key={item.id} item={item} />
+            ))}
+          </div>
+        </>
       )}
     </div>
   )
