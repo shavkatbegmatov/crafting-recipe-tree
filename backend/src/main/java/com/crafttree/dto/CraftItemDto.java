@@ -32,6 +32,9 @@ public class CraftItemDto {
      * O'yin kodidan olinadi ({@link com.crafttree.util.GameUnits}); kodsiz itemda false.
      */
     private boolean pieces;
+    /** O'yinda bormi; {@code false} — qoidalarda bor, lekin hali chiqmagan. */
+    @Builder.Default
+    private boolean inGame = true;
     private List<TagDto> tags;
     private List<RecipeIngredientDto> ingredients;
 }

@@ -16,5 +16,8 @@ public class UsedInDto {
     private String itemNameUzCyr;
     private String categoryCode;
     private String imageUrl;
+    /** Natija item o'yinda bormi; {@code false} — hali chiqmagan. */
+    @Builder.Default
+    private boolean inGame = true;
     private BigDecimal quantity;
 }

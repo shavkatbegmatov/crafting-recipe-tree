@@ -6,6 +6,7 @@ import { useState, useCallback, useEffect, useMemo } from 'react'
 import SearchBar from '../items/SearchBar'
 import { DEFAULT_CATEGORY_COLOR } from '../../utils/constants'
 import ItemImageIcon from '../ui/ItemImageIcon'
+import NotInGameBadge from '../ui/NotInGameBadge'
 import { X } from 'lucide-react'
 
 interface Props {
@@ -108,6 +109,7 @@ export default function Sidebar({ isOpen, onClose }: Props) {
                 const dotColor = cat?.color || DEFAULT_CATEGORY_COLOR
                 const isActive = String(item.id) === id
                 const itemName = getField(item, 'name')
+                const notInGame = item.inGame === false
 
                 return (
                   <button
@@ -117,7 +119,7 @@ export default function Sidebar({ isOpen, onClose }: Props) {
                       isActive
                         ? 'bg-gradient-to-r from-dark-gold/15 to-transparent text-skin-base border-dark-gold shadow-[inset_0_0_14px_rgba(200,160,80,0.10)]'
                         : 'text-skin-muted hover:text-skin-base hover:bg-dark-bg border-transparent'
-                    }`}
+                    } ${notInGame && !isActive ? 'opacity-60' : ''}`}
                   >
                     <ItemImageIcon
                       imageUrl={item.imageUrl}
@@ -126,6 +128,7 @@ export default function Sidebar({ isOpen, onClose }: Props) {
                       fallbackColor={dotColor}
                     />
                     <span className="truncate">{itemName}</span>
+                    {notInGame && <NotInGameBadge iconOnly />}
                   </button>
                 )
               })}

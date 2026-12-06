@@ -428,6 +428,7 @@ public class CraftItemService {
             }
             item.setGameCode(gameCode);
         }
+        if (request.getInGame() != null) item.setInGame(request.getInGame());
 
         item.setUpdatedAt(java.time.LocalDateTime.now());
         craftItemRepository.save(item);
@@ -454,6 +455,7 @@ public class CraftItemService {
                             .itemNameUzCyr(result.getNameUzCyr())
                             .categoryCode(result.getCategory().getCode())
                             .imageUrl(result.getImageUrl())
+                            .inGame(result.isInGame())
                             .quantity(ri.getQuantity())
                             .build();
                 })
@@ -481,6 +483,7 @@ public class CraftItemService {
                 .imageUrl(item.getImageUrl())
                 .gameCode(item.getGameCode())
                 .pieces(GameUnits.isPieces(item.getGameCode()))
+                .inGame(item.isInGame())
                 .tags(item.getTags().stream()
                         .map(tag -> TagDto.builder()
                                 .id(tag.getId())

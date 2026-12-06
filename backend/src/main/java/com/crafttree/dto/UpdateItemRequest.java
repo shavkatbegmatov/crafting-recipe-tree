@@ -17,4 +17,6 @@ public class UpdateItemRequest {
     private String descriptionUzCyr;
     /** O'yin kodi: {@code null} — o'zgarmaydi, bo'sh satr — olib tashlanadi. */
     private String gameCode;
+    /** O'yinda bormi: {@code null} — o'zgarmaydi. */
+    private Boolean inGame;
 }

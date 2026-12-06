@@ -98,10 +98,12 @@ public class CraftableSearchService {
             }
         }
 
-        // Avval to'liq yasaladiganlar, keyin ko'proq yasaladiganlar, keyin tayyorligi yuqori
+        // O'yinda hali chiqmagan itemlar (yasab bo'lmaydi) har doim oxirida. Qolganlarida avval
+        // to'liq yasaladiganlar, keyin ko'proq yasaladiganlar, keyin tayyorligi yuqori
         // (eng yaqin), oxirida kamroq yetishmaydiganlar.
         result.sort(Comparator
-                .comparing(CraftableItemDto::fullyCraftable).reversed()
+                .comparing(CraftableItemDto::inGame).reversed()
+                .thenComparing(Comparator.comparing(CraftableItemDto::fullyCraftable).reversed())
                 .thenComparing(Comparator.comparingInt(CraftableItemDto::maxCraftable).reversed())
                 .thenComparing(Comparator.comparingDouble(CraftableItemDto::completeness).reversed())
                 .thenComparingInt(CraftableItemDto::missingCount));

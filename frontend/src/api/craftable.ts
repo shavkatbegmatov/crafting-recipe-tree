@@ -23,6 +23,8 @@ export interface CraftableItem {
   resultItemNameUzCyr: string
   categoryCode: string
   imageUrl: string | null
+  /** Natija item o'yinda bormi; false — hali chiqmagan (backend bunday itemlarni oxiriga qo'yadi). */
+  inGame?: boolean
   maxCraftable: number
   fullyCraftable: boolean
   /** 0..1 — o'rtacha tayyorlik darajasi (har ingredient bo'yicha have/required). */

@@ -248,6 +248,20 @@ class VersionCopyServiceTest {
     }
 
     @Test
+    @DisplayName("\"hali o'yinda yo'q\" belgisi nusxaga ko'chadi")
+    void copiesInGameFlag() {
+        CraftItem osmotic = item(10L, "Electro Osmotic", "electro-osmotic");
+        osmotic.setInGame(false);
+        when(craftItemRepository.findAllByGameVersionId(1L)).thenReturn(List.of(osmotic));
+
+        service.copy(1L, 2L, null, false);
+
+        ArgumentCaptor<CraftItem> saved = ArgumentCaptor.forClass(CraftItem.class);
+        verify(craftItemRepository).save(saved.capture());
+        assertThat(saved.getValue().isInGame()).isFalse();
+    }
+
+    @Test
     @DisplayName("maqsadda shu kodli item bo'lsa (kaliti boshqa) — yangisi yaratilmaydi, o'shanisi ishlatiladi")
     void reusesTargetItemWithSameGameCode() {
         CraftItem iron = item(10L, "Метеоритное железо", "meteoritnoe-zhelezo");

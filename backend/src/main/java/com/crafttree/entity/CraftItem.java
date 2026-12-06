@@ -85,6 +85,14 @@ public class CraftItem {
     @Column(name = "game_code", length = 32)
     private String gameCode;
 
+    /**
+     * O'yinda haqiqatan ham bormi. {@code false} — o'yin qoidalarida bor, lekin hali chiqmagan
+     * (ikonkasi yo'q, market va omborlarda uchramagan); sayt uni alohida belgi bilan ko'rsatadi.
+     */
+    @Column(name = "in_game", nullable = false)
+    @Builder.Default
+    private boolean inGame = true;
+
     @Column(name = "craft_time_seconds")
     private Integer craftTimeSeconds;
 

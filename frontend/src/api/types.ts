@@ -42,6 +42,8 @@ export interface CraftItem {
   gameCode?: string | null
   /** O'yinda dona bilan sanaladi (bloklar, modullar); aks holda kg. */
   pieces?: boolean
+  /** O'yinda bormi; false — qoidalarda bor, lekin hali chiqmagan. Eski javoblarda yo'q — bor deb olinadi. */
+  inGame?: boolean
   tags?: Tag[]
   ingredients?: RecipeIngredient[]
 }
@@ -99,6 +101,8 @@ export interface UsedIn {
   itemNameUzCyr: string
   categoryCode: string
   imageUrl: string | null
+  /** Natija item o'yinda bormi; false — hali chiqmagan. */
+  inGame?: boolean
   quantity: number
 }
 
