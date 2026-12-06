@@ -1212,6 +1212,31 @@
     "volume": "Hajmi",
     "volumeHint": "Shu tomondagi barcha buyurtmalar hajmi"
   },
+  "processing": {
+    "title": "Sotish yoki qayta ishlash",
+    "subtitle": "{{name}}: nimaga aylantirish foydaliroq — undan item yasab, darhol xaridorlarga sotsangiz, har {{unit}} xomashyo qancha keltiradi. Qolgan ingredientlar eng arzon yo'l bilan: bozordan olinadi yoki o'zingiz yasaysiz.",
+    "sellRaw": "O'zini sotish",
+    "colProduct": "Nima yasash",
+    "colValue": "1 {{unit}} xomashyodan",
+    "valueHint": "(Mahsulot narxi − qolgan ingredientlar) ÷ 1 mahsulotga ketadigan xomashyo. Xomashyoni eng qimmat xaridorga sotish bilan solishtiriladi.",
+    "colSell": "Mahsulot narxi",
+    "sellHint": "Mahsulotning eng qimmat xaridori — qayta ishlash eng foydali bo'lgan habda",
+    "colOthers": "Qolgan xomashyo",
+    "othersHint": "1 mahsulotga qolgan ingredientlar — o'sha habda, eng arzon yo'l bilan: sotib olish yoki yasash",
+    "colTime": "1 {{unit}} uchun vaqt",
+    "timeHint": "1 {{unit}} xomashyoni qayta ishlash vaqti — o'zingiz yasash arzonroq bo'lgan oraliq itemlar bilan birga",
+    "perProduct": "1 {{productUnit}} ga {{qty}} {{unit}}",
+    "upTo": "{{amount}} {{unit}} gacha",
+    "diff": "xom sotishdan {{pct}}%",
+    "diffHint": "Xomashyoni o'zini sotgandan qancha ko'p (yoki kam) tushadi",
+    "showAll": "Hammasini ko'rsatish ({{count}})",
+    "showLess": "Yig'ish",
+    "footnote": "Hammasi bitta habda: hablar orasida tashish hisobga olinmagan. Mahsulot xaridorlari cheklangan hajm oladi — «… gacha» ga qarang.",
+    "colProcess": "Qayta ishlash",
+    "processHint": "Bu mineraldan yasaladigan eng foydali item: yasab, darhol sotsangiz 1 kg qancha keltiradi",
+    "notWorth": "zarar",
+    "notWorthHint": "Bu mineraldan yasaladigan eng foydali item ham qolgan ingredientlar narxidan arzon sotiladi"
+  },
   "notInGame": {
     "label": "Hali o'yinda yo'q",
     "hint": "O'yin qoidalarida (retseptlarda) bor, lekin o'yinda hali chiqmagan: ikonkasi yo'q, marketda va omborlarda uchramaydi."
