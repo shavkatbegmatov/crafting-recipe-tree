@@ -58,8 +58,10 @@ Yuborishni vaqtincha o'chirish: `python recorder.py run --no-push`.
 |---|---|
 | `python recorder.py run` | jonli yozish (administrator); sayt sozlangan bo'lsa — yuboradi ham |
 | `python recorder.py site-config --url <manzil>` | saytga ulash (token so'raladi); argumentsiz — joriy sozlama |
-| `python recorder.py sync` | yuborilmagan snapshotlar va omborlarni saytga yuborish |
+| `python recorder.py sync` | yuborilmagan snapshotlar, omborlar va xarita chunklarini saytga yuborish |
 | `python recorder.py storage` | baza omborlari (o'yin trafigidan), uy bazasi |
+| `python recorder.py map` | xarita: chunklar soni, yuborilmaganlari, chegaralar |
+| `python recorder.py import-map FILE...` | xom freym faylidan (`f64 vaqt + u32 uzunlik + baytlar`) xarita chunklarini olish |
 | `python recorder.py latest [--base Диа]` | har hab bo'yicha oxirgi narxlar |
 | `python recorder.py history Zircon [--base Диа]` | item narx tarixi |
 | `python recorder.py export-csv prices.csv` | Excel uchun eksport (best ask/bid + hajm) |
@@ -78,6 +80,8 @@ Yuborishni vaqtincha o'chirish: `python recorder.py run --no-push`.
 - `snapshots.pushed_at` / `push_error` — saytga yuborilgan vaqt yoki sayt rad etgan sababi.
 - `base_storage` — har bazaning oxirgi ombori (`items_json`: kod → kg yoki dona), `complete` (to'liq holat
   ko'rilganmi), `pushed_unix` / `push_error`.
+- `map_chunks` — xaritaning har chunki (`cx`, `cy`, `terrain` / `visible` — 1024 baytdan), `captured_unix`,
+  `content_hash` (o'zgarmagan chunk qayta yozilmaydi), `pushed_unix` / `push_error`.
 - `meta` — kalit-qiymat holat (`home_base_id` — uy bazasi, `units` — miqdor birligi versiyasi).
 - `data/raw/frames-YYYYMMDD.bin` — hali to'liq o'rganilmagan xabarlar (22 `SCUserBaseInventory`,
   8 `SCInitGameplay`) xom holda: har yozuv `f64 vaqt + u32 uzunlik + baytlar` (LE), kuniga 50 MB gacha.
@@ -123,6 +127,22 @@ Inventar kalkulyatori shu ma'lumot bilan "nima yasash mumkin"ni hisoblaydi.
 - Patch'lar oldingi holat ustiga yig'iladi; to'liq holat hali ko'rilmagan bo'lsa saytga `partial: true`
   bilan ketadi va sayt ham o'zidagi holat ustiga yozadi (0 kg item olib tashlanadi). Patch faqat
   recorder biladigan baza uchun qabul qilinadi (bot yuki xabarlaridagi tasodifiy moslik o'tmasin).
+
+## Xarita → saytdagi "Xarita" sahifasi
+
+Botlar yurganda o'yin atrofdagi xarita bo'laklarini yuboradi; recorder ularni saqlaydi va saytga yuboradi
+(`/api/market/map/chunks`, o'sha recorder tokeni bilan). Saytda **Xarita** sahifasi chunklarni tog'
+jinslari bo'yicha ko'rsatadi: uzoqdan — har chunk asosiy jins rangida, yaqinlashganda — har hujayra.
+
+- **Chunk xabari** (`SCFieldChunkFullData`, tur 46; odatda 44-tur `SCCameraMove` freymi ichida keladi):
+  `2e | u16 cx | u16 cy | 80 08 + 1024 bayt (visible) | 80 08 + 1024 bayt (terrain)`. Chunk 32 × 32
+  hujayra; dunyo hujayrasi = `(cx * 32 + i % 32, cy * 32 + i // 32)`.
+- Qiymatlar — o'yindagi `Cell` enum kodlari (`Regolith = 16` … `ReactiveSulfide = 30`, `DenseOre = 23`,
+  `WaterIce = 26`, `BackBurning = 11` — ochiq fazo). `terrain` — geologiya, o'yin uni hali ochilmagan
+  joylar uchun ham yuboradi; `visible` — o'yinchi ko'rgan qatlam (`1` = ochilmagan, `7` = bo'sh fazo).
+  Ochilgan hujayrada `visible` qiymati aniqroq.
+- Recorder har chunkning faqat oxirgi holatini saqlaydi; o'zgarmagan chunk qayta yuborilmaydi.
+  Sayt ham eskiroq holatni yangisining ustiga yozmaydi.
 
 ## Eslatmalar
 

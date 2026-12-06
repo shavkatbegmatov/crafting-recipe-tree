@@ -65,6 +65,19 @@ CREATE TABLE IF NOT EXISTS base_storage (
     push_error    TEXT
 );
 
+-- Xarita chunk'lari: har chunk'ning oxirgi holati (erz_protocol.find_map_chunks)
+CREATE TABLE IF NOT EXISTS map_chunks (
+    cx            INTEGER NOT NULL,
+    cy            INTEGER NOT NULL,
+    terrain       BLOB    NOT NULL,     -- 1024 bayt, Cell kodlari
+    visible       BLOB    NOT NULL,     -- 1024 bayt, o'yinchi ko'rgan qatlam
+    captured_unix REAL    NOT NULL,
+    content_hash  TEXT    NOT NULL,
+    pushed_unix   REAL,                 -- saytga yuborilgan holatning captured_unix'i
+    push_error    TEXT,
+    PRIMARY KEY (cx, cy)
+);
+
 -- Kichik kalit-qiymat holat (masalan uy bazasi ID'si)
 CREATE TABLE IF NOT EXISTS meta (
     key   TEXT PRIMARY KEY,
@@ -194,3 +207,37 @@ def storages(db: sqlite3.Connection) -> list[dict]:
                       'FROM base_storage ORDER BY captured_unix DESC').fetchall()
     return [{'base_id': r[0], 'base_name': r[1], 'captured_unix': r[2], 'items': json.loads(r[3]),
              'complete': bool(r[4]), 'pushed_unix': r[5], 'push_error': r[6]} for r in rows]
+
+
+# --- xarita --------------------------------------------------------------------
+
+def save_map_chunk(db: sqlite3.Connection, *, x: int, y: int, terrain: bytes, visible: bytes, unix: float) -> bool:
+    """Chunk o'zgargan bo'lsa yozadi (saytga qayta yuborish uchun). Commit chaqiruvchida.
+
+    Qaytaradi: yozildimi. Eski yozuv (import paytida) yangisini bosib ketmaydi.
+    """
+    h = hashlib.sha1(terrain + visible).hexdigest()
+    row = db.execute('SELECT content_hash, captured_unix FROM map_chunks WHERE cx = ? AND cy = ?', (x, y)).fetchone()
+    if row and (row[0] == h or row[1] > unix):
+        return False
+    db.execute(
+        'INSERT INTO map_chunks (cx, cy, terrain, visible, captured_unix, content_hash) VALUES (?, ?, ?, ?, ?, ?) '
+        'ON CONFLICT (cx, cy) DO UPDATE SET terrain = excluded.terrain, visible = excluded.visible, '
+        'captured_unix = excluded.captured_unix, content_hash = excluded.content_hash, push_error = NULL',
+        (x, y, terrain, visible, unix, h))
+    return True
+
+
+def pending_map_chunks(db: sqlite3.Connection, limit: int) -> list[dict]:
+    rows = db.execute(
+        'SELECT cx, cy, terrain, visible, captured_unix FROM map_chunks '
+        'WHERE push_error IS NULL AND (pushed_unix IS NULL OR pushed_unix < captured_unix) '
+        'ORDER BY captured_unix LIMIT ?', (limit,)).fetchall()
+    return [{'x': r[0], 'y': r[1], 'terrain': r[2], 'visible': r[3], 'captured_unix': r[4]} for r in rows]
+
+
+def map_stats(db: sqlite3.Connection) -> dict:
+    total, pending, x0, x1, y0, y1 = db.execute(
+        'SELECT count(cx), sum(CASE WHEN push_error IS NULL AND (pushed_unix IS NULL OR pushed_unix < captured_unix) '
+        'THEN 1 ELSE 0 END), min(cx), max(cx), min(cy), max(cy) FROM map_chunks').fetchone()
+    return {'chunks': total, 'pending': pending or 0, 'bounds': (x0, y0, x1, y1) if total else None}
