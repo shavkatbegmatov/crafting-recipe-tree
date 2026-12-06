@@ -487,6 +487,7 @@
       "empty": "Ombor bo'sh",
       "notInCatalog": "Saytdagi katalogda bu o'yin kodi yo'q",
       "kg": "kg",
+      "pcs": "dona",
       "unknownHint": "{{count}} ta material katalogda topilmadi — admin item'ga o'yin kodini qo'shsa, inventarga ham tushadi."
     }
   },
@@ -514,6 +515,7 @@
     "snapshots": "jami {{count}} ta yozuv",
     "history": "Narx tarixi",
     "unit": "₣/kg",
+    "unitPcs": "₣/dona",
     "tableView": "Jadval",
     "chartView": "Grafik",
     "time": "Vaqt",
@@ -526,6 +528,9 @@
     "orderBook": "Order kitobi",
     "price": "Narx",
     "amount": "Miqdor, kg",
+    "amountPcs": "Miqdor, dona",
+    "kg": "kg",
+    "pcs": "dona",
     "owner": "Egasi",
     "noOrders": "Order yo'q",
     "more": "yana {{count}} ta",

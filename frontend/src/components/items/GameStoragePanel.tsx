@@ -90,7 +90,7 @@ export default function GameStoragePanel({ storages, onReloadInventory, reloadin
                           </span>
                         )}
                         <span className="font-mono text-xs text-dark-gold shrink-0">
-                          {formatKg(it.amountKg, locale)} {t('inventory.gameStorage.kg')}
+                          {formatKg(it.amountKg, locale)} {it.pieces ? t('inventory.gameStorage.pcs') : t('inventory.gameStorage.kg')}
                         </span>
                       </div>
                     ))}

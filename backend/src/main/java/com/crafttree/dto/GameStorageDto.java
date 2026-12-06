@@ -15,7 +15,8 @@ public record GameStorageDto(
         Instant capturedAt,
         List<Item> items) {
 
-    public record Item(String code, BigDecimal amountKg, Long itemId, String name, String nameUz,
+    /** {@code amountKg} — kg, {@code pieces} bo'lsa dona ({@link com.crafttree.util.GameUnits}). */
+    public record Item(String code, BigDecimal amountKg, boolean pieces, Long itemId, String name, String nameUz,
                        String nameEn, String nameUzCyr, String imageUrl) {
     }
 }

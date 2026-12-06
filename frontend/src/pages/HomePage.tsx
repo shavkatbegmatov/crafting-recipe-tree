@@ -5,12 +5,14 @@ import { useContentWidth } from '../hooks/useContentWidth'
 import ItemList from '../components/items/ItemList'
 import {
   Package, Layers, Cpu, Box, Gem, Zap, Wrench, FlaskConical, Hammer, Droplet, Atom, Cog, Pickaxe, Truck,
+  Flame, Snowflake, Orbit,
 } from 'lucide-react'
 
 // Kategoriya ikonkalari. Ro'yxat AdminCategoriesPage'dagi AVAILABLE_ICONS bilan
 // mos bo'lishi shart: u yerda tanlanadigan, bu yerda chiziladigan nomlar.
 const ICON_MAP: Record<string, React.ComponentType<any>> = {
   Package, Layers, Cpu, Box, Gem, Zap, Wrench, FlaskConical, Hammer, Droplet, Atom, Cog, Pickaxe, Truck,
+  Flame, Snowflake, Orbit,
 }
 
 export default function HomePage() {

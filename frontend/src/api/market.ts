@@ -30,8 +30,11 @@ export interface MarketItemPrice {
   imageUrl: string | null
   bestAsk: number | null
   bestBid: number | null
+  /** Hajm: kg, dona itemda ({@link pieces}) — dona. */
   askVolumeKg: number | null
   bidVolumeKg: number | null
+  /** O'yinda dona bilan sanaladi (bloklar, modullar): narx ₣/dona, miqdor dona. */
+  pieces: boolean
   /** ~24 soat oldingi narx (tarix qisqa bo'lsa — oynadagi eng birinchisi). */
   prevAsk: number | null
   prevBid: number | null

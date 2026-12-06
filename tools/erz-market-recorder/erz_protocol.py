@@ -22,9 +22,14 @@ SCMarketBestOrders (71) tuzilishi (little-endian):
         uuid   order_id
         uuid   user_id                   (NPC kompaniyada nol)
         u8+str egasi nomi (UTF-8)
-        f64    miqdor  (1/100 kg)
-        f64    narx    (1/100 ₣ / kg)
+        f64    miqdor  (o'yin birligi: kg itemda 1/100 kg, dona itemda dona — pastga qarang)
+        f64    narx    (1/100 ₣ bir birlik uchun: ₣/kg yoki ₣/dona)
         u8     NPC flag; 1 bo'lsa keyin u8 kompaniya raqami
+
+Miqdor birligi o'yin qoidalaridagi `ItemProps.pointPos` bo'yicha: xomashyo va materiallar (Plastic,
+Fuel, ...) — pointPos 2, ya'ni son / 100 = kg; bloklar, itemlar va modullar (Block dan boshlab) —
+pointPos 0, ya'ni dona. Recorder hamma miqdorni shu "o'yindagi ko'rinish" birligida saqlaydi va
+saytga `units: 2` bilan yuboradi (`PIECE_ITEMS`).
 
 SCUserInfo (13) — foydalanuvchi holati, kirishda va keyin ham vaqti-vaqti bilan keladi.
 Ichida o'yinchiga ma'lum hablar ro'yxati (`knownBases`) bor — hab nomlari shundan olinadi:
@@ -39,12 +44,13 @@ Ichida o'yinchiga ma'lum hablar ro'yxati (`knownBases`) bor — hab nomlari shun
 Ro'yxatdan oldin minedTotals (u8 soni + u8 item, f64 jami qazilgan) turadi — bu ombor EMAS.
 Xabarning qolgan qismi murakkab, shuning uchun ro'yxat freym ichidan qat'iy tekshiruv bilan qidiriladi.
 
-SCBotInventory (54) — bot yukining o'zgarishi (patch: faqat o'zgargan itemlar):
-    u8 type = 54, uuid bot_id, u8 1, u8 soni, har biri: u8 item_id, f64 miqdor (1/100 kg)
-
-SCUserBaseInventory (22) — baza ombori. TUZILISHI HALI TASDIQLANMAGAN (namuna yo'q), 54 ga
-o'xshatib taxmin qilingan: u8 type = 22, [uuid base_id], u8 patch 0/1, u8 soni, har biri u8 item_id + f64.
-Shu sababli recorder 22 (va 8 — SCInitGameplay) freymlarini `data/raw/` ga xom holda ham yozib qo'yadi.
+SCBotInventory (54) va SCUserBaseInventory (22) — InventoryValues: bot yuki / baza ombori.
+    u8 type, uuid bot_id / base_id, u8 tur:
+        0 (InventoryValuesFull):    u8 soni (= ITEMS soni) + shuncha f64 — har item o'z indeksida
+        1 (InventoryValuesPartial): u8 soni + har biri u8 item_id, f64 — faqat o'zgarganlar
+Baza omborlari (22, to'liq holat) o'yinga kirishda SCInitGameplay (8) freymi ichida hamma bazalar
+uchun keladi (2026-12-06 da tasdiqlangan); ombor oynasini ochish alohida xabar yubormaydi.
+Freym ichidagi xabarlar uzunligi yozilmagani uchun 22 freym bo'ylab qat'iy tekshiruv bilan qidiriladi.
 """
 from __future__ import annotations
 
@@ -71,6 +77,21 @@ ITEMS = [
     'GeoRadar', 'BotRadar', 'Drill2', 'Gun', 'Jet',
 ]
 ITEM_ID = {name: i for i, name in enumerate(ITEMS)}
+
+# Dona bilan sanaladigan itemlar (ItemProps.pointPos = 0): Block dan oxirigacha. Qolganlari kg.
+# Sayt tomonida ham shu ro'yxat bor (backend com.crafttree.util.GameUnits).
+PIECE_ITEMS = frozenset(ITEMS[ITEM_ID['Block']:])
+# Recorder saytga yuboradigan miqdor birligi versiyasi (1 — hammasi 1/100 bo'lgan eski usul)
+UNITS_VERSION = 2
+
+
+def is_piece(code: str) -> bool:
+    return code in PIECE_ITEMS
+
+
+def game_amount(item_id: int, raw: float) -> float:
+    """Protokoldagi butun son → o'yindagi ko'rinish: dona itemda dona, qolganida kg."""
+    return raw if ITEMS[item_id] in PIECE_ITEMS else round(raw / 100.0, 2)
 
 # Market gridining "Ресурсы" bo'limi aynan shu tartibda (6 ustun).
 RESOURCES = ITEMS[ITEM_ID['WasteRock']:ITEM_ID['Uraninite'] + 1]
@@ -134,7 +155,7 @@ class _Reader:
             raise ParseError('nom UTF-8 emas') from e
 
 
-def _order(r: _Reader) -> dict:
+def _order(r: _Reader, item_id: int) -> dict:
     order_id = r.uid()
     user_id = r.uid()
     owner = r.string()
@@ -150,7 +171,7 @@ def _order(r: _Reader) -> dict:
         'order_id': order_id,
         'user_id': user_id,
         'owner': owner,
-        'amount_kg': amount / 100.0,
+        'amount_kg': game_amount(item_id, amount),   # kg yoki dona (PIECE_ITEMS)
         'price': price / 100.0,
         'npc_company': company,
     }
@@ -169,6 +190,9 @@ def parse_best_orders(b: bytes, start: int = 0) -> tuple[list[dict], int]:
         raise ParseError('bazalar soni g\'alati')
     bases = []
     for _ in range(n_bases):
+        # Hab id'lari UUID v4 ko'rinishida; boshqa xabarni market deb o'qib yuborishdan saqlaydi
+        if not _is_uuid4(b, r.p):
+            raise ParseError('hab id UUID v4 emas')
         base_id = r.uid()
         items = []
         seen = set()
@@ -180,11 +204,11 @@ def parse_best_orders(b: bytes, start: int = 0) -> tuple[list[dict], int]:
             n_ask = r.u8()
             if n_ask > _MAX_ORDERS_PER_SIDE:
                 raise ParseError('ask soni g\'alati')
-            asks = [_order(r) for _ in range(n_ask)]
+            asks = [_order(r, iid) for _ in range(n_ask)]
             n_bid = r.u8()
             if n_bid > _MAX_ORDERS_PER_SIDE:
                 raise ParseError('bid soni g\'alati')
-            bids = [_order(r) for _ in range(n_bid)]
+            bids = [_order(r, iid) for _ in range(n_bid)]
             items.append({'item_id': iid, 'item': ITEMS[iid], 'asks': asks, 'bids': bids})
         bases.append({'base_id': base_id, 'items': items})
     return bases, r.p
@@ -281,52 +305,69 @@ def find_known_bases(frame: bytes) -> list[dict]:
 
 
 _MAX_STORAGE_ITEMS = 200
-_MAX_AMOUNT = 1e14  # 1/100 kg birligida — 1 trln kg
+_MAX_AMOUNT = 1e14  # protokol birligida (1/100 kg yoki dona)
+INV_FULL = 0
+INV_PARTIAL = 1
 
 
 def _is_uuid4(b: bytes, p: int) -> bool:
     return len(b) >= p + 16 and b[p + 6] >> 4 == 4 and b[p + 8] >> 6 == 2
 
 
-def _item_amounts(r: _Reader) -> dict[str, float]:
+def _amount(r: _Reader) -> float:
+    amount = r.f64()
+    if not 0 <= amount <= _MAX_AMOUNT:
+        raise ParseError('miqdor g\'alati')
+    return amount
+
+
+def _full_values(r: _Reader) -> dict[str, float]:
+    """InventoryValuesFull: zich massiv, har item o'z indeksida. Nol miqdorlar tashlab ketiladi."""
     n = r.u8()
-    if n > _MAX_STORAGE_ITEMS:
+    # O'yin yangilanib oxiriga item qo'shsa, n kattaroq bo'ladi — noma'lumlari e'tiborsiz qoladi
+    if not len(ITEMS) <= n <= _MAX_STORAGE_ITEMS:
+        raise ParseError('itemlar soni g\'alati')
+    items: dict[str, float] = {}
+    for iid in range(n):
+        amount = _amount(r)
+        if amount > 0 and iid < len(ITEMS):
+            items[ITEMS[iid]] = game_amount(iid, amount)
+    return items
+
+
+def _partial_values(r: _Reader) -> dict[str, float]:
+    """InventoryValuesPartial: faqat o'zgargan itemlar (0 — item tugagan)."""
+    n = r.u8()
+    if not 1 <= n <= len(ITEMS):
         raise ParseError('itemlar soni g\'alati')
     items: dict[str, float] = {}
     for _ in range(n):
         iid = r.u8()
         if iid >= len(ITEMS) or ITEMS[iid] in items:
             raise ParseError('noma\'lum yoki takroriy item')
-        amount = r.f64()
-        if not 0 <= amount <= _MAX_AMOUNT:
-            raise ParseError('miqdor g\'alati')
-        items[ITEMS[iid]] = round(amount / 100.0, 2)
+        items[ITEMS[iid]] = game_amount(iid, _amount(r))
     return items
 
 
 def parse_base_inventory(b: bytes, start: int = 0) -> tuple[dict, int]:
-    """`b[start]` dagi SCUserBaseInventory (22) ni o'qiydi — TAXMINIY tuzilish (modul izohiga qarang).
+    """`b[start]` dagi SCUserBaseInventory (22) ni o'qiydi (modul izohiga qarang).
 
-    Avval `uuid base_id` bilan variant, bo'lmasa base_id'siz variant sinab ko'riladi.
-    Qaytaradi: ({base_id: str|None, patch: bool, items: {ItemCode: kg}}, tugagan offset).
+    Qaytaradi: ({base_id: str, patch: bool, items: {ItemCode: kg yoki dona}}, tugagan offset).
     """
-    if b[start:start + 1] != bytes([TYPE_USER_BASE_INVENTORY]):
+    r = _Reader(b, start)
+    if r.u8() != TYPE_USER_BASE_INVENTORY:
         raise ParseError('tur 22 emas')
-    errors = []
-    for with_id in (True, False):
-        r = _Reader(b, start + 1)
-        try:
-            base_id = None
-            if with_id:
-                if not _is_uuid4(b, r.p):
-                    raise ParseError('uuid emas')
-                base_id = r.uid()
-            patch = _flag(r)
-            items = _item_amounts(r)
-            return {'base_id': base_id, 'patch': bool(patch), 'items': items}, r.p
-        except (ParseError, IndexError, struct.error) as e:
-            errors.append(str(e))
-    raise ParseError('; '.join(errors))
+    if not _is_uuid4(b, r.p):
+        raise ParseError('baza id UUID v4 emas')
+    base_id = r.uid()
+    kind = r.u8()
+    if kind == INV_FULL:
+        items = _full_values(r)
+    elif kind == INV_PARTIAL:
+        items = _partial_values(r)
+    else:
+        raise ParseError('InventoryValues turi noma\'lum')
+    return {'base_id': base_id, 'patch': kind == INV_PARTIAL, 'items': items}, r.p
 
 
 def message_starts(frame: bytes) -> list[int]:
@@ -340,17 +381,27 @@ def message_starts(frame: bytes) -> list[int]:
     return starts
 
 
-def find_base_inventories(frame: bytes) -> list[dict]:
-    """Freymdagi SCUserBaseInventory xabarlarini topadi (qat'iy tekshiruvdan o'tganlarini)."""
+def find_base_inventories(frame: bytes, known_base_ids: set[str] | frozenset = frozenset()) -> list[dict]:
+    """Freymdagi SCUserBaseInventory xabarlarini topadi (freym bo'ylab, qat'iy tekshiruv bilan).
+
+    To'liq holat (116 ta miqdor ketma-ket) tasodifan mos kelmaydi — har qanday UUID v4 bazasi
+    uchun qabul qilinadi. Qisqa patch esa boshqa xabarlar ichida tasodifan "topilishi" mumkin
+    (masalan bot id'lari bilan), shuning uchun faqat o'yinchiga ma'lum hablar uchun olinadi.
+    """
     found = []
-    for p in message_starts(frame):
-        if frame[p:p + 1] != bytes([TYPE_USER_BASE_INVENTORY]):
-            continue
-        try:
-            inv, _ = parse_base_inventory(frame, p)
-        except ParseError:
-            continue
-        found.append(inv)
+    marker = bytes([TYPE_USER_BASE_INVENTORY])
+    end = -1
+    i = frame.find(marker)
+    while i != -1:
+        if i >= end and _is_uuid4(frame, i + 1):
+            try:
+                inv, end_i = parse_base_inventory(frame, i)
+            except (ParseError, IndexError, struct.error):
+                inv = None
+            if inv and (not inv['patch'] or inv['base_id'] in known_base_ids):
+                found.append(inv)
+                end = end_i
+        i = frame.find(marker, i + 1)
     return found
 
 

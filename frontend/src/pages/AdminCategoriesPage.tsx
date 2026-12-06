@@ -17,7 +17,7 @@ import { useContentWidth } from '../hooks/useContentWidth'
 // bosh sahifada Package'ga tushib qoladi.
 const AVAILABLE_ICONS = [
   'Package', 'Layers', 'Box', 'Cpu', 'Gem', 'Zap', 'Wrench', 'FlaskConical',
-  'Hammer', 'Droplet', 'Atom', 'Cog', 'Pickaxe', 'Truck',
+  'Hammer', 'Droplet', 'Atom', 'Cog', 'Pickaxe', 'Truck', 'Flame', 'Snowflake', 'Orbit',
 ]
 
 export default function AdminCategoriesPage() {

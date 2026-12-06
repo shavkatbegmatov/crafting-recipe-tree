@@ -31,7 +31,7 @@ import erz_capture
 import market_db
 import site_sync
 from erz_protocol import (ITEM_ID, TYPE_INIT_GAMEPLAY, TYPE_USER_BASE_INVENTORY, find_base_inventories,
-                          find_market_messages, find_user_info, has_message_type,
+                          find_market_messages, find_user_info, has_message_type, is_piece,
                           message_starts)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -67,6 +67,17 @@ def _stamp(ts: float) -> str:
     return datetime.fromtimestamp(ts).strftime('%Y-%m-%d %H:%M:%S')
 
 
+def _num(v: float, digits: int = 2) -> str:
+    return f'{v:,.{digits}f}'.replace(',', ' ')
+
+
+def storage_total(items: dict[str, float]) -> str:
+    """Ombor jami: kg itemlar va dona itemlar alohida (ularni qo'shib bo'lmaydi)."""
+    kg = sum(v for c, v in items.items() if not is_piece(c))
+    pcs = sum(v for c, v in items.items() if is_piece(c))
+    return f'{_num(kg)} kg' + (f' + {_num(pcs, 0)} dona' if pcs else '')
+
+
 class Recorder:
     def __init__(self, db, verbose=True, pusher=None, raw_dir: str | None = RAW_DIR):
         self.db = db
@@ -89,7 +100,10 @@ class Recorder:
                 self.on_known_bases(info['bases'], ts)
             if info['home_base_id']:
                 self.on_home_base(info['home_base_id'], ts)
-        for inv in find_base_inventories(frame):
+        known = set(self.bases)
+        if self.home_base_id:
+            known.add(self.home_base_id)
+        for inv in find_base_inventories(frame, known):
             self.on_base_inventory(inv, ts)
         for bases in find_market_messages(frame):
             for bs in bases:
@@ -141,10 +155,9 @@ class Recorder:
         name = self.bases.get(base_id)
         market_db.save_storage(self.db, base_id=base_id, base_name=name, unix=ts, items=items, complete=complete)
         self.storage_updates += 1
-        total = f'{sum(items.values()):,.2f}'.replace(',', ' ')
         kind = 'o\'zgarish' if inv['patch'] else 'to\'liq holat'
         kinds = sum(1 for v in items.values() if v > 0)
-        print(f'[{_stamp(ts)}] Ombor ({name or base_id}): {kind}, {kinds} xil, {total} kg')
+        print(f'[{_stamp(ts)}] Ombor ({name or base_id}): {kind}, {kinds} xil, {storage_total(items)}')
         if self.pusher:
             self.pusher.notify()
 
@@ -376,8 +389,8 @@ def cmd_storage(a):
     rows = market_db.storages(db)
     print(f'Uy bazasi: {bases.get(home) or home or "noma`lum (o`yinga kirilganda aniqlanadi)"}')
     if not rows:
-        print('Ombor ma\'lumoti hali yo\'q. Recorder ishlab turganda o\'yinda ombor oynasini oching '
-              '(yoki bot yukini bazaga tushirsin).')
+        print('Ombor ma\'lumoti hali yo\'q. Omborlar o\'yinga kirishda keladi: recorder ishlab turganda '
+              'o\'yindan chiqib, qayta kiring.')
         return
     for st in rows:
         flag = ' [uy]' if st['base_id'] == home else ''
@@ -385,9 +398,10 @@ def cmd_storage(a):
         sent = 'yuborilgan' if st['pushed_unix'] == st['captured_unix'] else (
             f'rad etilgan: {st["push_error"]}' if st['push_error'] else 'yuborilmagan')
         print(f'\n== {st["base_name"] or st["base_id"]}{flag}  ({_stamp(st["captured_unix"])}, {sent}){state}')
-        for code, kg in sorted(st['items'].items(), key=lambda x: -x[1]):
-            if kg > 0:
-                print(f'   {code:<16}{kg:>14,.2f} kg'.replace(',', ' '))
+        for code, v in sorted(st['items'].items(), key=lambda x: (is_piece(x[0]), -x[1])):
+            if v > 0:
+                pcs = is_piece(code)
+                print(f'   {code:<16}{_num(v, 0 if pcs else 2):>14} {"dona" if pcs else "kg"}')
 
 
 def main():

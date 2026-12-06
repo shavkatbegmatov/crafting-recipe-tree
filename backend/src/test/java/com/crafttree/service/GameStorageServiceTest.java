@@ -73,8 +73,14 @@ class GameStorageServiceTest {
     }
 
     private static GameStorageRequest request(Boolean home, boolean partial, Instant at, Map<String, Double> items) {
+        return request(home, partial, at, items, 2);
+    }
+
+    private static GameStorageRequest request(Boolean home, boolean partial, Instant at, Map<String, Double> items,
+                                              Integer units) {
         return new GameStorageRequest(HOME, "Valetudo Deep", home, partial, at,
-                items.entrySet().stream().map(e -> new GameStorageRequest.Item(e.getKey(), e.getValue())).toList());
+                items.entrySet().stream().map(e -> new GameStorageRequest.Item(e.getKey(), e.getValue())).toList(),
+                units);
     }
 
     @Test
@@ -182,6 +188,29 @@ class GameStorageServiceTest {
     }
 
     @Test
+    @DisplayName("dona itemlar: inventarga dona soni yoziladi; eski recorder (units yo'q) yuborgani ×100 tuzatiladi")
+    void pieceItems() {
+        CraftItem filter = CraftItem.builder().id(4L).name("Filter").gameCode("Filter").build();
+        when(craftItemRepository.findAllByVersion(2L)).thenReturn(List.of(iron, filter));
+
+        service.ingest(user, request(true, false, now, Map.of("Filter", 7.0, "MeteoricIron", 2.5), 2));
+        ArgumentCaptor<GameStorage> saved = ArgumentCaptor.forClass(GameStorage.class);
+        verify(storageRepository).save(saved.capture());
+        assertThat(saved.getValue().getItems().get("Filter")).isEqualByComparingTo("7");
+        ArgumentCaptor<InventoryItem> inv = ArgumentCaptor.forClass(InventoryItem.class);
+        verify(inventoryRepository, times(2)).save(inv.capture());
+        assertThat(inv.getAllValues()).filteredOn(i -> i.getItem() == filter)
+                .singleElement().extracting(InventoryItem::getQuantity).isEqualTo(7);
+
+        GameStorageIngestResultDto legacy = service.ingest(user,
+                request(true, false, now.plusSeconds(1), Map.of("Filter", 0.07, "MeteoricIron", 2.5), null));
+        verify(storageRepository, times(2)).save(saved.capture());
+        assertThat(saved.getValue().getItems().get("Filter")).isEqualByComparingTo("7");
+        assertThat(saved.getValue().getItems().get("MeteoricIron")).isEqualByComparingTo("2.5");
+        assertThat(legacy.inventoryItems()).isEqualTo(2);
+    }
+
+    @Test
     @DisplayName("ro'yxat: itemlar saytdagi itemga bog'lanadi, ko'pi birinchi")
     void listMapsToCatalog() {
         GameStorage s = GameStorage.builder().id(5L).user(user).baseId(HOME).baseName("Valetudo Deep").home(true)
@@ -197,6 +226,7 @@ class GameStorageServiceTest {
         assertThat(list.get(0).items()).extracting(GameStorageDto.Item::code)
                 .containsExactly("MeteoricIron", "Uraninite", "Beryl");
         assertThat(list.get(0).items().get(0).itemId()).isEqualTo(1L);
+        assertThat(list.get(0).items().get(0).pieces()).isFalse();
         assertThat(list.get(0).items().get(1).itemId()).isNull();
     }
 }
