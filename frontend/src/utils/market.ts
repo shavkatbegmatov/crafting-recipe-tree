@@ -27,6 +27,22 @@ export function formatPrice(v: number | null | undefined, locale: string): strin
   return new Intl.NumberFormat(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(v)
 }
 
+/** Ishorali qiymat (foyda/zarar): "+1 234", "−5,20"; null — tire. */
+export function formatSigned(v: number | null, locale: string): string {
+  if (v == null) return '—'
+  const digits = Math.abs(v) >= 1000 ? 0 : 2
+  return new Intl.NumberFormat(locale, {
+    minimumFractionDigits: digits, maximumFractionDigits: digits, signDisplay: 'exceptZero',
+  }).format(v)
+}
+
+/** Ishorali foiz soni (% belgisisiz): 100 dan katta bo'lsa butun. */
+export function formatSignedPct(v: number, locale: string): string {
+  return new Intl.NumberFormat(locale, {
+    maximumFractionDigits: Math.abs(v) >= 100 ? 0 : 1, signDisplay: 'exceptZero',
+  }).format(v)
+}
+
 /** Miqdor (kg). */
 export function formatKg(v: number | null | undefined, locale: string): string {
   if (v == null) return '—'
