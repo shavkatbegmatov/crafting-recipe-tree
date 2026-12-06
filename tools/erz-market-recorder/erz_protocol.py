@@ -448,7 +448,10 @@ def find_market_messages(frame: bytes) -> list[list[dict]]:
 # Yo'ldoshlar (regionlar) — dunyo chunk to'rida har biri o'z to'rtburchagi. Ro'yxat SCInitGameplay (8)
 # ichida (oldidan u8 soni, o'yin 5.23.0 da 11 ta), har biri:
 #   u8+str id | u8+str inglizcha nom | u8 0/1 (+ u8+str ruscha nom) | u8+str id
-#   | i32 x | i32 y | i32 w | i32 h (chunk'larda) | LEB128 uzunlik + w×h bitli shakl | qo'shnilar, minerallar ...
+#   | i32 x | i32 y | i32 w | i32 h (chunk'larda) | LEB128 uzunlik + w×h bitli shakl
+#   | u8 PvP | f32 jins qazish koeffitsienti | f32 (noma'lum) | i32 gx | i32 gy (global xaritada)
+#   | u8 soni + u8+str qo'shnilar | u8 soni + u8 ItemType minerallar | u8 soni + u8 ItemType kamyoblari
+#   | f32 gravitatsiya (0 — yo'q)
 # Sayt hozircha jadvaldan foydalanadi (frontend/src/utils/mapSatellites.ts, 2026-12-06 yozuvidan olingan).
 
 TYPE_FIELD_CHUNK_FULL = 46

@@ -15,9 +15,10 @@ import {
   BOT_PERIODS, DEFAULT_BOT_PERIOD, botColor, botFocus, botLabel, botPosition, parseBotPeriod,
 } from '../utils/mapBots'
 import { mapClusters, parseView } from '../utils/mapView'
-import { mapAreas, satelliteAtCell, satelliteName } from '../utils/mapSatellites'
+import { mapAreas, satelliteAtCell, satelliteName, withUnexplored } from '../utils/mapSatellites'
+import SatelliteBadges from '../components/map/SatelliteBadges'
 import type { ChunkBounds, MapView } from '../utils/mapView'
-import { intlLocale, relativeTime } from '../utils/market'
+import { humanizeCode, intlLocale, relativeTime } from '../utils/market'
 
 /**
  * O'yin xaritasi: recorder o'yin trafigidan yig'gan chunk'lar va foydalanuvchi botlarining yo'li.
@@ -129,18 +130,23 @@ export default function MapPage() {
     }
   }, [data])
 
-  // Hudud nomi: yo'ldosh nomi; yo'ldoshga tushmagan klaster — "Область N"
+  // Hudud nomi: yo'ldosh nomi; yo'ldoshga tushmagan klaster — "Область N". Hali chunk'i yo'q
+  // yo'ldoshlar ham ro'yxatda (minerallari ko'rinsin, bosilsa — o'sha joyga o'tiladi).
   const areas = useMemo(() => {
     let n = 0
-    return (stats?.areas ?? []).map((a) => ({
+    return withUnexplored(stats?.areas ?? []).map((a) => ({
       ...a,
       label: a.satellite ? satelliteName(a.satellite, lang) : t('map.region', { n: ++n }),
     }))
   }, [stats, lang, t])
   const areaLabels = useMemo(
-    () => areas.filter((a) => a.satellite).map((a) => ({ label: a.label, bounds: a })),
+    () => areas.filter((a) => a.satellite && a.count > 0).map((a) => ({ label: a.label, bounds: a })),
     [areas],
   )
+  // ?sat=<id> (item sahifasidagi "qayerda qaziladi" havolasi) — shu yo'ldoshdan boshlanadi
+  const satParam = params.get('sat')
+  const satHome = satParam ? areas.find((a) => a.satellite?.id === satParam) ?? null : null
+  const mineralList = (codes: readonly string[]) => codes.map(humanizeCode).join(', ')
 
   if (!user) {
     return (
@@ -222,7 +228,7 @@ export default function MapPage() {
                 mode={mode}
                 highlight={highlight}
                 initialView={initialView}
-                home={stats.clusters[0] ?? null}
+                home={satHome ?? stats.clusters[0] ?? null}
                 focus={focus}
                 onViewChange={onViewChange}
                 bots={shownBots}
@@ -365,22 +371,41 @@ export default function MapPage() {
                 <div className="pt-2 border-t border-dark-border space-y-1">
                   <h2 className="text-xs font-semibold text-skin-base">{t('map.regions')}</h2>
                   <ul className="flex flex-wrap lg:flex-col gap-0.5">
-                    {areas.map((c) => (
-                      <li key={c.satellite?.id ?? `${c.x0},${c.y0}`}>
-                        <button
-                          type="button"
-                          onClick={() => flyTo(c)}
-                          title={`X ${Math.round(((c.x0 + c.x1 + 1) / 2) * CHUNK)} · Y ${
-                            Math.round(((c.y0 + c.y1 + 1) / 2) * CHUNK)}`}
-                          className="w-full flex items-center gap-2 text-left text-xs px-1.5 py-1 rounded-md
-                            text-skin-muted hover:text-skin-base hover:bg-dark-hover/60 transition-colors"
-                        >
-                          <LocateFixed size={12} className="shrink-0 text-dark-gold/80" />
-                          <span className="flex-1 truncate">{c.label}</span>
-                          <span className="text-[10px] text-skin-dark tabular-nums">{c.count}</span>
-                        </button>
-                      </li>
-                    ))}
+                    {areas.map((c) => {
+                      const s = c.satellite
+                      const where = `X ${Math.round(((c.x0 + c.x1 + 1) / 2) * CHUNK)} · Y ${
+                        Math.round(((c.y0 + c.y1 + 1) / 2) * CHUNK)}`
+                      const title = [
+                        c.count > 0 ? where : t('map.satelliteUnexplored'),
+                        s?.gravity != null ? t('mining.gravity', { value: s.gravity }) : null,
+                      ].filter(Boolean).join(' · ')
+                      return (
+                        <li key={s?.id ?? `${c.x0},${c.y0}`}>
+                          <button
+                            type="button"
+                            onClick={() => flyTo(c)}
+                            title={title}
+                            className="w-full flex items-start gap-2 text-left text-xs px-1.5 py-1 rounded-md
+                              text-skin-muted hover:text-skin-base hover:bg-dark-hover/60 transition-colors"
+                          >
+                            <LocateFixed size={12} className="shrink-0 mt-0.5 text-dark-gold/80" />
+                            <span className="flex-1 min-w-0">
+                              <span className="flex items-center gap-1">
+                                <span className={`truncate ${c.count > 0 ? '' : 'text-skin-dark'}`}>{c.label}</span>
+                                {s && <SatelliteBadges satellite={s} />}
+                              </span>
+                              {s && s.minerals.length > 0 && (
+                                <span className="block text-[10px] leading-snug text-skin-dark">
+                                  {mineralList(s.minerals)}
+                                  {s.rare.length > 0 && <> · {t('mining.rareLine', { list: mineralList(s.rare) })}</>}
+                                </span>
+                              )}
+                            </span>
+                            <span className="text-[10px] text-skin-dark tabular-nums">{c.count || '—'}</span>
+                          </button>
+                        </li>
+                      )
+                    })}
                   </ul>
                 </div>
               )}
