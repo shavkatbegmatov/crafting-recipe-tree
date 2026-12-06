@@ -77,7 +77,10 @@ const render = (url = '/trade') =>
   })
 
 const text = () => host.textContent ?? ''
-const rows = () => [...host.querySelectorAll('tbody tr')].map((r) => (r.textContent ?? '').replace(/\s+/g, ' ').trim())
+// "Рейс" paneli ham jadval chiqaradi — bu yerda faqat sahifaning asosiy jadvali
+const inCargo = (el: Element) => el.closest('section[aria-labelledby="cargo-title"]') != null
+const rows = () =>
+  [...host.querySelectorAll('tbody tr')].filter((r) => !inCargo(r)).map((r) => (r.textContent ?? '').replace(/\s+/g, ' ').trim())
 const fmt = (v: number) => new Intl.NumberFormat('en-US', { minimumFractionDigits: v >= 1000 ? 0 : 2, maximumFractionDigits: v >= 1000 ? 0 : 2, signDisplay: 'exceptZero' }).format(v)
 const button = (label: string) => [...host.querySelectorAll('button')].find((b) => b.textContent === label)!
 
@@ -98,7 +101,7 @@ describe('TradePage', () => {
   it('?q= — item sahifasidan kelganda qidiruv shu item bo\'yicha', () => {
     // Kod belgilarsiz solishtiriladi: boshqa habda "Carbon Mass" deb yozilgan bo'lishi mumkin
     render('/trade?q=carbon_mass')
-    expect(host.querySelector<HTMLInputElement>('input[placeholder]')!.value).toBe('carbon_mass')
+    expect([...host.querySelectorAll<HTMLInputElement>('input[placeholder]')].find((i) => !inCargo(i))!.value).toBe('carbon_mass')
     expect(rows()[0]).toContain('Carbon Mass')
     act(() => root.unmount())
     root = createRoot(host)

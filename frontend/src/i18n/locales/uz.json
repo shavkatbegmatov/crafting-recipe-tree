@@ -1226,6 +1226,28 @@
     "here": "shu yerda",
     "storageLink": "Qayerda qimmatroq?"
   },
+  "cargo": {
+    "title": "Reys: nima yuklash kerak",
+    "subtitle": "Hablar orasidagi bitta reys uchun trum va byudjet doirasidagi eng foydali yuk: eng arzon sotuvchilardan olib, eng qimmat xaridorlarga sotamiz — toki foyda bor ekan. Pastdagi «qayerdan/qayerga» filtrlari ham hisobga olinadi.",
+    "capacity": "Trum",
+    "budget": "Byudjet",
+    "noLimit": "cheklovsiz",
+    "badCapacity": "Trum sig'imini kiriting — kg da musbat son.",
+    "noPlan": "Foydali reys yo'q — hech bir item sotib olinganidan qimmatroq sotilmaydi.",
+    "profit": "foyda {{value}} ₣",
+    "invest": "sarflanadi {{value}} ₣",
+    "load": "yuk {{qty}} / {{capacity}} kg",
+    "limitCapacity": "trum to'ldi",
+    "limitBudget": "byudjet tugadi",
+    "limitMarket": "boshqa foydali buyurtma yo'q",
+    "colQty": "Yuk",
+    "colBuy": "Olish, ₣/kg",
+    "colSell": "Sotish, ₣/kg",
+    "colCost": "Sarflanadi",
+    "colProfit": "Foyda",
+    "others": "Boshqa yo'nalishlar:",
+    "footnote": "Oxirgi order kitoblari bo'yicha. Dona bilan sanaladigan itemlar kirmaydi — og'irligi noma'lum. Parvoz vaqti, yoqilg'i va xavf hisobga olinmagan; yo'lda buyurtmalar o'zgarishi mumkin."
+  },
   "itemMarket": {
     "title": "Hablardagi narxlar",
     "subtitle": "O'yindagi marketlarning oxirgi order kitobi bo'yicha: har habda eng qimmat xaridor va eng arzon sotuvchi.",
