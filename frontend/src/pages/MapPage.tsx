@@ -15,6 +15,7 @@ import {
   BOT_PERIODS, DEFAULT_BOT_PERIOD, botColor, botFocus, botLabel, botPosition, parseBotPeriod,
 } from '../utils/mapBots'
 import { mapClusters, parseView } from '../utils/mapView'
+import { mapAreas, satelliteAtCell, satelliteName } from '../utils/mapSatellites'
 import type { ChunkBounds, MapView } from '../utils/mapView'
 import { intlLocale, relativeTime } from '../utils/market'
 
@@ -25,6 +26,7 @@ import { intlLocale, relativeTime } from '../utils/market'
  */
 export default function MapPage() {
   const { t, i18n } = useTranslation()
+  const lang = i18n.language
   const { user } = useAuth()
   const contentWidth = useContentWidth()
   const goBack = useGoBack()
@@ -123,8 +125,22 @@ export default function MapPage() {
       counts,
       explored: landChunks ? Math.round(exploredSum / landChunks) : 0,
       clusters: mapClusters(data.chunks),
+      areas: mapAreas(data.chunks),
     }
   }, [data])
+
+  // Hudud nomi: yo'ldosh nomi; yo'ldoshga tushmagan klaster — "Область N"
+  const areas = useMemo(() => {
+    let n = 0
+    return (stats?.areas ?? []).map((a) => ({
+      ...a,
+      label: a.satellite ? satelliteName(a.satellite, lang) : t('map.region', { n: ++n }),
+    }))
+  }, [stats, lang, t])
+  const areaLabels = useMemo(
+    () => areas.filter((a) => a.satellite).map((a) => ({ label: a.label, bounds: a })),
+    [areas],
+  )
 
   if (!user) {
     return (
@@ -211,6 +227,7 @@ export default function MapPage() {
                 onViewChange={onViewChange}
                 bots={shownBots}
                 trackFrom={trackFrom}
+                areaLabels={areaLabels}
               />
             </div>
 
@@ -251,6 +268,8 @@ export default function MapPage() {
                         const seen = b.lastSeenAt
                           ? relativeTime(b.lastSeenAt, intlLocale(i18n.language))
                           : null
+                        const sat = b.pos ? satelliteAtCell(b.pos[0], b.pos[1]) : null
+                        const where = sat ? satelliteName(sat, lang) : null
                         return (
                           <li key={b.id} className="flex items-center gap-0.5">
                             <button
@@ -267,7 +286,10 @@ export default function MapPage() {
                                 className={`w-3 h-3 rounded-full shrink-0 ring-1 ring-black/60 ${shown ? '' : 'opacity-30'}`}
                                 style={{ backgroundColor: b.color }}
                               />
-                              <span className="flex-1 truncate">{b.label}</span>
+                              <span className="flex-1 truncate" title={where ? `${b.label} · ${where}` : b.label}>
+                                {b.label}
+                                {where && <span className="text-skin-dark"> · {where}</span>}
+                              </span>
                               {seen && (
                                 <span
                                   className="text-[10px] text-skin-dark truncate max-w-[45%]"
@@ -339,12 +361,12 @@ export default function MapPage() {
                   )
                 })}
               </ul>
-              {stats.clusters.length > 1 && (
+              {areas.length > 0 && (
                 <div className="pt-2 border-t border-dark-border space-y-1">
                   <h2 className="text-xs font-semibold text-skin-base">{t('map.regions')}</h2>
                   <ul className="flex flex-wrap lg:flex-col gap-0.5">
-                    {stats.clusters.map((c, i) => (
-                      <li key={`${c.x0},${c.y0}`}>
+                    {areas.map((c) => (
+                      <li key={c.satellite?.id ?? `${c.x0},${c.y0}`}>
                         <button
                           type="button"
                           onClick={() => flyTo(c)}
@@ -354,7 +376,7 @@ export default function MapPage() {
                             text-skin-muted hover:text-skin-base hover:bg-dark-hover/60 transition-colors"
                         >
                           <LocateFixed size={12} className="shrink-0 text-dark-gold/80" />
-                          <span className="flex-1">{t('map.region', { n: i + 1 })}</span>
+                          <span className="flex-1 truncate">{c.label}</span>
                           <span className="text-[10px] text-skin-dark tabular-nums">{c.count}</span>
                         </button>
                       </li>

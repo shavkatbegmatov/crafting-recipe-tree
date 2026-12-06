@@ -1044,7 +1044,7 @@
       "service": "Service cell",
       "unknown": "Unknown"
     },
-    "regions": "Regions",
+    "regions": "Satellites",
     "region": "Region {{n}}",
     "bots": "Bots",
     "periodTitle": "Track period to show",

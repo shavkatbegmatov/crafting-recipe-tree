@@ -41,9 +41,17 @@ interface Props {
   bots?: readonly CanvasBot[]
   /** Yo'l davri boshi (ms) — eskiroq qismi xiraroq chiziladi. */
   trackFrom?: number
+  /** Hudud nomlari (yo'ldoshlar) — hudud chegarasining yuqori chap burchagi ustida yoziladi. */
+  areaLabels?: readonly AreaLabel[]
+}
+
+export interface AreaLabel {
+  label: string
+  bounds: ChunkBounds
 }
 
 const NO_BOTS: readonly CanvasBot[] = []
+const NO_LABELS: readonly AreaLabel[] = []
 /** Bir xil shaffoflikda chiziladigan yo'l bo'lagi (nuqtalar soni). */
 const TRACK_RUN = 48
 const BOT_RADIUS = 5.5
@@ -59,6 +67,7 @@ const TILE_CACHE = 64
  */
 export default function GameMapCanvas({
   overview, mode, highlight, initialView, home, focus, onViewChange, bots = NO_BOTS, trackFrom = 0,
+  areaLabels = NO_LABELS,
 }: Props) {
   const { t, i18n } = useTranslation()
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -221,6 +230,21 @@ export default function GameMapCanvas({
         ctx.stroke()
       }
 
+      if (areaLabels.length) {
+        ctx.font = '600 12px system-ui, sans-serif'
+        ctx.textBaseline = 'bottom'
+        ctx.lineWidth = 3
+        for (const a of areaLabels) {
+          const x = Math.max(4, sx(a.bounds.x0 * CHUNK))
+          const y = sy(a.bounds.y0 * CHUNK) - 4
+          if (x > size.w || y < 12 || y > size.h + 12 || sx((a.bounds.x1 + 1) * CHUNK) < 0) continue
+          ctx.strokeStyle = 'rgba(0,0,0,0.85)'
+          ctx.strokeText(a.label, x, y)
+          ctx.fillStyle = 'rgba(232,200,120,0.95)'
+          ctx.fillText(a.label, x, y)
+        }
+      }
+
       if (bots.length) {
         // hujayra markazi, yaxlitlanmagan — chiziq silliq bo'lsin
         const px = (wx: number) => (wx + 0.5 - left) * s
@@ -287,7 +311,7 @@ export default function GameMapCanvas({
     })
     return () => cancelAnimationFrame(frame)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, size, overview.chunks, mode, hlKey, tilesSig, detail, hover, bots, trackFrom])
+  }, [view, size, overview.chunks, mode, hlKey, tilesSig, detail, hover, bots, trackFrom, areaLabels])
 
   const local = (e: ReactPointerEvent) => {
     const r = canvasRef.current!.getBoundingClientRect()

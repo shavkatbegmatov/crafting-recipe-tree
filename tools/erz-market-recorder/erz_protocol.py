@@ -445,6 +445,12 @@ def find_market_messages(frame: bytes) -> list[list[dict]]:
 # terrain — tog' jinsi (o'yin uni tuman ostidagi joylar uchun ham yuboradi); visible — o'yinchi
 # ko'rgan qatlam: 1 = hali ochilmagan, 7 = bo'sh fazo. Xabar odatda 44 (SCCameraMove) freymi ichida keladi.
 
+# Yo'ldoshlar (regionlar) — dunyo chunk to'rida har biri o'z to'rtburchagi. Ro'yxat SCInitGameplay (8)
+# ichida (oldidan u8 soni, o'yin 5.23.0 da 11 ta), har biri:
+#   u8+str id | u8+str inglizcha nom | u8 0/1 (+ u8+str ruscha nom) | u8+str id
+#   | i32 x | i32 y | i32 w | i32 h (chunk'larda) | LEB128 uzunlik + w×h bitli shakl | qo'shnilar, minerallar ...
+# Sayt hozircha jadvaldan foydalanadi (frontend/src/utils/mapSatellites.ts, 2026-12-06 yozuvidan olingan).
+
 TYPE_FIELD_CHUNK_FULL = 46
 CHUNK_SIZE = 32
 CHUNK_CELLS = CHUNK_SIZE * CHUNK_SIZE
