@@ -67,7 +67,17 @@
     "loginForInventory": "inventar bilan solishtirish uchun kiring",
     "craftNow": "{{count}} dona yasash",
     "craftDone": "{{count}} dona yasaldi — inventar yangilandi",
-    "craftMissing": "Xomashyo yetishmaydi:"
+    "craftMissing": "Xomashyo yetishmaydi:",
+    "marketTitle": "Bozordan sotib olish",
+    "marketHint": "Sotuv buyurtmalari bo'yicha: eng arzonidan boshlab, kerakli miqdor yig'ilguncha",
+    "marketMixed": "Har mol — eng arzon habdan",
+    "marketOneHub": "Hammasi bitta habdan",
+    "marketNoOneHub": "Hech bir habda kerakli hamma narsa yo'q",
+    "marketShort": "Sotuvda yetmaydi: {{items}}",
+    "marketStale": "Narxlari 6 soatdan eski: {{hubs}} — buyurtmalar o'zgargan bo'lishi mumkin",
+    "marketNoSellers": "sotuvda yo'q",
+    "marketPartial": "Sotuvda faqat {{qty}} bor — narx shu qism uchun",
+    "marketRowHint": "O'rtacha narx {{avg}} ₣ · buyurtmalar: {{orders}}"
   },
   "history": {
     "title": "Kraft tarixim"

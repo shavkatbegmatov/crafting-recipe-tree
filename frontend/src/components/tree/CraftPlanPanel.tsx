@@ -1,15 +1,20 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { ListChecks, ShoppingCart, Clock, Zap, Check, Hammer, AlertTriangle, Loader2 } from 'lucide-react'
+import { ListChecks, ShoppingCart, Clock, Zap, Check, Hammer, AlertTriangle, Loader2, Coins } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
 import { useInventory } from '../../hooks/useInventory'
 import { useCraftPlan } from '../../hooks/useCraftPlan'
 import { useCraftBulk } from '../../hooks/useCraft'
 import { useLocalizedField } from '../../hooks/useLanguage'
 import { useCategories } from '../../hooks/useItems'
+import { useMarketHubs } from '../../hooks/useMarket'
 import { formatTime } from '../../utils/formatTime'
 import { DEFAULT_CATEGORY_COLOR } from '../../utils/constants'
+import { formatPrice, intlLocale } from '../../utils/market'
+import { shoppingCost, type ShoppingCost } from '../../utils/shoppingCost'
+import { hubLabel, isStale, type HubBook } from '../../utils/trade'
+import type { ShoppingEntry } from '../../api/plan'
 import QuantityInput from '../ui/QuantityInput'
 import ItemImageIcon from '../ui/ItemImageIcon'
 import Spinner from '../ui/Spinner'
@@ -26,7 +31,8 @@ const fmt = (n: number) => (n % 1 === 0 ? String(n) : n.toFixed(2))
  * vaqt. Login bo'lsa "Yasash" tugmasi inventardan xomashyo ayiradi va tarixga yozadi.
  */
 export default function CraftPlanPanel({ itemId, isRaw }: Props) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const locale = intlLocale(i18n.language)
   const { getField } = useLocalizedField()
   const { user } = useAuth()
   const { data: categories } = useCategories()
@@ -36,6 +42,15 @@ export default function CraftPlanPanel({ itemId, isRaw }: Props) {
   const { data: plan, isLoading } = useCraftPlan(itemId, qty, invEntries, !isRaw)
   const craft = useCraftBulk()
   const colorOf = (code?: string) => categories?.find((c) => c.code === code)?.color || DEFAULT_CATEGORY_COLOR
+  // Xarid ro'yxati bozorda: hablar narxi faqat kirgan foydalanuvchiga (item sahifasidagi narxlar bilan bir xil so'rov)
+  const market = useMarketHubs(!!user && !isRaw)
+  const cost = useMemo<ShoppingCost | null>(() => {
+    const needs = (plan?.shoppingList ?? []).map((sh) => ({ itemId: sh.itemId, qty: sh.toProcure }))
+    if (market.hubs.length === 0 || !needs.some((n) => n.qty > 0)) return null
+    return shoppingCost(needs, market.hubs)
+  }, [plan, market.hubs])
+  const quoteOf = useMemo(() => new Map((cost?.items ?? []).map((q) => [q.itemId, q])), [cost])
+  const hubById = useMemo(() => new Map(market.hubs.map((h) => [h.id, h])), [market.hubs])
 
   if (isRaw) return null // xomashyoda reja yo'q
 
@@ -133,10 +148,36 @@ export default function CraftPlanPanel({ itemId, isRaw }: Props) {
                           )}
                         </span>
                       )}
+                      {!enough && cost && (() => {
+                        const q = quoteOf.get(sh.itemId)
+                        if (!q?.best) {
+                          return <span className="text-[11px] text-skin-dark shrink-0">{t('plan.marketNoSellers')}</span>
+                        }
+                        const p = q.best.purchase
+                        return (
+                          <span
+                            className={`text-[11px] tabular-nums shrink-0 ${p.complete ? 'text-skin-muted' : 'text-amber-400'}`}
+                            title={p.complete
+                              ? t('plan.marketRowHint', { avg: formatPrice(p.cost / p.qty, locale), orders: p.orders })
+                              : t('plan.marketPartial', { qty: fmt(p.qty) })}
+                          >
+                            ≈ {formatPrice(p.cost, locale)} ₣ · {hubLabel(hubById.get(q.best.hubId))}
+                          </span>
+                        )
+                      })()}
                     </div>
                   )
                 })}
               </div>
+              {cost && (
+                <MarketSummary
+                  cost={cost}
+                  hubById={hubById}
+                  entries={plan.shoppingList}
+                  nameOf={(e) => getField(e, 'name')}
+                  locale={locale}
+                />
+              )}
             </div>
           )}
 
@@ -175,6 +216,61 @@ export default function CraftPlanPanel({ itemId, isRaw }: Props) {
             </div>
           )}
         </>
+      )}
+    </div>
+  )
+}
+
+/**
+ * Xarid ro'yxatining bozordagi jami narxi: har mol o'zining eng arzon habidan va (bir necha
+ * hab kerak bo'lsa) hammasini bitta habdan olish varianti.
+ */
+function MarketSummary({ cost, hubById, entries, nameOf, locale }: {
+  cost: ShoppingCost
+  hubById: Map<string, HubBook>
+  entries: ShoppingEntry[]
+  nameOf: (e: ShoppingEntry) => string
+  locale: string
+}) {
+  const { t } = useTranslation()
+  const { mixed, baskets } = cost
+  const names = (ids: number[]) =>
+    ids.map((id) => entries.find((e) => e.itemId === id)).filter((e): e is ShoppingEntry => !!e).map(nameOf).join(', ')
+  const oneHub = baskets[0] && baskets[0].missing.length === 0 ? baskets[0] : null
+  const used = [...new Set([...mixed.hubIds, ...(oneHub ? [oneHub.hubId] : [])])]
+  const stale = used.map((id) => hubById.get(id)).filter((h): h is HubBook => !!h && isStale(h.capturedAt))
+
+  return (
+    <div className="mt-3 rounded-md border border-dark-border bg-dark-bg/40 px-3 py-2.5 space-y-1.5 text-xs">
+      <div className="flex items-center gap-1.5 font-medium text-skin-muted" title={t('plan.marketHint')}>
+        <Coins size={13} className="text-dark-gold/80" /> {t('plan.marketTitle')}
+      </div>
+      {mixed.hubIds.length > 0 && (
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="text-skin-muted">
+            {t('plan.marketMixed')}{' '}
+            <span className="text-skin-dark">({mixed.hubIds.map((id) => hubLabel(hubById.get(id))).join(', ')})</span>
+          </span>
+          <span className="font-mono text-dark-gold whitespace-nowrap">{formatPrice(mixed.cost, locale)} ₣</span>
+        </div>
+      )}
+      {mixed.hubIds.length > 1 && (
+        oneHub ? (
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="text-skin-muted">
+              {t('plan.marketOneHub')}: <span className="text-skin-base">{hubLabel(hubById.get(oneHub.hubId))}</span>
+            </span>
+            <span className="font-mono text-skin-base whitespace-nowrap">{formatPrice(oneHub.cost, locale)} ₣</span>
+          </div>
+        ) : (
+          <p className="text-skin-dark">{t('plan.marketNoOneHub')}</p>
+        )
+      )}
+      {mixed.short.length > 0 && (
+        <p className="text-amber-400">{t('plan.marketShort', { items: names(mixed.short) })}</p>
+      )}
+      {stale.length > 0 && (
+        <p className="text-amber-400">{t('plan.marketStale', { hubs: stale.map(hubLabel).join(', ') })}</p>
       )}
     </div>
   )
