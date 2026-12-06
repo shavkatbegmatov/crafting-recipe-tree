@@ -966,6 +966,20 @@
       "unknown": "Noma'lum"
     },
     "regions": "Hududlar",
-    "region": "Hudud {{n}}"
+    "region": "Hudud {{n}}",
+    "bots": "Botlar",
+    "periodTitle": "Qancha vaqtlik yo'l ko'rsatilsin",
+    "period": {
+      "h1": "1 soat",
+      "h6": "6 soat",
+      "h24": "24 soat",
+      "h168": "7 kun"
+    },
+    "botsEmpty": "Botlar yo'li hali yo'q. Recorder uni o'yin ochiq turganda yig'adi.",
+    "botsHint": "Chiziq — yo'l (eskisi xiraroq), doira — oxirgi joyi. Nomini bosing — yashirish/ko'rsatish.",
+    "botHide": "Xaritada yashirish",
+    "botShow": "Xaritada ko'rsatish",
+    "botLocate": "Botga o'tish",
+    "botLastSeen": "Oxirgi marta: {{time}}"
   }
 }

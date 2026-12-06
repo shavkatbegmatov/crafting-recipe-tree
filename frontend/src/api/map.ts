@@ -30,3 +30,28 @@ export async function fetchMapChunks(x0: number, y0: number, x1: number, y1: num
   const { data } = await client.get('/market/map/chunks', { params: { x0, y0, x1, y1 } })
   return data
 }
+
+/** Yo'l nuqtasi: `[unix ms, x, y, seg]` — x, y dunyo hujayrasi; `seg = 1` — yangi bo'lak boshi. */
+export type BotTrackPoint = [number, number, number, number]
+
+export interface MapBot {
+  id: string
+  name: string | null
+  lastSeenAt: string | null
+  lastX: number | null
+  lastY: number | null
+  /** Vaqt bo'yicha o'sib boradi; ko'p bo'lsa server siyraklashtiradi. */
+  points: BotTrackPoint[]
+}
+
+export interface MapBots {
+  /** Yo'l shu vaqtdan beri. */
+  from: string
+  bots: MapBot[]
+}
+
+/** Mening botlarim: oxirgi joyi va so'nggi `hours` soatdagi yo'li (1..720). */
+export async function fetchMapBots(hours: number): Promise<MapBots> {
+  const { data } = await client.get('/market/map/bots', { params: { hours } })
+  return data
+}

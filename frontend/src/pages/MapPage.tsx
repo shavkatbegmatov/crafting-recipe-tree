@@ -1,22 +1,27 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, LocateFixed, LogIn, Map as MapIcon, X } from 'lucide-react'
+import { ArrowLeft, Bot as BotIcon, LocateFixed, LogIn, Map as MapIcon, X } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useContentWidth } from '../hooks/useContentWidth'
 import { useGoBack } from '../hooks/useGoBack'
-import { useMapOverview } from '../hooks/useMap'
+import { useMapBots, useMapOverview } from '../hooks/useMap'
 import GameMapCanvas from '../components/map/GameMapCanvas'
+import type { CanvasBot } from '../components/map/GameMapCanvas'
 import Spinner from '../components/ui/Spinner'
 import { CELL_GROUPS, CHUNK, SPACE_COLOR, codesMask, isSpace, rgbCss } from '../utils/mapCells'
 import type { MapMode } from '../utils/mapCells'
+import {
+  BOT_PERIODS, DEFAULT_BOT_PERIOD, botColor, botFocus, botLabel, botPosition, parseBotPeriod,
+} from '../utils/mapBots'
 import { mapClusters, parseView } from '../utils/mapView'
 import type { ChunkBounds, MapView } from '../utils/mapView'
 import { intlLocale, relativeTime } from '../utils/market'
 
 /**
- * O'yin xaritasi: recorder o'yin trafigidan yig'gan chunk'lar. Ko'rinish (x, y, z), rejim va
- * ajratilgan jinslar URL'da — havolani boshqalarga yuborsa, xuddi shu joy ochiladi.
+ * O'yin xaritasi: recorder o'yin trafigidan yig'gan chunk'lar va foydalanuvchi botlarining yo'li.
+ * Ko'rinish (x, y, z), rejim, ajratilgan jinslar va yo'l davri URL'da — havolani boshqalarga
+ * yuborsa, xuddi shu joy ochiladi.
  */
 export default function MapPage() {
   const { t, i18n } = useTranslation()
@@ -25,6 +30,9 @@ export default function MapPage() {
   const goBack = useGoBack()
   const [params, setParams] = useSearchParams()
   const overview = useMapOverview(!!user)
+  const period = parseBotPeriod(params.get('bh'))
+  const botsQuery = useMapBots(period, !!user)
+  const [hiddenBots, setHiddenBots] = useState<ReadonlySet<string>>(new Set())
 
   const mode: MapMode = params.get('mode') === 'explored' ? 'explored' : 'geology'
   const hlParam = params.get('hl') ?? ''
@@ -64,6 +72,32 @@ export default function MapPage() {
     else p.delete('hl')
     return p
   }, { replace: true })
+
+  const setPeriod = (h: number) => setParams((p) => {
+    if (h === DEFAULT_BOT_PERIOD) p.delete('bh')
+    else p.set('bh', String(h))
+    return p
+  }, { replace: true })
+
+  const toggleBot = (id: string) => setHiddenBots((prev) => {
+    const next = new Set(prev)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    return next
+  })
+
+  const botsData = botsQuery.data
+  // rang ro'yxatdagi o'ringa bog'liq — yashirilganlar boshqalarini qayta bo'yamaydi
+  const allBots: CanvasBot[] = useMemo(() => (botsData?.bots ?? []).map((b, i) => ({
+    id: b.id,
+    label: botLabel(b),
+    color: botColor(i),
+    points: b.points,
+    pos: botPosition(b),
+    lastSeenAt: b.lastSeenAt,
+  })), [botsData])
+  const shownBots = useMemo(() => allBots.filter((b) => !hiddenBots.has(b.id)), [allBots, hiddenBots])
+  const trackFrom = botsData ? Date.parse(botsData.from) : 0
 
   const clearHighlight = () => setParams((p) => {
     p.delete('hl')
@@ -175,10 +209,94 @@ export default function MapPage() {
                 home={stats.clusters[0] ?? null}
                 focus={focus}
                 onViewChange={onViewChange}
+                bots={shownBots}
+                trackFrom={trackFrom}
               />
             </div>
 
             <aside className="panel p-3 lg:w-60 shrink-0 self-start space-y-2">
+              <div className="space-y-1.5 pb-2 border-b border-dark-border">
+                <h2 className="text-xs font-semibold text-skin-base flex items-center gap-1.5">
+                  <BotIcon size={13} className="text-dark-gold" /> {t('map.bots')}
+                </h2>
+                <div className="flex items-center gap-1" role="group" aria-label={t('map.periodTitle')}>
+                  {BOT_PERIODS.map((h) => (
+                    <button
+                      key={h}
+                      type="button"
+                      onClick={() => setPeriod(h)}
+                      aria-pressed={period === h}
+                      title={t('map.periodTitle')}
+                      className={`flex-1 text-[11px] px-1 py-0.5 rounded-md border transition-colors ${
+                        period === h
+                          ? 'bg-dark-gold/20 text-dark-gold border-dark-gold/40'
+                          : 'bg-dark-bg text-skin-muted hover:text-skin-base border-dark-border hover:border-dark-border-hover'
+                      }`}
+                    >
+                      {t(`map.period.h${h}`)}
+                    </button>
+                  ))}
+                </div>
+                {botsQuery.isError ? (
+                  <p className="text-[11px] text-red-400">{t('common.loadFailed')}</p>
+                ) : allBots.length === 0 ? (
+                  <p className="text-[11px] text-skin-dark">
+                    {botsQuery.isLoading ? t('map.loading') : t('map.botsEmpty')}
+                  </p>
+                ) : (
+                  <>
+                    <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-0.5">
+                      {allBots.map((b) => {
+                        const shown = !hiddenBots.has(b.id)
+                        const seen = b.lastSeenAt
+                          ? relativeTime(b.lastSeenAt, intlLocale(i18n.language))
+                          : null
+                        return (
+                          <li key={b.id} className="flex items-center gap-0.5">
+                            <button
+                              type="button"
+                              onClick={() => toggleBot(b.id)}
+                              aria-pressed={shown}
+                              title={t(shown ? 'map.botHide' : 'map.botShow')}
+                              className={`flex-1 min-w-0 flex items-center gap-2 text-left text-xs px-1.5 py-1
+                                rounded-md transition-colors hover:bg-dark-hover/60 ${
+                                shown ? 'text-skin-base' : 'text-skin-dark'
+                              }`}
+                            >
+                              <span
+                                className={`w-3 h-3 rounded-full shrink-0 ring-1 ring-black/60 ${shown ? '' : 'opacity-30'}`}
+                                style={{ backgroundColor: b.color }}
+                              />
+                              <span className="flex-1 truncate">{b.label}</span>
+                              {seen && (
+                                <span
+                                  className="text-[10px] text-skin-dark truncate max-w-[45%]"
+                                  title={t('map.botLastSeen', { time: seen })}
+                                >
+                                  {seen}
+                                </span>
+                              )}
+                            </button>
+                            {b.pos && (
+                              <button
+                                type="button"
+                                onClick={() => flyTo(botFocus(b.pos!))}
+                                title={t('map.botLocate')}
+                                aria-label={`${t('map.botLocate')}: ${b.label}`}
+                                className="p-1 rounded-md text-dark-gold/80 hover:text-dark-gold hover:bg-dark-hover/60
+                                  transition-colors"
+                              >
+                                <LocateFixed size={12} />
+                              </button>
+                            )}
+                          </li>
+                        )
+                      })}
+                    </ul>
+                    <p className="text-[11px] text-skin-dark">{t('map.botsHint')}</p>
+                  </>
+                )}
+              </div>
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-xs font-semibold text-skin-base">{t('map.legend')}</h2>
                 {highlight.size > 0 && (

@@ -966,6 +966,20 @@
       "unknown": "Unknown"
     },
     "regions": "Regions",
-    "region": "Region {{n}}"
+    "region": "Region {{n}}",
+    "bots": "Bots",
+    "periodTitle": "Track period to show",
+    "period": {
+      "h1": "1 h",
+      "h6": "6 h",
+      "h24": "24 h",
+      "h168": "7 d"
+    },
+    "botsEmpty": "No bot tracks yet. The recorder collects them while the game is open.",
+    "botsHint": "Line — track (older part fainter), dot — last position. Click a name to hide/show.",
+    "botHide": "Hide on map",
+    "botShow": "Show on map",
+    "botLocate": "Go to bot",
+    "botLastSeen": "Last seen: {{time}}"
   }
 }

@@ -2,18 +2,30 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Maximize, Minus, Plus, ZoomIn } from 'lucide-react'
-import type { MapOverview } from '../../api/map'
+import type { BotTrackPoint, MapOverview } from '../../api/map'
 import { useMapTiles } from '../../hooks/useMap'
 import type { MapChunkCells, MapTile } from '../../hooks/useMap'
 import {
   BACKGROUND, CHUNK, cellKey, codesMask, isExplored, knownCell, overviewColor, paintChunk, rgbCss,
 } from '../../utils/mapCells'
 import type { MapMode } from '../../utils/mapCells'
+import { trackAlpha, trackSegments } from '../../utils/mapBots'
+import { intlLocale, relativeTime } from '../../utils/market'
 import {
   DETAIL_SCALE, TILE, fitBounds, fitView, occupiedTiles, screenToWorld, visibleTiles, zoomAt,
 } from '../../utils/mapView'
 import type { ChunkBounds, MapView } from '../../utils/mapView'
 import Spinner from '../ui/Spinner'
+
+/** Xaritada chiziladigan bot: yo'li (vaqt bo'yicha) va hozirgi joyi. */
+export interface CanvasBot {
+  id: string
+  label: string
+  color: string
+  points: BotTrackPoint[]
+  pos: [number, number] | null
+  lastSeenAt: string | null
+}
 
 interface Props {
   overview: MapOverview
@@ -26,7 +38,15 @@ interface Props {
   /** Shu hududga o'tish; `seq` o'zgarganda bajariladi. */
   focus: { bounds: ChunkBounds; seq: number } | null
   onViewChange: (v: MapView) => void
+  bots?: readonly CanvasBot[]
+  /** Yo'l davri boshi (ms) — eskiroq qismi xiraroq chiziladi. */
+  trackFrom?: number
 }
+
+const NO_BOTS: readonly CanvasBot[] = []
+/** Bir xil shaffoflikda chiziladigan yo'l bo'lagi (nuqtalar soni). */
+const TRACK_RUN = 48
+const BOT_RADIUS = 5.5
 
 const SPAN = TILE * CHUNK
 const BUTTON_ZOOM = 1.6
@@ -35,12 +55,12 @@ const TILE_CACHE = 64
 /**
  * O'yin xaritasi kanvasi: uzoqdan — chunk'lar asosiy jins rangida (overview), yaqinlashganda —
  * hujayralar (16×16 chunk'lik tile'lar bilan yuklanadi). Sichqoncha bilan surish, g'ildirak/pinch
- * bilan masshtab, hover'da hujayra ma'lumoti.
+ * bilan masshtab, hover'da hujayra ma'lumoti. Ustida — botlar yo'li va oxirgi joyi.
  */
 export default function GameMapCanvas({
-  overview, mode, highlight, initialView, home, focus, onViewChange,
+  overview, mode, highlight, initialView, home, focus, onViewChange, bots = NO_BOTS, trackFrom = 0,
 }: Props) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const wrapRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
@@ -201,6 +221,62 @@ export default function GameMapCanvas({
         ctx.stroke()
       }
 
+      if (bots.length) {
+        // hujayra markazi, yaxlitlanmagan — chiziq silliq bo'lsin
+        const px = (wx: number) => (wx + 0.5 - left) * s
+        const py = (wy: number) => (wy + 0.5 - top) * s
+        const now = Date.now()
+        const lw = Math.min(3.5, Math.max(1.5, s * 0.35))
+        ctx.lineJoin = 'round'
+        ctx.lineCap = 'round'
+        for (const b of bots) {
+          const runs: { path: Path2D; alpha: number }[] = []
+          for (const seg of trackSegments(b.points)) {
+            for (let i = 0; i < seg.length - 1; i += TRACK_RUN) {
+              const end = Math.min(seg.length - 1, i + TRACK_RUN)
+              const path = new Path2D()
+              path.moveTo(px(seg[i][1]), py(seg[i][2]))
+              for (let j = i + 1; j <= end; j++) path.lineTo(px(seg[j][1]), py(seg[j][2]))
+              runs.push({ path, alpha: trackAlpha(seg[end][0], trackFrom, now) })
+            }
+          }
+          // avval butun yo'lning hoshiyasi, keyin rangi — bo'laklar ulanish joyida dog' qolmasin
+          ctx.strokeStyle = 'rgba(0,0,0,0.75)'
+          ctx.lineWidth = lw + 2
+          for (const r of runs) {
+            ctx.globalAlpha = r.alpha
+            ctx.stroke(r.path)
+          }
+          ctx.strokeStyle = b.color
+          ctx.lineWidth = lw
+          for (const r of runs) {
+            ctx.globalAlpha = r.alpha
+            ctx.stroke(r.path)
+          }
+          ctx.globalAlpha = 1
+        }
+        ctx.font = '600 11px system-ui, sans-serif'
+        ctx.textBaseline = 'middle'
+        for (const b of bots) {
+          if (!b.pos) continue
+          const x = px(b.pos[0])
+          const y = py(b.pos[1])
+          if (x < -80 || y < -20 || x > size.w + 20 || y > size.h + 20) continue
+          ctx.beginPath()
+          ctx.arc(x, y, BOT_RADIUS, 0, Math.PI * 2)
+          ctx.fillStyle = b.color
+          ctx.fill()
+          ctx.lineWidth = 2
+          ctx.strokeStyle = '#000'
+          ctx.stroke()
+          ctx.lineWidth = 3
+          ctx.strokeStyle = 'rgba(0,0,0,0.85)'
+          ctx.strokeText(b.label, x + BOT_RADIUS + 4, y)
+          ctx.fillStyle = '#fff'
+          ctx.fillText(b.label, x + BOT_RADIUS + 4, y)
+        }
+      }
+
       if (hover) {
         const [hx, hy] = hover
         ctx.strokeStyle = 'rgba(255,255,255,0.85)'
@@ -211,7 +287,7 @@ export default function GameMapCanvas({
     })
     return () => cancelAnimationFrame(frame)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, size, overview.chunks, mode, hlKey, tilesSig, detail, hover])
+  }, [view, size, overview.chunks, mode, hlKey, tilesSig, detail, hover, bots, trackFrom])
 
   const local = (e: ReactPointerEvent) => {
     const r = canvasRef.current!.getBoundingClientRect()
@@ -267,9 +343,20 @@ export default function GameMapCanvas({
     if (f) setView(f)
   }
 
-  // Hover ma'lumoti
+  // Hover ma'lumoti: bot belgisi ustida — bot, aks holda hujayra
   let info: { title: string; sub: string | null } | null = null
-  if (hover) {
+  const nearBot = hover && view
+    ? bots.find((b) => b.pos && Math.max(Math.abs(b.pos[0] - hover[0]), Math.abs(b.pos[1] - hover[1]))
+      <= Math.max(0, (BOT_RADIUS + 2) / view.s))
+    : undefined
+  if (nearBot) {
+    info = {
+      title: nearBot.label,
+      sub: nearBot.lastSeenAt
+        ? t('map.botLastSeen', { time: relativeTime(nearBot.lastSeenAt, intlLocale(i18n.language)) })
+        : null,
+    }
+  } else if (hover) {
     const [hx, hy] = hover
     const cx = Math.floor(hx / CHUNK)
     const cy = Math.floor(hy / CHUNK)

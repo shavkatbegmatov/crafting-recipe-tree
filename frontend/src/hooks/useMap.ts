@@ -1,5 +1,5 @@
-import { useQueries, useQuery } from '@tanstack/react-query'
-import { fetchMapChunks, fetchMapOverview } from '../api/map'
+import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query'
+import { fetchMapBots, fetchMapChunks, fetchMapOverview } from '../api/map'
 import { decodeBase64 } from '../utils/mapCells'
 import { TILE, tileKey } from '../utils/mapView'
 
@@ -57,5 +57,20 @@ export function useMapTiles(tiles: [number, number][], version: string | null) {
       // yangilanayotganda eski rasm o'chib-yonmasin (faqat shu tile'niki bo'lsa)
       placeholderData: (prev: MapTile | undefined) => (prev?.key === tileKey(tx, ty) ? prev : undefined),
     })),
+  })
+}
+
+// Recorder botlar yo'lini har daqiqada yuboradi.
+const BOTS_REFRESH_MS = 30_000
+
+/** Botlar va so'nggi `hours` soatdagi yo'li; davr almashganda eski yo'l o'chib-yonmasin. */
+export function useMapBots(hours: number, enabled = true) {
+  return useQuery({
+    queryKey: ['map', 'bots', hours],
+    queryFn: () => fetchMapBots(hours),
+    enabled,
+    staleTime: 15_000,
+    refetchInterval: BOTS_REFRESH_MS,
+    placeholderData: keepPreviousData,
   })
 }

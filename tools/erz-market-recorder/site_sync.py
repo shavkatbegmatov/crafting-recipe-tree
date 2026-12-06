@@ -17,6 +17,7 @@ import base64
 import json
 import os
 import threading
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
@@ -241,6 +242,47 @@ def sync_map(db, cfg: dict, log=print) -> int:
     return sent
 
 
+TRACK_BATCH = 5000        # nuqta (~150 KB JSON)
+_TRACK_MAX_BATCHES = 20
+
+
+def build_tracks_payload(rows: list[tuple], names: dict[str, str | None]) -> dict:
+    """Botlar yo'li -> /api/market/map/bots so'rovi. Nuqta: [unix ms, x, y, seg]."""
+    bots: dict[str, list] = {}
+    for bot_id, unix, x, y, seg in rows:
+        bots.setdefault(bot_id, []).append([int(round(unix * 1000)), x, y, seg])
+    return {
+        'capturedAt': _iso_utc(max(r[1] for r in rows)),
+        'bots': [{'id': b, 'name': names.get(b), 'points': pts} for b, pts in bots.items()],
+    }
+
+
+def sync_tracks(db, cfg: dict, log=print) -> int:
+    """O'z botlarining yangi yo'l nuqtalarini saytga yuboradi. Qaytaradi: yuborilgan nuqtalar soni.
+
+    AuthError / RetryLater yuqoriga chiqadi.
+    """
+    names = market_db.own_bots(db)
+    sent = 0
+    for _ in range(_TRACK_MAX_BATCHES):
+        rows = market_db.pending_track_points(db, TRACK_BATCH)
+        if not rows:
+            break
+        try:
+            push(cfg, build_tracks_payload(rows, names), '/api/market/map/bots')
+        except Rejected as e:
+            market_db.mark_track_points(db, rows, 2)
+            db.commit()
+            log(f"    botlar yo'li ({len(rows)} nuqta) saytda rad etildi: {e}")
+            continue
+        market_db.mark_track_points(db, rows, 1)
+        db.commit()
+        sent += len(rows)
+    if market_db.purge_foreign_tracks(db, time.time()):
+        db.commit()
+    return sent
+
+
 class Pusher(threading.Thread):
     """`run` paytida fonda ishlaydi: yangi snapshot saqlanganda (yoki vaqti-vaqti bilan) yuboradi."""
 
@@ -269,6 +311,9 @@ class Pusher(threading.Thread):
                 chunks = sync_map(db, self.cfg)
                 if chunks:
                     print(f'    xarita saytga yuborildi: {chunks} chunk')
+                points = sync_tracks(db, self.cfg)
+                if points:
+                    print(f"    botlar yo'li saytga yuborildi: {points} nuqta")
                 delay = 60.0
             except AuthError as e:
                 print(f'    [sayt] token qabul qilinmadi ({e}). Yuborish to\'xtatildi — '
