@@ -165,6 +165,36 @@ export function sellInto(bids: MarketOrder[], amount: number): Sale | null {
   return qty > EPS ? { qty, revenue, lowest, orders } : null
 }
 
+export interface Purchase {
+  /** Olingan miqdor — sotuvchilar yetmasa so'ralganidan kam */
+  qty: number
+  cost: number
+  /** Eng qimmat tegilgan narx (oxirgi buyurtma) */
+  highest: number
+  orders: number
+  /** So'ralgan miqdor to'liq olindimi */
+  complete: boolean
+}
+
+/** `amount` miqdorni sotuvchilardan olish (arzonidan boshlab); sotuvchi bo'lmasa null. */
+export function buyFrom(asks: MarketOrder[], amount: number): Purchase | null {
+  let left = amount
+  let qty = 0
+  let cost = 0
+  let highest = 0
+  let orders = 0
+  for (const o of sortedAsks(asks)) {
+    if (left <= EPS) break
+    const q = Math.min(left, amountOf(o))
+    qty += q
+    cost += q * o.price
+    highest = o.price
+    orders++
+    left -= q
+  }
+  return qty > EPS ? { qty, cost, highest, orders, complete: left <= EPS } : null
+}
+
 function older(a: string | null, b: string | null): string | null {
   if (!a) return b
   if (!b) return a

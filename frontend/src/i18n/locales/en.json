@@ -67,7 +67,17 @@
     "loginForInventory": "log in to use your inventory",
     "craftNow": "Craft {{count}}",
     "craftDone": "Crafted {{count}} — inventory updated",
-    "craftMissing": "Not enough materials:"
+    "craftMissing": "Not enough materials:",
+    "marketTitle": "Buying on the market",
+    "marketHint": "From sell orders: cheapest first until the needed amount is collected",
+    "marketMixed": "Each item from its cheapest hub",
+    "marketOneHub": "Everything in one hub",
+    "marketNoOneHub": "No single hub has everything",
+    "marketShort": "Not enough on sale: {{items}}",
+    "marketStale": "Prices older than 6 hours: {{hubs}} — orders may have changed",
+    "marketNoSellers": "not on sale",
+    "marketPartial": "Only {{qty}} on sale — price for that part",
+    "marketRowHint": "Average price {{avg}} ₣ · orders: {{orders}}"
   },
   "history": {
     "title": "My craft history"
