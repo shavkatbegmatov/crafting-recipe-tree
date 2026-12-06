@@ -189,6 +189,8 @@ export interface UpdateItemData {
   descriptionUzCyr?: string
   /** Berilmasa o'zgarmaydi, bo'sh satr — kodni olib tashlaydi. */
   gameCode?: string
+  /** O'yinda bormi; berilmasa o'zgarmaydi. */
+  inGame?: boolean
 }
 
 export async function updateItem(id: number, data: UpdateItemData): Promise<CraftItem> {

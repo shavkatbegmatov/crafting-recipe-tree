@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { AlertCircle } from 'lucide-react'
 import { useLocalizedField } from '../../hooks/useLanguage'
 import ItemImageIcon from '../ui/ItemImageIcon'
+import NotInGameBadge from '../ui/NotInGameBadge'
 import type { CraftableItem } from '../../api/craftable'
 
 function fmt(n: number): string {
@@ -41,6 +42,7 @@ export default function CraftableResultCard({ item: c, categoryColor }: Props) {
           fallbackColor={categoryColor}
         />
         <span className="flex-1 text-sm text-skin-base truncate">{getField(c, 'resultItemName')}</span>
+        {c.inGame === false && <NotInGameBadge />}
         {c.fullyCraftable ? (
           <span className="shrink-0 text-[11px] px-2 py-0.5 rounded-full bg-green-500/15 text-green-300 border border-green-500/30">
             {t('craftable.canMake', { count: c.maxCraftable })}

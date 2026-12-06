@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { Clock, ImageOff } from 'lucide-react'
 import type { CraftItem } from '../../api/types'
 import CategoryBadge from '../ui/CategoryBadge'
+import NotInGameBadge from '../ui/NotInGameBadge'
 import SafeImage from '../ui/SafeImage'
 import FavoriteButton from './FavoriteButton'
 import { formatTime } from '../../utils/formatTime'
@@ -51,9 +52,12 @@ export default function ItemCard({ item }: Props) {
       )}
       <div className="p-3">
         <div className="flex items-start justify-between gap-2 mb-1.5">
-          <h3 className="text-sm font-medium text-skin-base group-hover:text-skin-accent transition-colors truncate">
-            {getField(item, 'name')}
-          </h3>
+          <div className="flex items-center gap-1 min-w-0">
+            <h3 className="text-sm font-medium text-skin-base group-hover:text-skin-accent transition-colors truncate">
+              {getField(item, 'name')}
+            </h3>
+            {item.inGame === false && <NotInGameBadge iconOnly />}
+          </div>
           <CategoryBadge code={item.categoryCode} />
         </div>
         {/* Vaqt qatori har doim joy egallaydi — vaqtli/vaqtsiz kartalar bir xil balandlikda */}

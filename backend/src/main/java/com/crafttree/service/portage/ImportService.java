@@ -335,6 +335,7 @@ public class ImportService {
                     .gameVersion(targetVersion)
                     .itemKey(itemKey)
                     .gameCode(gameCode)
+                    .inGame(!Boolean.FALSE.equals(dto.getInGame()))
                     .craftTimeSeconds(dto.getCraftTimeSeconds())
                     .tags(tagSet)
                     .createdAt(LocalDateTime.now())
@@ -379,6 +380,11 @@ public class ImportService {
         }
 
         if (mode == ImportOptionsDto.ConflictMode.REPLACE) {
+            // Eski arxivda belgi yo'q (null) — mavjud qiymatga tegmaymiz.
+            if (dto.getInGame() != null && dto.getInGame() != existing.isInGame()) {
+                existing.setInGame(dto.getInGame());
+                changed = true;
+            }
             if (!Objects.equals(existing.getCraftTimeSeconds(), dto.getCraftTimeSeconds())) {
                 existing.setCraftTimeSeconds(dto.getCraftTimeSeconds());
                 changed = true;

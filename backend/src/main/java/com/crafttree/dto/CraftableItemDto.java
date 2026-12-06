@@ -19,6 +19,8 @@ public record CraftableItemDto(
         String resultItemNameUzCyr,
         String categoryCode,
         String imageUrl,
+        /** Natija item o'yinda bormi; {@code false} — hali chiqmagan. */
+        boolean inGame,
         /** Mavjud materiallardan nechta dona yasash mumkin (0 — hozircha yetmaydi). */
         int maxCraftable,
         /** Kamida 1 dona to'liq yasaladimi. */
@@ -42,6 +44,7 @@ public record CraftableItemDto(
                 .resultItemNameUzCyr(item.getNameUzCyr())
                 .categoryCode(item.getCategory().getCode())
                 .imageUrl(item.getImageUrl())
+                .inGame(item.isInGame())
                 .maxCraftable(maxCraftable)
                 .fullyCraftable(fully)
                 .completeness(completeness)

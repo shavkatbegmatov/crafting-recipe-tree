@@ -188,6 +188,7 @@ public class VersionCopyService {
                 // Versiyalararo bog'lovchi — ataylab o'zgarishsiz ko'chiriladi.
                 .itemKey(src.getItemKey())
                 .gameCode(src.getGameCode())
+                .inGame(src.isInGame())
                 .gameVersion(target)
                 .createdAt(LocalDateTime.now())
                 .updatedAt(LocalDateTime.now())

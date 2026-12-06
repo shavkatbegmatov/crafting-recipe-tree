@@ -12,6 +12,7 @@ import RecipeTree from '../components/tree/RecipeTree'
 import RawTotals from '../components/tree/RawTotals'
 import CraftPlanPanel from '../components/tree/CraftPlanPanel'
 import CategoryBadge from '../components/ui/CategoryBadge'
+import NotInGameBadge from '../components/ui/NotInGameBadge'
 import ItemImageIcon from '../components/ui/ItemImageIcon'
 import Spinner from '../components/ui/Spinner'
 import { ArrowLeft, ArrowRight, Clock, Beaker, Pencil, Save, X, Loader2, Check, Download, GitBranchPlus, Trash2 } from 'lucide-react'
@@ -53,6 +54,8 @@ export default function ItemDetailPage() {
     description: '', descriptionUz: '', descriptionEn: '', descriptionUzCyr: '',
     gameCode: '',
   })
+  // "O'yinda bor" belgisi — matnli maydonlardan alohida (updateField faqat satr qabul qiladi).
+  const [editInGame, setEditInGame] = useState(true)
   const [saveError, setSaveError] = useState<string | null>(null)
 
   const startEdit = () => {
@@ -70,6 +73,7 @@ export default function ItemDetailPage() {
       descriptionUzCyr: item.descriptionUzCyr || '',
       gameCode: item.gameCode || '',
     })
+    setEditInGame(item.inGame !== false)
     setSelectedTagIds(item.tags?.map((t) => t.id) || [])
     setEditing(true)
     setSaved(false)
@@ -86,7 +90,11 @@ export default function ItemDetailPage() {
     setSaving(true)
     setSaveError(null)
     try {
-      await updateItem(itemId, { ...editData, categoryId: Number(editData.categoryId) || undefined })
+      await updateItem(itemId, {
+        ...editData,
+        categoryId: Number(editData.categoryId) || undefined,
+        inGame: editInGame,
+      })
       await setItemTags(itemId, selectedTagIds)
       queryClient.invalidateQueries({ queryKey: ['item', itemId] })
       queryClient.invalidateQueries({ queryKey: ['items'] })
@@ -171,6 +179,7 @@ export default function ItemDetailPage() {
           <div className="flex items-start justify-between gap-4 mb-3">
             <h1 className="text-xl font-display tracking-wide text-skin-base">{itemName}</h1>
             <div className="flex items-center gap-2">
+              {item.inGame === false && <NotInGameBadge size="md" />}
               <CategoryBadge code={item.categoryCode} size="md" />
               {isAdmin && !editing && (
                 <>
@@ -215,6 +224,11 @@ export default function ItemDetailPage() {
             </div>
           </div>
 
+          {/* Chiqmagan item: izoh sichqoncha ostida emas, ochiq ko'rinsin (telefonda tooltip yo'q). */}
+          {item.inGame === false && !editing && (
+            <p className="text-xs text-skin-muted -mt-1 mb-3">{t('notInGame.hint')}</p>
+          )}
+
           {/* Edit mode */}
           {editing ? (
             <div className="space-y-4 mt-4">
@@ -245,6 +259,18 @@ export default function ItemDetailPage() {
                     className="w-full bg-dark-bg border border-dark-border rounded px-3 py-2 text-sm text-skin-base focus:outline-none focus:border-dark-gold/50 font-mono"
                   />
                 </div>
+                <label
+                  className="flex items-center gap-2 text-sm text-skin-base cursor-pointer sm:self-end sm:pb-2"
+                  title={t('edit.inGameHint')}
+                >
+                  <input
+                    type="checkbox"
+                    checked={editInGame}
+                    onChange={(e) => setEditInGame(e.target.checked)}
+                    className="rounded border-dark-border bg-dark-bg accent-[#c8a050]"
+                  />
+                  {t('edit.inGame')}
+                </label>
               </div>
 
               {/* Tags */}
@@ -489,6 +515,7 @@ export default function ItemDetailPage() {
                         x{u.quantity % 1 === 0 ? u.quantity : Number(u.quantity).toFixed(4)}
                       </span>
                       <CategoryBadge code={u.categoryCode} />
+                      {u.inGame === false && <NotInGameBadge />}
                     </div>
                   )
                 })}

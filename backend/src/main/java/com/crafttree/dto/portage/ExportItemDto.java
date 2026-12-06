@@ -32,6 +32,9 @@ public class ExportItemDto {
     /** O'yindagi kodi; eski arxivlarda yo'q (null). */
     private String gameCode;
 
+    /** O'yinda bormi; eski arxivlarda yo'q (null) — bor deb olinadi. */
+    private Boolean inGame;
+
     private Integer craftTimeSeconds;
 
     private String imageFilename;
