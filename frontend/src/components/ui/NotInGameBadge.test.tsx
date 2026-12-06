@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
 import i18n from '../../i18n'
 import NotInGameBadge from './NotInGameBadge'
 import CraftableResultCard from '../items/CraftableResultCard'
@@ -24,7 +25,9 @@ afterEach(() => {
   host.remove()
 })
 
-const render = (node: React.ReactNode) => act(() => root.render(node))
+// Kartadagi nom item sahifasiga havola — router kerak
+const render = (node: React.ReactNode) =>
+  act(() => root.render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>{node}</MemoryRouter>))
 
 const craftable = (inGame?: boolean): CraftableItem => ({
   resultItemId: 249,

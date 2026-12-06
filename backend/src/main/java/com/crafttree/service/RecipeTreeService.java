@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.*;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -322,6 +323,17 @@ public class RecipeTreeService {
      */
     public CraftResolution resolveCraft(CraftItem target, GameVersion gv, BigDecimal quantity,
                                         Map<Long, BigDecimal> inventory) {
+        return resolveCraft(target, quantity, inventory,
+                id -> recipeRepository.findByResultItemIdAndGameVersionId(id, gv.getId()));
+    }
+
+    /**
+     * {@link #resolveCraft(CraftItem, GameVersion, BigDecimal, Map)} bilan bir xil, lekin retseptlar
+     * berilgan manbadan olinadi — bir versiyaning barcha retseptlari xotiraga yuklangan bo'lsa (ko'p
+     * marta yechish kerak bo'lganda) har tugun uchun bazaga so'rov ketmasin.
+     */
+    public CraftResolution resolveCraft(CraftItem target, BigDecimal quantity, Map<Long, BigDecimal> inventory,
+                                        Function<Long, Optional<Recipe>> recipeOf) {
         Map<Long, BigDecimal> available = new HashMap<>();
         if (inventory != null) {
             inventory.forEach((id, q) -> {
@@ -331,7 +343,7 @@ public class RecipeTreeService {
             });
         }
         CraftResolution res = new CraftResolution();
-        res.parallelSeconds = resolveNode(target, gv, quantity, true, 0, available, res, new HashSet<>());
+        res.parallelSeconds = resolveNode(target, recipeOf, quantity, true, 0, available, res, new HashSet<>());
 
         for (Map.Entry<Long, BigDecimal> e : res.rawNeed.entrySet()) {
             BigDecimal need = e.getValue().setScale(0, RoundingMode.CEILING);
@@ -353,7 +365,8 @@ public class RecipeTreeService {
      * Bitta tugunni yechadi va shu tarmoqning <b>kritik yo'l</b> vaqtini (sekund) qaytaradi.
      * Inventarda tayyor bo'lgan tarmoq 0 qaytaradi — ya'ni parallel vaqt ham inventarni hisobga oladi.
      */
-    private int resolveNode(CraftItem item, GameVersion gv, BigDecimal needed, boolean isRoot, int depth,
+    private int resolveNode(CraftItem item, Function<Long, Optional<Recipe>> recipeOf, BigDecimal needed,
+                            boolean isRoot, int depth,
                             Map<Long, BigDecimal> available, CraftResolution res, Set<Long> visited) {
         if (needed.signum() <= 0) {
             return 0;
@@ -365,7 +378,7 @@ public class RecipeTreeService {
                 || visited.contains(item.getId());
         Optional<Recipe> recipeOpt = leaf
                 ? Optional.empty()
-                : recipeRepository.findByResultItemIdAndGameVersionId(item.getId(), gv.getId());
+                : recipeOf.apply(item.getId());
 
         if (recipeOpt.isEmpty() || recipeOpt.get().getIngredients().isEmpty()) {
             // Yasab bo'lmaydi — xomashyo sifatida yig'amiz (yaxlitlash oxirida bir marta).
@@ -403,7 +416,7 @@ public class RecipeTreeService {
         visited.add(item.getId());
         int maxChild = 0;
         for (RecipeIngredient ri : recipe.getIngredients()) {
-            int childPath = resolveNode(ri.getIngredientItem(), gv, ri.getQuantity().multiply(needed),
+            int childPath = resolveNode(ri.getIngredientItem(), recipeOf, ri.getQuantity().multiply(needed),
                     false, depth + 1, available, res, new HashSet<>(visited));
             maxChild = Math.max(maxChild, childPath);
         }

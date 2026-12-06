@@ -469,7 +469,10 @@
     "error": "Qidirishda xatolik",
     "canMake": "{{count}} dona",
     "canMakeKg": "{{count}} kg",
-    "needHave": "{{need}} kerak, {{have}} bor"
+    "needHave": "{{need}} kerak, {{have}} bor",
+    "chainTitle": "Oraliq itemlar orqali yasash mumkin",
+    "chainHint": "Oraliq itemlar yetmaydi, lekin ularni avval materiallaringizdan yasab olish mumkin. Item sahifasidagi yasash ham xuddi shunday hisoblaydi.",
+    "chainFirst": "Avval yasash kerak (1 {{unit}} uchun):"
   },
   "favorites": {
     "title": "Sevimlilar",
