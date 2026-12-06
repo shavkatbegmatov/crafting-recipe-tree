@@ -633,6 +633,30 @@
       "limit": "You've reached the active token limit — revoke an unused one first."
     }
   },
+  "movers": {
+    "title": "Prices over 24h",
+    "subtitle": "The biggest price changes across all hubs over roughly 24 hours: where buyers started paying more and where sellers cut prices. Click an item to open its chart and order book.",
+    "direction": "Direction",
+    "all": "All",
+    "up": "Rising",
+    "down": "Falling",
+    "side": "Side",
+    "bothSides": "Both sides",
+    "bidHint": "Buyer prices — what you get when selling",
+    "askHint": "Seller prices — what you pay when buying",
+    "colHub": "Hub",
+    "colSide": "Side",
+    "colPrice": "Was → now",
+    "colSignal": "Signal",
+    "signalSell": "sell",
+    "signalSellHint": "Buyers pay more than a day ago — a good moment to sell",
+    "signalBuy": "buy",
+    "signalBuyHint": "Sellers ask less than a day ago — a good moment to buy",
+    "empty": "No notable price changes",
+    "showAll": "Show all ({{count}})",
+    "showLess": "Show less",
+    "footnote": "Compared to the price about 24 hours ago (or the first record if the history is shorter). A sharp jump often means a single order with an unusual price — check the volume in the order book."
+  },
   "contracts": {
     "title": "My contracts",
     "subtitle": "Save in-game contract requirements, track deliveries and calculate what's left",
