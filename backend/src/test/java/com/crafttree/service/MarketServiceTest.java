@@ -1,5 +1,6 @@
 package com.crafttree.service;
 
+import com.crafttree.dto.MarketBaseNamesRequest;
 import com.crafttree.dto.MarketIngestRequest;
 import com.crafttree.dto.MarketIngestRequest.Item;
 import com.crafttree.dto.MarketIngestRequest.Order;
@@ -194,6 +195,29 @@ class MarketServiceTest {
         verify(jdbc).batchUpdate(startsWith("INSERT INTO market_prices"), prices.capture());
         assertThat(prices.getValue().get(0)[7]).isEqualTo(7.0);
         assertThat(prices.getValue().get(0)[8]).isEqualTo(128.0);
+    }
+
+    @Test
+    @DisplayName("renameBases: nomsiz hab nomlanadi; noma'lum hab yaratilmaydi; bo'sh yoki bir xil nom — o'zgarishsiz")
+    void renameBases() {
+        String west = "70a05000-0000-4000-8000-000000000012";
+        MarketBase nameless = MarketBase.builder().id(west).name(null).build();
+        MarketBase dia = MarketBase.builder().id(DIA).name("Хаб «Диа»").build();
+        when(baseRepository.findById(west)).thenReturn(Optional.of(nameless));
+        when(baseRepository.findById(DIA)).thenReturn(Optional.of(dia));
+        when(baseRepository.findById("70a05000-0000-4000-8000-000000000013")).thenReturn(Optional.empty());
+
+        var result = service.renameBases(uploader, new MarketBaseNamesRequest(List.of(
+                new MarketBaseNamesRequest.Entry(west, " Западный транзит Эупорие "),
+                new MarketBaseNamesRequest.Entry(DIA, "Хаб «Диа»"),
+                new MarketBaseNamesRequest.Entry("70a05000-0000-4000-8000-000000000013", "Восточный транзит Эупорие"),
+                new MarketBaseNamesRequest.Entry(DIA, "  "))));
+
+        assertThat(result.updated()).isEqualTo(1);
+        assertThat(nameless.getName()).isEqualTo("Западный транзит Эупорие");
+        assertThat(dia.getName()).isEqualTo("Хаб «Диа»");
+        verify(baseRepository, never()).saveAndFlush(any());
+        verify(baseRepository, never()).save(any());
     }
 
     @Test

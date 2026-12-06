@@ -157,6 +157,31 @@ public class MarketService {
         return any ? sum : null;
     }
 
+    /**
+     * Recorder bilgan hab nomlari. Recorder nomni o'yindan snapshot yuborilgandan keyin bilishi
+     * mumkin — u holda sayt habi nomsiz qolardi ("#000012"). Faqat narxi yozilgan (mavjud) hablar
+     * nomlanadi: bu yerda hab yaratilmaydi, aks holda ro'yxatda bo'sh hablar paydo bo'lardi.
+     * Bo'sh nom e'tiborsiz — mavjud nom o'chirilmaydi.
+     */
+    @Transactional
+    public MarketBaseNamesResultDto renameBases(User uploader, MarketBaseNamesRequest req) {
+        int updated = 0;
+        for (MarketBaseNamesRequest.Entry e : req.bases()) {
+            String name = blankToNull(e.name());
+            if (name == null) {
+                continue;
+            }
+            MarketBase base = baseRepository.findById(e.id()).orElse(null);
+            if (base == null || name.equals(base.getName())) {
+                continue;
+            }
+            log.info("Market hab nomi: {} {} -> {} ({})", base.getId(), base.getName(), name, uploader.getUsername());
+            base.setName(name);
+            updated++;
+        }
+        return new MarketBaseNamesResultDto(updated);
+    }
+
     // ------------------------------------------------------------------ o'qish
 
     @Transactional(readOnly = true)

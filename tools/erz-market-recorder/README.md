@@ -26,7 +26,8 @@ ma'lum hablar ro'yxatini nomlari bilan yuboradi — recorder ruscha nomni (bo'lm
 [2026-12-06 03:26:58] Hab nomi o'yindan olindi: Южный транзит Корды (70a05000-0000-4000-8000-000000000011)
 ```
 
-Faqat nomsiz hablar nomlanadi. Nomni qo'lda almashtirish (o'yindagi nom ustidan yozilmaydi,
+Recorder bilgan nomlar saytga ham alohida yuboriladi — hab snapshotlari nom o'yindan kelishidan
+oldin yuborilgan bo'lsa ham, saytda hab nomlanadi. Faqat nomsiz hablar nomlanadi. Nomni qo'lda almashtirish (o'yindagi nom ustidan yozilmaydi,
 farq qilsa recorder bir marta eslatadi):
 
 ```
@@ -58,7 +59,7 @@ Yuborishni vaqtincha o'chirish: `python recorder.py run --no-push`.
 |---|---|
 | `python recorder.py run` | jonli yozish (administrator); sayt sozlangan bo'lsa — yuboradi ham |
 | `python recorder.py site-config --url <manzil>` | saytga ulash (token so'raladi); argumentsiz — joriy sozlama |
-| `python recorder.py sync` | yuborilmagan snapshotlar, omborlar, xarita chunklari va botlar yo'lini saytga yuborish |
+| `python recorder.py sync` | yuborilmagan snapshotlar, hab nomlari, omborlar, xarita chunklari va botlar yo'lini saytga yuborish |
 | `python recorder.py storage` | baza omborlari (o'yin trafigidan), uy bazasi |
 | `python recorder.py map` | xarita: chunklar soni, yuborilmaganlari, chegaralar; botlar yo'li nuqtalari |
 | `python recorder.py import-map FILE...` | xom freym faylidan (`f64 vaqt + u32 uzunlik + baytlar`) xarita chunklari va botlar yo'lini olish |

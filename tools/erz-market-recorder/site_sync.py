@@ -285,13 +285,58 @@ def sync_tracks(db, cfg: dict, log=print) -> int:
     return sent
 
 
+# Saytga yuborilgan hab nomlari (JSON: id -> nom) — faqat yangi yoki o'zgarganlari yuboriladi
+BASE_NAMES_META = 'pushed_base_names'
+_NAMES_BATCH = 200
+
+
+def _pushed_base_names(db) -> dict:
+    try:
+        return json.loads(market_db.get_meta(db, BASE_NAMES_META) or '{}')
+    except ValueError:
+        return {}
+
+
+def pending_base_names(db, names: dict) -> dict:
+    """`bases.json` dagi nomlardan saytga hali yuborilmagan (yoki o'zgargan) lari."""
+    pushed = _pushed_base_names(db)
+    return {bid: name for bid, name in names.items() if name and pushed.get(bid) != name}
+
+
+def sync_base_names(db, cfg: dict, names: dict, log=print) -> int:
+    """Recorder bilgan hab nomlarini saytga yuboradi (`/api/market/bases/names`).
+
+    Snapshot hab nomini o'zi olib boradi, lekin nom o'yindan snapshot yuborilgandan keyin kelishi
+    mumkin — u holda sayt habi nomsiz qolardi. `name-base` bilan qo'lda berilgan nom ham shu yo'l
+    bilan yetib boradi. Sayt faqat narxi yozilgan hablarni nomlaydi, qolganlari e'tiborsiz.
+    Qaytaradi: saytda nomi o'zgargan hablar soni. AuthError / RetryLater yuqoriga chiqadi.
+    """
+    pending = list(pending_base_names(db, names).items())
+    updated = 0
+    for i in range(0, len(pending), _NAMES_BATCH):
+        batch = pending[i:i + _NAMES_BATCH]
+        try:
+            res = push(cfg, {'bases': [{'id': bid, 'name': name} for bid, name in batch]},
+                       '/api/market/bases/names')
+            updated += int(res.get('updated') or 0)
+        except Rejected as e:
+            # Qayta yuborish foydasiz — yuborilgan deb belgilaymiz (nom o'zgarsa yana yuboriladi)
+            log(f'    hab nomlari saytda rad etildi: {e}')
+        pushed = _pushed_base_names(db)
+        pushed.update(batch)
+        market_db.set_meta(db, BASE_NAMES_META, json.dumps(pushed, ensure_ascii=False))
+    return updated
+
+
 class Pusher(threading.Thread):
     """`run` paytida fonda ishlaydi: yangi snapshot saqlanganda (yoki vaqti-vaqti bilan) yuboradi."""
 
-    def __init__(self, db_path: str, cfg: dict):
+    def __init__(self, db_path: str, cfg: dict, base_names=None):
         super().__init__(daemon=True, name='site-pusher')
         self.db_path = db_path
         self.cfg = cfg
+        # Hab nomlari (bases.json) — har safar yangidan o'qiladi: `name-base` boshqa jarayonda yozadi
+        self.base_names = base_names
         self.wake = threading.Event()
         self.stopped = False
 
@@ -309,6 +354,11 @@ class Pusher(threading.Thread):
                 sent, _ = sync_pending(db, self.cfg)
                 if sent:
                     print(f'    saytga yuborildi: {sent}')
+                # Snapshotlardan keyin: yangi hab saytda yaratilgan bo'ladi
+                if self.base_names:
+                    renamed = sync_base_names(db, self.cfg, self.base_names())
+                    if renamed:
+                        print(f'    hab nomlari saytda yangilandi: {renamed}')
                 sync_storages(db, self.cfg)
                 chunks = sync_map(db, self.cfg)
                 if chunks:

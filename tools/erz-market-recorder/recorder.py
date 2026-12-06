@@ -285,6 +285,9 @@ class Recorder:
                             (name, base_id))
             print(f'[{stamp}] Hab nomi o\'yindan olindi: {name} ({base_id})')
         self.db.commit()
+        # Shu habning snapshotlari nomsiz yuborilgan bo'lishi mumkin — saytga nomni alohida yuborish
+        if self.pusher:
+            self.pusher.notify()
 
     def on_market(self, bs: dict, ts: float):
         base_id, items = bs['base_id'], bs['items']
@@ -312,7 +315,7 @@ class Recorder:
 def cmd_run(a):
     db = open_db(a.db)
     cfg = None if a.no_push else site_sync.load_config(SITE_FILE)
-    pusher = site_sync.Pusher(a.db, cfg) if cfg else None
+    pusher = site_sync.Pusher(a.db, cfg, base_names=load_bases) if cfg else None
     rec = Recorder(db, pusher=pusher)
     demux = erz_capture.Demux(a.server, rec.on_binary)
     print(f'Yozish boshlandi (server {", ".join(a.server)}). O\'yinda market oynasini oching. To\'xtatish: Ctrl+C')
@@ -470,6 +473,7 @@ def cmd_sync(a):
     print(f'{cfg["url"]} ga yuborilmagan snapshotlar: {pending}, omborlar: {storages}')
     try:
         sent, rejected = site_sync.sync_pending(db, cfg)
+        renamed = site_sync.sync_base_names(db, cfg, load_bases())
         sent_storages = site_sync.sync_storages(db, cfg)
         chunks = site_sync.sync_map(db, cfg)
         points = site_sync.sync_tracks(db, cfg)
@@ -478,7 +482,7 @@ def cmd_sync(a):
     except site_sync.RetryLater as e:
         sys.exit(f'Sayt bilan aloqa yo\'q: {e}. Keyinroq qayta urinib ko\'ring.')
     print(f'Yuborildi: {sent}, rad etildi: {rejected}, avval bor edi: {pending - sent - rejected}; '
-          f'omborlar: {sent_storages}; xarita: {chunks} chunk; botlar yo\'li: {points} nuqta')
+          f'hab nomlari: {renamed}; omborlar: {sent_storages}; xarita: {chunks} chunk; botlar yo\'li: {points} nuqta')
 
 
 def read_frames(path: str):
