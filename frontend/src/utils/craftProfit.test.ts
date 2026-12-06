@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest'
 import type { CraftItem } from '../api/types'
 import type { MarketItemPrice } from '../api/market'
 import {
-  buildProfitItems, computeCosts, ingredientLines, profitRows, sortRows, type ProfitItem,
+  bestHubRows, buildProfitItems, computeCosts, hubProfit, ingredientLines, profitRows, sortRows,
+  type HubProfit, type ProfitItem,
 } from './craftProfit'
 
 // Item id'lari: xomashyo 1.., yasaladiganlar 10..
@@ -153,5 +154,65 @@ describe('buildProfitItems', () => {
     expect(items[2].ingredients).toEqual([{ itemId: 1, quantity: 2 }])
     expect(items[2].craftTimeSeconds).toBe(7)
     expect(items[0].ingredients).toEqual([])
+  })
+})
+
+describe('bestHubRows', () => {
+  /** Bir xil retseptlar, har habda o'z narxlari. */
+  const hub = (hubId: string, patch: (items: ProfitItem[]) => void): HubProfit => {
+    const items = sample()
+    patch(items)
+    const costs = computeCosts(items, 'ask')
+    return { hubId, itemById: new Map(items.map((i) => [i.id, i])), costs, rows: profitRows(items, costs, 'ask') }
+  }
+  const quoteOf = (items: ProfitItem[], id: number) => items.find((i) => i.id === id)!
+
+  it('har item uchun eng katta foydali habni tanlaydi va foydali hablarni sanaydi', () => {
+    const mareks = hub('mareks', () => {})
+    // Kordada blok qimmat sotiladi, RoadSector esa arzon — blok foydasi shu yerda katta
+    const korda = hub('korda', (items) => {
+      quoteOf(items, BLOCK).quote = q(60, 50)
+      quoteOf(items, ROAD).quote = q(1, 0.5)
+    })
+    const rows = bestHubRows([mareks, korda])
+    const block = rows.find((r) => r.id === BLOCK)!
+    expect(block.hubId).toBe('korda')
+    expect(block.profit).toBeCloseTo(60 - (2.63 + 2 * 1))
+    expect(block.profitableHubs).toBe(2)
+
+    // RoadSector: Марекс'da bema'ni 10 000 — foyda u yerda katta (narx ishonchsizligi spread ko'rsatadi)
+    const road = rows.find((r) => r.id === ROAD)!
+    expect(road.hubId).toBe('mareks')
+    // Kordada 1 ₣ — tannarxdan (~9,4 ₣) arzon, u yerda foydasiz
+    expect(road.profitableHubs).toBe(1)
+    expect(rows).toHaveLength(mareks.rows.length)
+  })
+
+  it("foyda hech qayerda topilmasa — tannarxi arzon hab; teng bo'lsa birinchisi", () => {
+    // CHEM bozorda yo'q (sotish narxi null): foyda yo'q, tannarx tuz narxiga bog'liq
+    const a = hub('a', (items) => { quoteOf(items, SALT).quote = q(50, 40) })
+    const b = hub('b', (items) => { quoteOf(items, SALT).quote = q(10, 8) })
+    const c = hub('c', () => {})
+    const chem = bestHubRows([a, b, c]).find((r) => r.id === CHEM)!
+    expect(chem.profit).toBeNull()
+    expect(chem.hubId).toBe('b')
+    expect(chem.profitableHubs).toBe(0)
+
+    const hull = bestHubRows([hub('x', () => {}), hub('y', () => {})]).find((r) => r.id === HULL)!
+    expect(hull.hubId).toBe('x')
+  })
+
+  it("hubProfit: sayt itemlari va habdagi narxlardan to'liq hisob", () => {
+    const items = [{ id: 1, gameCode: 'Alumite' }, { id: 2, gameCode: 'Block' }] as CraftItem[]
+    const price = (code: string, ask: number, bid: number) =>
+      ({ code, itemId: null, bestAsk: ask, bestBid: bid, askVolumeKg: 5, bidVolumeKg: 5 } as MarketItemPrice)
+    const h = hubProfit('mareks', items, [{ itemId: 2, craftTimeSeconds: 3, ingredients: [{ itemId: 1, quantity: 2 }] }],
+      [price('Alumite', 2.5, 2), price('Block', 9, 7)], 'ask', 'bid')
+    expect(h.hubId).toBe('mareks')
+    expect(h.rows).toHaveLength(1)
+    expect(h.rows[0].craft).toBeCloseTo(5)
+    expect(h.rows[0].profit).toBeCloseTo(2)
+    expect(h.itemById.get(2)?.ingredients).toEqual([{ itemId: 1, quantity: 2 }])
+    expect(h.costs.get(1)?.source).toBe('buy')
   })
 })

@@ -203,6 +203,77 @@ export function profitRows(items: ProfitItem[], costs: Map<number, ItemCost>, se
     })
 }
 
+/** Bitta habdagi to'liq hisob ("Все хабы" rejimida har hab alohida hisoblanadi). */
+export interface HubProfit {
+  hubId: string
+  itemById: Map<number, ProfitItem>
+  costs: Map<number, ItemCost>
+  rows: ProfitRow[]
+}
+
+export function hubProfit(
+  hubId: string,
+  items: CraftItem[],
+  recipes: RecipeBookEntry[],
+  market: MarketItemPrice[],
+  buySide: PriceSide,
+  sellSide: PriceSide,
+): HubProfit {
+  const profitItems = buildProfitItems(items, recipes, market)
+  const costs = computeCosts(profitItems, buySide)
+  return {
+    hubId,
+    itemById: new Map(profitItems.map((p) => [p.id, p])),
+    costs,
+    rows: profitRows(profitItems, costs, sellSide),
+  }
+}
+
+export interface BestHubRow extends ProfitRow {
+  /** Qator olingan hab: eng katta foyda; foyda topilmasa — eng arzon tannarx */
+  hubId: string
+  /** Shu item foydali (foyda > 0) bo'lgan hablar soni */
+  profitableHubs: number
+}
+
+/** a qatori b dan yaxshiroqmi: avval foyda, keyin arzon tannarx, keyin yuqori sotish narxi. */
+function betterRow(a: ProfitRow, b: ProfitRow): boolean {
+  if (a.profit != null || b.profit != null) {
+    if (b.profit == null) return true
+    if (a.profit == null) return false
+    return a.profit > b.profit
+  }
+  if (a.craft != null || b.craft != null) {
+    if (b.craft == null) return true
+    if (a.craft == null) return false
+    return a.craft < b.craft
+  }
+  return a.sell != null && (b.sell == null || a.sell > b.sell)
+}
+
+/**
+ * "Все хабы": har yasaladigan item uchun eng foydali hab qatori. Ingredient ham, mahsulot ham
+ * bitta habda olinadi va sotiladi — hablar orasida tashish hisobga olinmaydi (buni savdo yo'llari
+ * ko'rsatadi). Teng foydada ro'yxatda oldin kelgan hab qoladi.
+ */
+export function bestHubRows(hubs: HubProfit[]): BestHubRow[] {
+  const best = new Map<number, BestHubRow>()
+  for (const h of hubs) {
+    for (const r of h.rows) {
+      const profitable = r.profit != null && r.profit > 0 ? 1 : 0
+      const cur = best.get(r.id)
+      if (!cur) {
+        best.set(r.id, { ...r, hubId: h.hubId, profitableHubs: profitable })
+      } else if (betterRow(r, cur)) {
+        best.set(r.id, { ...r, hubId: h.hubId, profitableHubs: cur.profitableHubs + profitable })
+      } else {
+        cur.profitableHubs += profitable
+      }
+    }
+  }
+  return [...best.values()]
+}
+
 /** Itemni yasash tarkibi: har ingredient qanday olinadi va qancha turadi. */
 export function ingredientLines(item: ProfitItem, costs: Map<number, ItemCost>): IngredientLine[] {
   return item.ingredients.map((ing) => {
@@ -219,7 +290,7 @@ export function ingredientLines(item: ProfitItem, costs: Map<number, ItemCost>):
 }
 
 /** Tartiblash: tanlangan ustun bo'yicha, qiymati yo'q qatorlar har doim oxirida. */
-export function sortRows(rows: ProfitRow[], key: SortKey, desc: boolean): ProfitRow[] {
+export function sortRows<T extends ProfitRow>(rows: T[], key: SortKey, desc: boolean): T[] {
   return [...rows].sort((a, b) => {
     const x = a[key]
     const y = b[key]

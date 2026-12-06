@@ -2,34 +2,43 @@ import { Fragment, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
-  AlertTriangle, ArrowLeft, ChevronDown, ChevronRight, Coins, ExternalLink, LogIn, Search,
+  AlertTriangle, ArrowLeft, ChevronDown, ChevronRight, Clock, Coins, ExternalLink, LogIn, Search,
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useContentWidth } from '../hooks/useContentWidth'
 import { useGoBack } from '../hooks/useGoBack'
 import { useLocalizedField } from '../hooks/useLanguage'
 import { useCategories, useItems } from '../hooks/useItems'
-import { useMarketBases, useMarketLatest } from '../hooks/useMarket'
+import { useMarketBases, useMarketHubs, useMarketLatest } from '../hooks/useMarket'
 import { useRecipeBook } from '../hooks/useRecipeBook'
 import type { CraftItem } from '../api/types'
 import Chip from '../components/ui/Chip'
 import ItemImageIcon from '../components/ui/ItemImageIcon'
+import NotInGameBadge from '../components/ui/NotInGameBadge'
 import SortHeader from '../components/ui/SortHeader'
 import Spinner from '../components/ui/Spinner'
 import { DEFAULT_CATEGORY_COLOR } from '../utils/constants'
 import { formatTime } from '../utils/formatTime'
 import { formatKg, formatPrice, formatSigned, formatSignedPct, intlLocale, relativeTime } from '../utils/market'
+import { hubLabel, isStale } from '../utils/trade'
 import {
-  buildProfitItems, computeCosts, ingredientLines, profitRows, sortRows, WIDE_SPREAD,
-  type ItemCost, type PriceSide, type ProfitItem, type ProfitRow, type SortKey,
+  bestHubRows, hubProfit, ingredientLines, sortRows, WIDE_SPREAD,
+  type BestHubRow, type HubProfit, type ItemCost, type PriceSide, type ProfitItem, type ProfitRow, type SortKey,
 } from '../utils/craftProfit'
 
 const side = (v: string | null, fallback: PriceSide): PriceSide => (v === 'ask' || v === 'bid' ? v : fallback)
 
+/** `?base=all` (yoki base berilmasa) — barcha hablar: har item uchun eng foydali hab. */
+const ALL_HUBS = 'all'
+
+/** Bitta habda — oddiy qator; "Все хабы"da — qaysi habdan olingani bilan. */
+type Row = ProfitRow & Partial<Pick<BestHubRow, 'hubId' | 'profitableHubs'>>
+
 /**
- * Craft foydasi: tanlangan habdagi market narxlari va retseptlar bo'yicha har bir yasaladigan
- * item tannarxi, sotish narxi, foydasi va soatlik foydasi. Ingredient bozordan olinadi yoki
- * yasaladi — qaysi biri arzon bo'lsa (hisob: utils/craftProfit.ts).
+ * Craft foydasi: market narxlari va retseptlar bo'yicha har bir yasaladigan item tannarxi,
+ * sotish narxi, foydasi va soatlik foydasi. Ingredient bozordan olinadi yoki yasaladi — qaysi
+ * biri arzon bo'lsa (hisob: utils/craftProfit.ts). Sukut bo'yicha barcha hablar hisoblanib, har
+ * item uchun eng foydali hab ko'rsatiladi; bitta habni ham tanlash mumkin.
  */
 export default function ProfitPage() {
   const { t, i18n } = useTranslation()
@@ -45,10 +54,13 @@ export default function ProfitPage() {
   const [open, setOpen] = useState<number | null>(null)
 
   const bases = useMarketBases(!!user)
-  const baseId = params.get('base') ?? bases.data?.[0]?.id ?? null
+  const baseParam = params.get('base')
+  const allHubs = !baseParam || baseParam === ALL_HUBS
+  const baseId = allHubs ? null : baseParam
   const buySide = side(params.get('buy'), 'ask')
   const sellSide = side(params.get('sell'), 'ask')
-  const latest = useMarketLatest(user ? baseId : null)
+  const latest = useMarketLatest(user && !allHubs ? baseId : null)
+  const market = useMarketHubs(!!user && allHubs)
   const items = useItems()
   const recipes = useRecipeBook()
   const categories = useCategories()
@@ -67,13 +79,16 @@ export default function ProfitPage() {
     return it ? getField(it, 'name') || it.name : `#${id}`
   }
 
-  const profitItems = useMemo(
-    () => buildProfitItems(items.data ?? [], recipes.data ?? [], latest.data?.items ?? []),
-    [items.data, recipes.data, latest.data],
-  )
-  const costs = useMemo(() => computeCosts(profitItems, buySide), [profitItems, buySide])
-  const rows = useMemo(() => profitRows(profitItems, costs, sellSide), [profitItems, costs, sellSide])
-  const profitItemById = useMemo(() => new Map(profitItems.map((p) => [p.id, p])), [profitItems])
+  // Bitta hab — bitta hisob; "Все хабы" — har hab alohida, keyin har item uchun eng foydalisi
+  const calcs = useMemo<HubProfit[]>(() => {
+    const its = items.data ?? []
+    const recs = recipes.data ?? []
+    if (allHubs) return market.hubs.map((h) => hubProfit(h.id, its, recs, h.items, buySide, sellSide))
+    return baseId ? [hubProfit(baseId, its, recs, latest.data?.items ?? [], buySide, sellSide)] : []
+  }, [allHubs, market.hubs, baseId, latest.data, items.data, recipes.data, buySide, sellSide])
+  const calcByHub = useMemo(() => new Map(calcs.map((c) => [c.hubId, c])), [calcs])
+  const rows = useMemo<Row[]>(() => (allHubs ? bestHubRows(calcs) : calcs[0]?.rows ?? []), [allHubs, calcs])
+  const hubById = useMemo(() => new Map(market.hubs.map((h) => [h.id, h])), [market.hubs])
 
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -104,12 +119,16 @@ export default function ProfitPage() {
     )
   }
 
-  const loading = bases.isLoading || latest.isLoading || items.isLoading || recipes.isLoading
-  const failed = bases.isError || latest.isError || items.isError || recipes.isError
+  const loading = bases.isLoading || items.isLoading || recipes.isLoading
+    || (allHubs ? market.loading : latest.isLoading)
+  // "Все хабы"da bitta habning xatosi butun sahifani to'xtatmaydi — xulosada ogohlantiriladi
+  const failed = bases.isError || items.isError || recipes.isError || (!allHubs && latest.isError)
   const noBases = bases.isSuccess && bases.data.length === 0
   const snap = latest.data
   const priced = rows.filter((r) => r.profit != null).length
   const profitable = rows.filter((r) => r.profit != null && r.profit > 0).length
+  const staleHubs = market.hubs.filter((h) => isStale(h.capturedAt)).length
+  const cols = allHubs ? 7 : 6
 
   const toggleSort = (key: SortKey) =>
     setSort((s) => (s.key === key ? { key, desc: !s.desc } : { key, desc: key !== 'craft' }))
@@ -142,6 +161,9 @@ export default function ProfitPage() {
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[11px] text-skin-muted mr-1">{t('market.base')}</span>
+              <Chip active={allHubs} onClick={() => setParam('base', ALL_HUBS)} title={t('profit.allHubsHint')}>
+                {t('trade.allHubs')}
+              </Chip>
               {bases.data?.map((b) => (
                 <Chip key={b.id} active={b.id === baseId} onClick={() => setParam('base', b.id)} title={b.id}>
                   {b.name || b.id.slice(0, 8)}
@@ -173,7 +195,16 @@ export default function ProfitPage() {
             </label>
           </div>
 
-          {snap?.capturedAt && (
+          {allHubs ? (
+            market.hubs.length > 0 && (
+              <p className="text-[11px] text-skin-muted">
+                {t('profit.hubsSummary', { hubs: market.hubs.length, stale: staleHubs })}
+                {' · '}
+                {t('profit.summary', { count: rows.length, priced, profitable })}
+                {market.someFailed && <span className="text-red-400">{' · '}{t('trade.hubFailed')}</span>}
+              </p>
+            )
+          ) : snap?.capturedAt && (
             <p className="text-[11px] text-skin-muted">
               {t('market.updated', {
                 ago: relativeTime(snap.capturedAt, locale),
@@ -193,6 +224,11 @@ export default function ProfitPage() {
                   <thead className="bg-dark-card">
                     <tr className="text-skin-muted border-b border-dark-border">
                       <th className="text-left font-normal px-3 py-2">{t('market.colItem')}</th>
+                      {allHubs && (
+                        <th className="text-left font-normal px-2 py-2" title={t('profit.hubColHint')}>
+                          {t('trade.colBestHub')}
+                        </th>
+                      )}
                       <SortHeader label={t('profit.colCost')} hint={t('profit.costHint')} active={sort.key === 'craft'} desc={sort.desc} onClick={() => toggleSort('craft')} />
                       <th className="text-right font-normal px-2 py-2" title={t('profit.sellHint')}>{t('profit.colSell')}</th>
                       <SortHeader label={t('profit.colProfit')} hint={t('profit.profitHint')} active={sort.key === 'profit'} desc={sort.desc} onClick={() => toggleSort('profit')} />
@@ -205,6 +241,10 @@ export default function ProfitPage() {
                       const it = itemById.get(r.id)
                       const expanded = open === r.id
                       const unit = it?.pieces ? t('market.unitPcs') : t('market.unit')
+                      const rowHubId = allHubs ? r.hubId ?? null : baseId
+                      const calc = rowHubId ? calcByHub.get(rowHubId) : undefined
+                      const hub = allHubs && r.hubId ? hubById.get(r.hubId) : undefined
+                      const hasPrices = r.profit != null || r.craft != null || r.sell != null
                       return (
                         <Fragment key={r.id}>
                           <tr
@@ -223,8 +263,40 @@ export default function ProfitPage() {
                                 {expanded ? <ChevronDown size={12} className="text-skin-dark" /> : <ChevronRight size={12} className="text-skin-dark" />}
                                 <ItemImageIcon imageUrl={it?.imageUrl ?? null} alt={nameOf(r.id)} size={20} fallbackColor={colorOf(it)} />
                                 <span className="truncate">{nameOf(r.id)}</span>
+                                {it?.inGame === false && <NotInGameBadge iconOnly />}
                               </button>
                             </td>
+                            {allHubs && (
+                              <td className="px-2 py-1.5 whitespace-nowrap">
+                                {hub && hasPrices ? (
+                                  <span className="inline-flex items-center gap-1">
+                                    <button
+                                      type="button"
+                                      onClick={(e) => { e.stopPropagation(); setParam('base', hub.id) }}
+                                      title={t('profit.hubHint', {
+                                        ago: hub.capturedAt ? relativeTime(hub.capturedAt, locale) : '—',
+                                      })}
+                                      className={`inline-flex items-center gap-1 hover:text-dark-gold transition-colors ${
+                                        isStale(hub.capturedAt) ? 'text-amber-400' : 'text-skin-base'
+                                      }`}
+                                    >
+                                      {isStale(hub.capturedAt) && <Clock size={11} aria-hidden="true" />}
+                                      {hubLabel(hub)}
+                                    </button>
+                                    {(r.profitableHubs ?? 0) > 1 && (
+                                      <span
+                                        className="text-[10px] text-skin-dark"
+                                        title={t('profit.profitableHubs', { count: r.profitableHubs })}
+                                      >
+                                        +{(r.profitableHubs ?? 0) - 1}
+                                      </span>
+                                    )}
+                                  </span>
+                                ) : (
+                                  <span className="text-skin-dark">—</span>
+                                )}
+                              </td>
+                            )}
                             <td className="px-2 py-1.5 text-right tabular-nums text-skin-base whitespace-nowrap">
                               {r.craft != null ? (
                                 <>{formatPrice(r.craft, locale)} <span className="text-[10px] text-skin-dark">{unit}</span></>
@@ -253,18 +325,18 @@ export default function ProfitPage() {
                               {formatSigned(r.perHour, locale)}
                             </td>
                           </tr>
-                          {expanded && (
+                          {expanded && calc && (
                             <tr className="border-b border-dark-border/40 bg-dark-bg/40">
-                              <td colSpan={6} className="px-3 py-3">
+                              <td colSpan={cols} className="px-3 py-3">
                                 <Breakdown
                                   row={r}
-                                  item={profitItemById.get(r.id)!}
+                                  item={calc.itemById.get(r.id)!}
                                   craftItem={it}
-                                  costs={costs}
+                                  costs={calc.costs}
                                   itemById={itemById}
                                   nameOf={nameOf}
                                   colorOf={colorOf}
-                                  baseId={baseId}
+                                  baseId={rowHubId}
                                   sellSide={sellSide}
                                   locale={locale}
                                 />
@@ -275,14 +347,14 @@ export default function ProfitPage() {
                       )
                     })}
                     {visible.length === 0 && (
-                      <tr><td colSpan={6} className="px-3 py-8 text-center text-skin-dark">{t('market.noMatch')}</td></tr>
+                      <tr><td colSpan={cols} className="px-3 py-8 text-center text-skin-dark">{t('market.noMatch')}</td></tr>
                     )}
                   </tbody>
                 </table>
               </div>
             </div>
           )}
-          <p className="text-[11px] text-skin-dark">{t('profit.footnote')}</p>
+          <p className="text-[11px] text-skin-dark">{t(allHubs ? 'profit.footnoteAll' : 'profit.footnote')}</p>
         </>
       )}
     </div>

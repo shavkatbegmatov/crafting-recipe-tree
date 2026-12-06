@@ -1008,7 +1008,9 @@
     "instant": "Instant",
     "byOrder": "By order",
     "onlyProfitable": "Profitable only",
+    "allHubsHint": "For each item — the hub with the highest profit",
     "summary": "Recipes: {{count}} · priced: {{priced}} · profitable: {{profitable}}",
+    "hubsSummary": "Hubs: {{hubs}} (stale: {{stale}})",
     "colCost": "Cost",
     "colSell": "Sell price",
     "colProfit": "Profit",
@@ -1018,6 +1020,9 @@
     "profitHint": "Sell price minus cost (per unit)",
     "marginHint": "Profit relative to cost, %",
     "perHourHint": "Profit per hour, ₣: based on the site's craft time, including crafted ingredients",
+    "hubColHint": "Hub with the highest profit: ingredients are bought and the product is sold there. Click a hub to show only it",
+    "hubHint": "Prices captured {{ago}} · click to show only this hub",
+    "profitableHubs": "Profitable in hubs: {{count}}",
     "ingredient": "Ingredient",
     "qty": "Amount",
     "source": "Source",
@@ -1034,7 +1039,8 @@
     "spread": "Large gap between sell and buy prices (×{{ratio}}) — check the order book",
     "openItem": "Item page",
     "openMarket": "View on market",
-    "footnote": "Prices come from the latest snapshot of the selected hub. Order volumes are not taken into account: larger amounts may trade at different prices."
+    "footnote": "Prices come from the latest snapshot of the selected hub. Order volumes are not taken into account: larger amounts may trade at different prices.",
+    "footnoteAll": "For each item the most profitable hub is chosen: ingredients are bought and the product is sold in the same hub; transport between hubs is not counted (see Trade routes). Order volumes are not taken into account."
   },
   "trade": {
     "menuLink": "Trade",
