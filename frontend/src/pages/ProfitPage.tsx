@@ -1,8 +1,8 @@
-import { Fragment, useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
-  AlertTriangle, ArrowDown, ArrowLeft, ArrowUp, ChevronDown, ChevronRight, Coins, ExternalLink, LogIn, Search,
+  AlertTriangle, ArrowLeft, ChevronDown, ChevronRight, Coins, ExternalLink, LogIn, Search,
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useContentWidth } from '../hooks/useContentWidth'
@@ -12,11 +12,13 @@ import { useCategories, useItems } from '../hooks/useItems'
 import { useMarketBases, useMarketLatest } from '../hooks/useMarket'
 import { useRecipeBook } from '../hooks/useRecipeBook'
 import type { CraftItem } from '../api/types'
+import Chip from '../components/ui/Chip'
 import ItemImageIcon from '../components/ui/ItemImageIcon'
+import SortHeader from '../components/ui/SortHeader'
 import Spinner from '../components/ui/Spinner'
 import { DEFAULT_CATEGORY_COLOR } from '../utils/constants'
 import { formatTime } from '../utils/formatTime'
-import { formatKg, formatPrice, intlLocale, relativeTime } from '../utils/market'
+import { formatKg, formatPrice, formatSigned, formatSignedPct, intlLocale, relativeTime } from '../utils/market'
 import {
   buildProfitItems, computeCosts, ingredientLines, profitRows, sortRows, WIDE_SPREAD,
   type ItemCost, type PriceSide, type ProfitItem, type ProfitRow, type SortKey,
@@ -388,70 +390,11 @@ function Breakdown({ row, item, craftItem, costs, itemById, nameOf, colorOf, bas
   )
 }
 
-function Chip({ active, onClick, title, children }: {
-  active: boolean
-  onClick: () => void
-  title?: string
-  children: ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={title}
-      aria-pressed={active}
-      className={`text-xs px-2.5 py-1 rounded-md border transition-colors ${
-        active
-          ? 'bg-dark-gold/20 text-dark-gold border-dark-gold/40'
-          : 'bg-dark-bg text-skin-muted hover:text-skin-base border-dark-border hover:border-dark-border-hover'
-      }`}
-    >
-      {children}
-    </button>
-  )
-}
-
-function SortHeader({ label, hint, active, desc, onClick }: {
-  label: string
-  hint: string
-  active: boolean
-  desc: boolean
-  onClick: () => void
-}) {
-  const Icon = desc ? ArrowDown : ArrowUp
-  return (
-    <th className="text-right font-normal px-2 py-2" title={hint} aria-sort={active ? (desc ? 'descending' : 'ascending') : 'none'}>
-      <button
-        type="button"
-        onClick={onClick}
-        className={`inline-flex items-center gap-0.5 hover:text-skin-base ${active ? 'text-dark-gold' : ''}`}
-      >
-        {label}
-        {active && <Icon size={11} aria-hidden="true" />}
-      </button>
-    </th>
-  )
-}
-
 function tone(v: number | null): string {
   if (v == null) return 'text-skin-dark'
   if (v > 0) return 'text-green-400'
   if (v < 0) return 'text-red-400'
   return 'text-skin-muted'
-}
-
-function formatSigned(v: number | null, locale: string): string {
-  if (v == null) return '—'
-  const digits = Math.abs(v) >= 1000 ? 0 : 2
-  return new Intl.NumberFormat(locale, {
-    minimumFractionDigits: digits, maximumFractionDigits: digits, signDisplay: 'exceptZero',
-  }).format(v)
-}
-
-function formatSignedPct(v: number, locale: string): string {
-  return new Intl.NumberFormat(locale, {
-    maximumFractionDigits: Math.abs(v) >= 100 ? 0 : 1, signDisplay: 'exceptZero',
-  }).format(v)
 }
 
 function formatRatio(v: number, locale: string): string {

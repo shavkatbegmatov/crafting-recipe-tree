@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, ChevronDown, ChevronRight, Coins, Home, RefreshCw, Warehouse } from 'lucide-react'
+import { AlertTriangle, ChevronDown, ChevronRight, Coins, Home, RefreshCw, Route, Warehouse } from 'lucide-react'
 import type { GameStorage } from '../../api/gameStorage'
 import { useLocalizedField } from '../../hooks/useLanguage'
 import { useMarketBases, useMarketLatest } from '../../hooks/useMarket'
@@ -83,6 +83,12 @@ export default function GameStoragePanel({ storages, onReloadInventory, reloadin
             {hasPrices && total.unpriced > 0 && (
               <span className="text-[11px] text-skin-dark">· {t('inventory.gameStorage.unpriced', { count: total.unpriced })}</span>
             )}
+            <Link
+              to="/trade?mode=storage"
+              className="self-center inline-flex items-center gap-1 text-[11px] text-skin-muted hover:text-dark-gold whitespace-nowrap"
+            >
+              <Route size={11} /> {t('trade.storageLink')}
+            </Link>
           </div>
           <div className="flex flex-wrap items-center gap-1.5 ml-auto">
             <label className="flex items-center gap-1.5 text-[11px] text-skin-muted">

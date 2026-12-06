@@ -31,6 +31,7 @@ const ComparePage = lazy(() => import('./pages/ComparePage'))
 const MarketPage = lazy(() => import('./pages/MarketPage'))
 const MapPage = lazy(() => import('./pages/MapPage'))
 const ProfitPage = lazy(() => import('./pages/ProfitPage'))
+const TradePage = lazy(() => import('./pages/TradePage'))
 
 export default function App() {
   return (
@@ -61,6 +62,7 @@ export default function App() {
               <Route path="compare" element={<ComparePage />} />
               <Route path="market" element={<MarketPage />} />
               <Route path="profit" element={<ProfitPage />} />
+              <Route path="trade" element={<TradePage />} />
               <Route path="map" element={<MapPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>

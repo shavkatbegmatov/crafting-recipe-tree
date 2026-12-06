@@ -1,5 +1,5 @@
 import {
-  Boxes, Menu, LogIn, UserPlus, Calculator, Wand2, Star, Package, GitCompare, ClipboardList, CandlestickChart, Coins,
+  Boxes, Menu, LogIn, UserPlus, Calculator, Wand2, Star, Package, GitCompare, ClipboardList, CandlestickChart, Coins, Route,
   Map as MapIcon,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -116,6 +116,19 @@ export default function Header({ onToggleSidebar }: Props) {
           <Coins size={14} />
           {/* header to'lib qolmasin — yozuv faqat keng ekranda */}
           <span className="hidden 2xl:inline">{t('profit.menuLink')}</span>
+        </Link>
+      )}
+
+      {user && (
+        <Link
+          to="/trade"
+          title={t('trade.menuLink')}
+          className="flex items-center gap-1 text-xs px-2 py-1 rounded text-skin-muted
+            hover:text-dark-gold hover:bg-dark-hover/60 transition-colors"
+        >
+          <Route size={14} />
+          {/* header to'lib qolmasin — yozuv faqat keng ekranda */}
+          <span className="hidden 2xl:inline">{t('trade.menuLink')}</span>
         </Link>
       )}
 

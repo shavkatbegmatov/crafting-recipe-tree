@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   createMarketToken,
   fetchMarketBases,
@@ -30,6 +30,18 @@ export function useMarketLatest(base: string | null) {
     staleTime: 30_000,
     refetchInterval: REFRESH_MS,
     placeholderData: keepPreviousData,
+  })
+}
+
+/** Bir nechta habning oxirgi snapshoti — har biri o'z so'rovi (keshi useMarketLatest bilan umumiy). */
+export function useMarketLatestMany(bases: string[]) {
+  return useQueries({
+    queries: bases.map((base) => ({
+      queryKey: ['market', 'latest', base],
+      queryFn: () => fetchMarketLatest(base),
+      staleTime: 30_000,
+      refetchInterval: REFRESH_MS,
+    })),
   })
 }
 
