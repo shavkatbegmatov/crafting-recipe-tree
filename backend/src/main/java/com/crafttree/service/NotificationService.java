@@ -37,11 +37,18 @@ public class NotificationService {
     /** Bitta foydalanuvchiga bildirishnoma: DB'ga saqlaydi va real-vaqtda push qiladi. */
     @Transactional
     public void notifyUser(User recipient, String type, String actorUsername, String link) {
+        notifyUser(recipient, type, actorUsername, link, null);
+    }
+
+    /** Parametrli bildirishnoma ({@code params} — JSON matn, frontend i18n o'qiydi). */
+    @Transactional
+    public void notifyUser(User recipient, String type, String actorUsername, String link, String params) {
         Notification n = Notification.builder()
                 .recipient(recipient)
                 .type(type)
                 .actorUsername(actorUsername)
                 .link(link)
+                .params(params)
                 .build();
         notificationRepository.save(n);
         messaging.convertAndSendToUser(recipient.getUsername(), USER_QUEUE, NotificationDto.from(n));

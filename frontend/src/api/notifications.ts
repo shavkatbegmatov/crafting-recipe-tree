@@ -5,6 +5,7 @@ export type NotificationType =
   | 'ACCESS_REQUEST_APPROVED'
   | 'ACCESS_REQUEST_REJECTED'
   | 'CHAT_MENTION'
+  | 'PRICE_ALERT'
 
 export interface AppNotification {
   id: number
@@ -14,6 +15,8 @@ export interface AppNotification {
   actorUsername: string | null
   /** Bosilganda o'tiladigan ichki yo'l (nullable). */
   link: string | null
+  /** Turga xos ma'lumot JSON matn ko'rinishida (masalan PRICE_ALERT: item, narx, hab); nullable. */
+  params?: string | null
   read: boolean
   createdAt: string
 }

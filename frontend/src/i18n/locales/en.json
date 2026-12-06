@@ -793,8 +793,10 @@
       "ACCESS_REQUEST_SUBMITTED": "{{actor}} requested admin access",
       "ACCESS_REQUEST_APPROVED": "You've been granted admin access 🎉",
       "ACCESS_REQUEST_REJECTED": "Your admin access request was rejected",
-      "CHAT_MENTION": "{{actor}} mentioned you in chat"
-    }
+      "CHAT_MENTION": "{{actor}} mentioned you in chat",
+      "PRICE_ALERT": "{{item}}: {{side}} {{sign}} {{threshold}} ₣ — now {{price}} ₣ ({{hub}})"
+    },
+    "priceAlertGeneric": "A price alert fired"
   },
   "chatAdmin": {
     "title": "Chat management",
@@ -1264,6 +1266,41 @@
     "askHint": "Price of the lowest sell order",
     "volume": "Volume",
     "volumeHint": "Total volume of all orders on this side"
+  },
+  "priceAlerts": {
+    "title": "Price alerts",
+    "add": "Alert me",
+    "hint": "Get notified when the price reaches your level.",
+    "howItWorks": "Checked on every market update. Once it fires, you are notified again only after the price moves back past the threshold and reaches it again.",
+    "side": "Price",
+    "sideBid": "Buy — what you can sell for",
+    "sideAsk": "Sell — what you can buy for",
+    "sideBidShort": "Buy",
+    "sideAskShort": "Sell",
+    "direction": "Condition",
+    "above": "at least (≥)",
+    "below": "at most (≤)",
+    "threshold": "Threshold",
+    "hub": "Hub",
+    "anyHub": "any hub",
+    "create": "Create",
+    "cancel": "Cancel",
+    "delete": "Delete alert",
+    "now": "now {{price}}",
+    "triggered": "fired",
+    "triggeredHint": "Notification sent: {{price}} ₣, {{time}}. It fires again once the price moves back past the threshold and reaches it again.",
+    "waiting": "waiting",
+    "waitingHint": "Not met yet — you will be notified on a market update when the price reaches the threshold.",
+    "invalid": "Enter a price above zero",
+    "limit": "Too many alerts (50 max) — delete the ones you no longer need",
+    "error": "Could not save the alert",
+    "myTitle": "My price alerts",
+    "mySubtitle": "Add a new alert on an item page, in the “Prices by hub” block.",
+    "colItem": "Item",
+    "colCondition": "Condition",
+    "colNow": "Now",
+    "colNowHint": "Current price closest to the threshold — in the chosen hub or across all hubs",
+    "colStatus": "Status"
   },
   "processing": {
     "title": "Sell or process",

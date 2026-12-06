@@ -793,8 +793,10 @@
       "ACCESS_REQUEST_SUBMITTED": "{{actor}} admin huquqini so'radi",
       "ACCESS_REQUEST_APPROVED": "Admin huquqingiz tasdiqlandi 🎉",
       "ACCESS_REQUEST_REJECTED": "Admin huquqi arizangiz rad etildi",
-      "CHAT_MENTION": "{{actor}} sizni chatda eslatdi"
-    }
+      "CHAT_MENTION": "{{actor}} sizni chatda eslatdi",
+      "PRICE_ALERT": "{{item}}: {{side}} {{sign}} {{threshold}} ₣ — hozir {{price}} ₣ ({{hub}})"
+    },
+    "priceAlertGeneric": "Narx bildirishnomasi ishladi"
   },
   "chatAdmin": {
     "title": "Chatni boshqarish",
@@ -1264,6 +1266,41 @@
     "askHint": "Eng arzon sotish buyurtmasi narxi",
     "volume": "Hajmi",
     "volumeHint": "Shu tomondagi barcha buyurtmalar hajmi"
+  },
+  "priceAlerts": {
+    "title": "Narx bildirishnomalari",
+    "add": "Narx haqida xabar berish",
+    "hint": "Narx kerakli darajaga yetganda xabar yuboramiz.",
+    "howItWorks": "Har market yangilanishida tekshiriladi. Ishlagandan keyin qayta xabar faqat narx chegaradan qaytib, yana unga yetganda keladi.",
+    "side": "Narx",
+    "sideBid": "Xarid — shu narxda sotish mumkin",
+    "sideAsk": "Sotish — shu narxda sotib olish mumkin",
+    "sideBidShort": "Xarid",
+    "sideAskShort": "Sotish",
+    "direction": "Shart",
+    "above": "kamida (≥)",
+    "below": "ko'pi bilan (≤)",
+    "threshold": "Chegara",
+    "hub": "Hab",
+    "anyHub": "istalgan hab",
+    "create": "Yaratish",
+    "cancel": "Bekor qilish",
+    "delete": "Bildirishnomani o'chirish",
+    "now": "hozir {{price}}",
+    "triggered": "ishladi",
+    "triggeredHint": "Xabar yuborildi: {{price}} ₣, {{time}}. Narx chegaradan qaytib, yana unga yetganda qayta keladi.",
+    "waiting": "kutmoqda",
+    "waitingHint": "Shart hali bajarilmagan — narx chegaraga yetgan market yangilanishida xabar keladi.",
+    "invalid": "Noldan katta narx kiriting",
+    "limit": "Bildirishnomalar juda ko'p (ko'pi bilan 50) — keraksizlarini o'chiring",
+    "error": "Bildirishnomani saqlab bo'lmadi",
+    "myTitle": "Mening narx bildirishnomalarim",
+    "mySubtitle": "Yangi bildirishnoma item sahifasidagi «Hablardagi narxlar» blokida qo'shiladi.",
+    "colItem": "Item",
+    "colCondition": "Shart",
+    "colNow": "Hozir",
+    "colNowHint": "Chegaraga eng yaqin joriy narx — tanlangan habda yoki barcha hablarda",
+    "colStatus": "Holat"
   },
   "processing": {
     "title": "Sotish yoki qayta ishlash",

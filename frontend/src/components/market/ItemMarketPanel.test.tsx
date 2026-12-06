@@ -39,6 +39,8 @@ const HUBS = () => [
   },
 ]
 
+// Narx shartlari bloki alohida testlanadi (ItemPriceAlerts.test.tsx)
+vi.mock('./ItemPriceAlerts', () => ({ default: () => null }))
 vi.mock('../../hooks/useMarket', () => ({
   useMarketHubs: (enabled: boolean) => ({ hubs: enabled ? HUBS() : [], loading: false, someFailed: false }),
 }))

@@ -152,3 +152,9 @@ export function relativeTime(iso: string, locale: string, now = Date.now()): str
   if (abs < 86400) return formatRelative(Math.round(diffSec / 3600), 'hour', locale)
   return formatRelative(Math.round(diffSec / 86400), 'day', locale)
 }
+
+/** Musbat son yoki null (bo'sh / noto'g'ri kiritilgan). Bo'shliq va vergul ham qabul qilinadi. */
+export function parseAmount(s: string): number | null {
+  const v = Number(s.replace(/\s/g, '').replace(',', '.'))
+  return s.trim() !== '' && Number.isFinite(v) && v > 0 ? v : null
+}

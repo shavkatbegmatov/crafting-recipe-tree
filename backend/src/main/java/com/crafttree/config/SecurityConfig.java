@@ -52,6 +52,8 @@ public class SecurityConfig {
                 .requestMatchers("/api/notifications/**").authenticated()
                 // Foydalanuvchining sevimlilari — autentifikatsiya shart (GET ham).
                 .requestMatchers("/api/favorites/**").authenticated()
+                // Foydalanuvchining narx bildirishnomalari shartlari — autentifikatsiya shart (GET ham).
+                .requestMatchers("/api/price-alerts/**").authenticated()
                 // Foydalanuvchining inventari — autentifikatsiya shart (GET ham).
                 .requestMatchers("/api/inventory/**").authenticated()
                 // Foydalanuvchining o'yin kontraktlari — autentifikatsiya shart (GET ham).

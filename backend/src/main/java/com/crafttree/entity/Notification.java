@@ -42,6 +42,10 @@ public class Notification {
     @Column(length = 300)
     private String link;
 
+    /** Tur parametrlari (JSON), masalan narx bildirishnomasida item, narx va hab — nullable. */
+    @Column(columnDefinition = "TEXT")
+    private String params;
+
     @Column(name = "is_read", nullable = false)
     @Builder.Default
     private boolean read = false;

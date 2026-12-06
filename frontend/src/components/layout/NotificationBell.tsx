@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { motion } from 'framer-motion'
-import { Bell, ShieldQuestion, ShieldCheck, XCircle, Check, AtSign } from 'lucide-react'
+import { Bell, BellRing, ShieldQuestion, ShieldCheck, XCircle, Check, AtSign } from 'lucide-react'
+import type { TFunction } from 'i18next'
 import {
   useNotifications,
   useUnreadCount,
@@ -12,17 +13,45 @@ import {
   useNotificationSocket,
 } from '../../hooks/useNotifications'
 import type { AppNotification, NotificationType } from '../../api/notifications'
+import { parsePriceAlertParams } from '../../api/priceAlerts'
+import { useLocalizedField } from '../../hooks/useLanguage'
+import { formatPrice, humanizeCode, intlLocale } from '../../utils/market'
 
 const ICONS: Record<NotificationType, { Icon: typeof Bell; cls: string }> = {
   ACCESS_REQUEST_SUBMITTED: { Icon: ShieldQuestion, cls: 'text-dark-gold' },
   ACCESS_REQUEST_APPROVED: { Icon: ShieldCheck, cls: 'text-green-400' },
   ACCESS_REQUEST_REJECTED: { Icon: XCircle, cls: 'text-red-400' },
   CHAT_MENTION: { Icon: AtSign, cls: 'text-dark-gold' },
+  PRICE_ALERT: { Icon: BellRing, cls: 'text-green-400' },
+}
+
+/** Bildirishnoma matni. PRICE_ALERT — params'dagi item, shart, narx va hab bilan. */
+export function notificationText(
+  n: AppNotification,
+  t: TFunction,
+  locale: string,
+  getField: (obj: unknown, field: string) => string,
+): string {
+  if (n.type === 'PRICE_ALERT') {
+    const p = parsePriceAlertParams(n.params)
+    if (!p) return t('notification.priceAlertGeneric')
+    return t('notification.type.PRICE_ALERT', {
+      item: getField(p, 'name') || humanizeCode(p.code),
+      side: p.side === 'bid' ? t('priceAlerts.sideBidShort') : t('priceAlerts.sideAskShort'),
+      sign: p.direction === 'above' ? '≥' : '≤',
+      threshold: formatPrice(p.threshold, locale),
+      price: formatPrice(p.price, locale),
+      hub: p.hub || p.baseId,
+    })
+  }
+  return t(`notification.type.${n.type}`, { actor: n.actorUsername ?? '' })
 }
 
 /** Header'dagi bildirishnoma qo'ng'irog'i: o'qilmagan badge + dropdown ro'yxat. */
 export default function NotificationBell() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const locale = intlLocale(i18n.language)
+  const { getField } = useLocalizedField()
   const navigate = useNavigate()
 
   // Shaxsiy WebSocket kanalga ulanish (yangi bildirishnoma → querylar yangilanadi).
@@ -124,7 +153,7 @@ export default function NotificationBell() {
                       <cfg.Icon className={`w-4 h-4 shrink-0 mt-0.5 ${cfg.cls}`} />
                       <div className="min-w-0 flex-1">
                         <p className="text-xs text-skin-base leading-snug">
-                          {t(`notification.type.${n.type}`, { actor: n.actorUsername ?? '' })}
+                          {notificationText(n, t, locale, getField)}
                         </p>
                         <p className="text-[10px] text-skin-muted mt-0.5">
                           {new Date(n.createdAt).toLocaleString()}
