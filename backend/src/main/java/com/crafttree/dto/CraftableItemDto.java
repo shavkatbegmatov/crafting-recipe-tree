@@ -1,6 +1,7 @@
 package com.crafttree.dto;
 
 import com.crafttree.entity.CraftItem;
+import com.crafttree.util.GameUnits;
 import lombok.Builder;
 
 import java.math.BigDecimal;
@@ -21,7 +22,12 @@ public record CraftableItemDto(
         String imageUrl,
         /** Natija item o'yinda bormi; {@code false} — hali chiqmagan. */
         boolean inGame,
-        /** Mavjud materiallardan nechta dona yasash mumkin (0 — hozircha yetmaydi). */
+        /**
+         * Natija item o'yinda dona bilan sanaladimi (aks holda kg) — {@code maxCraftable} birligi.
+         * O'yin kodi bo'lmasa birlik noma'lum: {@code null}.
+         */
+        Boolean pieces,
+        /** Mavjud materiallardan nechta birlik (dona yoki kg) yasash mumkin (0 — hozircha yetmaydi). */
         int maxCraftable,
         /** Kamida 1 dona to'liq yasaladimi. */
         boolean fullyCraftable,
@@ -45,6 +51,7 @@ public record CraftableItemDto(
                 .categoryCode(item.getCategory().getCode())
                 .imageUrl(item.getImageUrl())
                 .inGame(item.isInGame())
+                .pieces(item.getGameCode() == null ? null : GameUnits.isPieces(item.getGameCode()))
                 .maxCraftable(maxCraftable)
                 .fullyCraftable(fully)
                 .completeness(completeness)

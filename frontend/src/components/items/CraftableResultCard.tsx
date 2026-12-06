@@ -48,7 +48,10 @@ export default function CraftableResultCard({ item: c, categoryColor, children }
         {c.inGame === false && <NotInGameBadge />}
         {c.fullyCraftable ? (
           <span className="shrink-0 text-[11px] px-2 py-0.5 rounded-full bg-green-500/15 text-green-300 border border-green-500/30">
-            {t('craftable.canMake', { count: c.maxCraftable })}
+            {/* Birlik noma'lum bo'lsa (o'yin kodi yo'q) — avvalgidek dona */}
+            {c.pieces === false
+              ? t('craftable.canMakeKg', { count: c.maxCraftable })
+              : t('craftable.canMake', { count: c.maxCraftable })}
           </span>
         ) : (
           <span

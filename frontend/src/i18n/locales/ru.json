@@ -468,6 +468,7 @@
     "noResults": "Из этих материалов ничего не скрафтить",
     "error": "Ошибка поиска",
     "canMake": "{{count}} шт.",
+    "canMakeKg": "{{count}} кг",
     "needHave": "нужно {{need}}, есть {{have}}"
   },
   "favorites": {
