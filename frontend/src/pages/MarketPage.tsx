@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
-  ArrowLeft, CandlestickChart, ExternalLink, LogIn, Minus, Search, Table2, TrendingDown, TrendingUp, LineChart,
+  ArrowLeft, CandlestickChart, Coins, ExternalLink, LogIn, Minus, Search, Table2, TrendingDown, TrendingUp, LineChart,
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useContentWidth } from '../hooks/useContentWidth'
@@ -105,6 +105,12 @@ export default function MarketPage() {
           {t('market.title')}
         </h1>
         <p className="text-xs text-skin-muted mt-1">{t('market.subtitle')}</p>
+        <Link
+          to={baseId ? `/profit?base=${encodeURIComponent(baseId)}` : '/profit'}
+          className="inline-flex items-center gap-1 mt-1.5 text-[11px] text-skin-muted hover:text-dark-gold"
+        >
+          <Coins size={12} /> {t('profit.title')}
+        </Link>
       </div>
 
       {isAdmin && <MarketRecorderPanel defaultOpen={noBases} />}

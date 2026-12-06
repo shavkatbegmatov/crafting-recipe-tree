@@ -1,6 +1,7 @@
 package com.crafttree.service;
 
 import com.crafttree.dto.CopyTreeReportDto;
+import com.crafttree.dto.RecipeBookEntryDto;
 import com.crafttree.dto.RecipeDto;
 import com.crafttree.entity.Category;
 import com.crafttree.entity.CraftItem;
@@ -23,6 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -30,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 
 @Service
 @RequiredArgsConstructor
@@ -52,6 +56,32 @@ public class RecipeService {
         return recipeRepository.findByResultItemIdOrderByGameVersionReleasedAtDesc(itemId).stream()
                 .map(RecipeDto::from)
                 .toList();
+    }
+
+    /**
+     * Versiyadagi barcha retseptlar bitta so'rovda — retseptlar kitobi. Natija item id bo'yicha,
+     * har retseptning ingredientlari ham id bo'yicha tartiblangan (javob barqaror bo'lsin).
+     */
+    @Transactional(readOnly = true)
+    public List<RecipeBookEntryDto> listForVersion(String version) {
+        GameVersion gv = gameVersionService.resolveOrCurrent(version);
+        Map<Long, Integer> times = new TreeMap<>();
+        Map<Long, List<RecipeBookEntryDto.Ingredient>> ingredients = new HashMap<>();
+        for (Object[] row : recipeRepository.findBookRowsByGameVersionId(gv.getId())) {
+            Long itemId = (Long) row[0];
+            times.put(itemId, row[1] == null ? 0 : (Integer) row[1]);
+            List<RecipeBookEntryDto.Ingredient> list = ingredients.computeIfAbsent(itemId, k -> new ArrayList<>());
+            if (row[2] != null) {
+                list.add(new RecipeBookEntryDto.Ingredient((Long) row[2], (BigDecimal) row[3]));
+            }
+        }
+        List<RecipeBookEntryDto> book = new ArrayList<>(times.size());
+        times.forEach((itemId, time) -> {
+            List<RecipeBookEntryDto.Ingredient> list = ingredients.get(itemId);
+            list.sort(Comparator.comparing(RecipeBookEntryDto.Ingredient::itemId));
+            book.add(new RecipeBookEntryDto(itemId, time, List.copyOf(list)));
+        });
+        return book;
     }
 
     @Transactional(readOnly = true)

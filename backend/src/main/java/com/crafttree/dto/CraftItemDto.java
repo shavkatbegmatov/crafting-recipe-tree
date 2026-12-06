@@ -27,6 +27,11 @@ public class CraftItemDto {
     private String imageUrl;
     /** O'yindagi kodi (masalan {@code WasteRock}); bog'lanmagan itemda null. */
     private String gameCode;
+    /**
+     * O'yinda dona bilan sanaladimi (bloklar, butlovchilar, modullar); aks holda kg.
+     * O'yin kodidan olinadi ({@link com.crafttree.util.GameUnits}); kodsiz itemda false.
+     */
+    private boolean pieces;
     private List<TagDto> tags;
     private List<RecipeIngredientDto> ingredients;
 }

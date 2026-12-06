@@ -17,6 +17,7 @@ import com.crafttree.repository.RecipeIngredientRepository;
 import com.crafttree.repository.RecipeRepository;
 import com.crafttree.repository.TagRepository;
 import com.crafttree.util.GameCodes;
+import com.crafttree.util.GameUnits;
 import com.crafttree.util.ItemKeys;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.Cacheable;
@@ -479,6 +480,7 @@ public class CraftItemService {
                 .craftTimeSeconds(item.getCraftTimeSeconds())
                 .imageUrl(item.getImageUrl())
                 .gameCode(item.getGameCode())
+                .pieces(GameUnits.isPieces(item.getGameCode()))
                 .tags(item.getTags().stream()
                         .map(tag -> TagDto.builder()
                                 .id(tag.getId())

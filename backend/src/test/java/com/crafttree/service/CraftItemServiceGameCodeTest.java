@@ -190,4 +190,12 @@ class CraftItemServiceGameCodeTest {
         assertThat(iron.getGameCode()).isNull();
         verify(craftItemRepository, never()).save(eq(iron));
     }
+
+    @Test
+    @DisplayName("DTO: dona itemlar o'yin kodidan belgilanadi, kg va kodsiz itemlar — yo'q")
+    void dtoMarksPieces() {
+        assertThat(service.toDto(stored(1L, "Block", "Block")).isPieces()).isTrue();
+        assertThat(service.toDto(stored(2L, "Plastic", "Plastic")).isPieces()).isFalse();
+        assertThat(service.toDto(stored(3L, "Ugol", null)).isPieces()).isFalse();
+    }
 }

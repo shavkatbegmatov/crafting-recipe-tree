@@ -40,6 +40,8 @@ export interface CraftItem {
   imageUrl: string | null
   /** O'yindagi kodi (ItemType nomi, masalan "MeteoricIron"); bo'lmasa null. */
   gameCode?: string | null
+  /** O'yinda dona bilan sanaladi (bloklar, modullar); aks holda kg. */
+  pieces?: boolean
   tags?: Tag[]
   ingredients?: RecipeIngredient[]
 }
