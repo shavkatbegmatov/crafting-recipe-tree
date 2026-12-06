@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { SATELLITES, mapAreas, satelliteAt, satelliteAtCell, satelliteName } from './mapSatellites'
+import {
+  SATELLITES, mapAreas, miningSites, satelliteAt, satelliteAtCell, satelliteName, withUnexplored,
+} from './mapSatellites'
 
 describe('SATELLITES', () => {
   it("to'rtburchaklar bir-birini kesmaydi, id'lar takrorlanmaydi", () => {
@@ -56,5 +58,36 @@ describe('mapAreas', () => {
     ])
     expect(areas[0]).toMatchObject({ x0: 100, y0: 466, x1: 102, y1: 467 })
     expect(areas[2]).toMatchObject({ x0: 400, y0: 400, x1: 401, y1: 401 })
+  })
+})
+
+describe('miningSites', () => {
+  it("avval ko'p uchraydigan joylari, keyin kamyoblari — o'yindagi tartibda", () => {
+    expect(miningSites('Platinum').map((m) => `${m.satellite.nameRu}:${m.rare ? 'rare' : 'common'}`)).toEqual([
+      'Диа:common', 'Валетудо:rare', 'Карпо:rare', 'Эупорие:rare',
+    ])
+  })
+
+  it("kod belgilarsiz solishtiriladi; mineral bo'lmasa yoki kod yo'q bo'lsa — bo'sh", () => {
+    expect(miningSites('Meteoric Iron').map((m) => m.satellite.id)).toEqual(['valetudo', 'euporie', 'elara', 'karpo'])
+    expect(miningSites('Plastic')).toEqual([])
+    expect(miningSites(null)).toEqual([])
+  })
+
+  it("yo'ldoshda bir mineral ham ko'p, ham kam uchraydigan bo'lib takrorlanmaydi", () => {
+    for (const s of SATELLITES) {
+      const all = [...s.minerals, ...s.rare]
+      expect(new Set(all).size, s.id).toBe(all.length)
+    }
+  })
+})
+
+describe('withUnexplored', () => {
+  it("o'rganilganlardan keyin chunk'i yo'q yo'ldoshlar (o'quv zonasisiz), to'rtburchagi bilan", () => {
+    const list = withUnexplored(mapAreas([[84, 96], [400, 400]]))
+    expect(list.slice(0, 2).map((a) => a.satellite?.id ?? null)).toEqual(['karpo', null])
+    expect(list).toHaveLength(2 + 9)
+    expect(list.some((a) => a.satellite?.id === 'nz2')).toBe(false)
+    expect(list.find((a) => a.satellite?.id === 'callirrhoe')).toMatchObject({ x0: 0, y0: 468, x1: 309, y1: 777, count: 0 })
   })
 })

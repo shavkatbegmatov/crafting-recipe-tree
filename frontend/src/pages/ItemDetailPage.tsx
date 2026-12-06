@@ -22,6 +22,7 @@ import SafeImage from '../components/ui/SafeImage'
 import RecipeEditor from '../components/items/RecipeEditor'
 import RecipeHistorySection from '../components/items/RecipeHistorySection'
 import ItemMarketPanel from '../components/market/ItemMarketPanel'
+import MiningSitesPanel from '../components/items/MiningSitesPanel'
 import { useContentWidth } from '../hooks/useContentWidth'
 
 export default function ItemDetailPage() {
@@ -524,6 +525,9 @@ export default function ItemDetailPage() {
           )}
         </div>
       )}
+
+      {/* Mineral qaysi yo'ldoshlarda qaziladi — o'yin kodi minerallar ro'yxatida bo'lsa */}
+      {!editing && <MiningSitesPanel gameCode={item.gameCode} />}
 
       {/* O'yindagi hablar narxlari — item birorta habda bo'lsa */}
       {!editing && <ItemMarketPanel itemId={itemId} />}

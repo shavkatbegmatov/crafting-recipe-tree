@@ -1059,7 +1059,19 @@
     "botHide": "Xaritada yashirish",
     "botShow": "Xaritada ko'rsatish",
     "botLocate": "Botga o'tish",
-    "botLastSeen": "Oxirgi marta: {{time}}"
+    "botLastSeen": "Oxirgi marta: {{time}}",
+    "satelliteUnexplored": "Hali o'rganilmagan — yo'ldoshga o'tish uchun bosing"
+  },
+  "mining": {
+    "title": "Qayerda qazib olinadi",
+    "subtitle": "Bu mineral uchraydigan yo'ldoshlar — o'yindagi global xarita ma'lumoti",
+    "common": "ko'p",
+    "rare": "kam",
+    "rareLine": "kam: {{list}}",
+    "pvpHint": "PvP yoqilgan — boshqa o'yinchilar botlaringizga hujum qilishi mumkin",
+    "rockMiningHint": "Jins qazish ×{{n}}",
+    "gravity": "Gravitatsiya {{value}} m/s²",
+    "openMap": "Xaritada ko'rsatish"
   },
   "profit": {
     "menuLink": "Foyda",

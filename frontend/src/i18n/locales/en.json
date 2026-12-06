@@ -1059,7 +1059,19 @@
     "botHide": "Hide on map",
     "botShow": "Show on map",
     "botLocate": "Go to bot",
-    "botLastSeen": "Last seen: {{time}}"
+    "botLastSeen": "Last seen: {{time}}",
+    "satelliteUnexplored": "Not explored yet — click to go to the satellite"
+  },
+  "mining": {
+    "title": "Where to mine",
+    "subtitle": "Satellites where this mineral occurs — from the game's global map",
+    "common": "common",
+    "rare": "rare",
+    "rareLine": "rare: {{list}}",
+    "pvpHint": "PvP enabled — other players can attack your bots",
+    "rockMiningHint": "Rock mining ×{{n}}",
+    "gravity": "Gravity {{value}} m/s²",
+    "openMap": "Show on the map"
   },
   "profit": {
     "menuLink": "Profit",
