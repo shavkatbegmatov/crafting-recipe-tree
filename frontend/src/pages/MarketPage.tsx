@@ -13,6 +13,7 @@ import type { MarketItemPrice, MarketOrder } from '../api/market'
 import ChangeCell from '../components/market/ChangeCell'
 import PriceHistoryChart, { SERIES_COLORS } from '../components/market/PriceHistoryChart'
 import MarketRecorderPanel from '../components/market/MarketRecorderPanel'
+import PriceMoversPanel from '../components/market/PriceMoversPanel'
 import ItemImageIcon from '../components/ui/ItemImageIcon'
 import Spinner from '../components/ui/Spinner'
 import { DEFAULT_CATEGORY_COLOR } from '../utils/constants'
@@ -361,6 +362,9 @@ export default function MarketPage() {
               )}
             </div>
           )}
+
+          {/* Barcha hablar bo'yicha sutkalik narx o'zgarishlari */}
+          <PriceMoversPanel />
         </>
       )}
     </div>

@@ -633,6 +633,30 @@
       "limit": "Faol tokenlar soni chegarasiga yetdingiz — avval keraksizini bekor qiling."
     }
   },
+  "movers": {
+    "title": "Sutkalik narxlar",
+    "subtitle": "Barcha hablarda taxminan 24 soat ichidagi eng sezilarli narx o'zgarishlari: qayerda xaridorlar ko'proq to'lay boshladi va qayerda sotuvchilar arzonlatdi. Itemni bossangiz, uning grafigi va order kitobi ochiladi.",
+    "direction": "Yo'nalish",
+    "all": "Hammasi",
+    "up": "O'sish",
+    "down": "Tushish",
+    "side": "Tomon",
+    "bothSides": "Ikki tomon",
+    "bidHint": "Xaridorlar narxi — siz shu narxda sotasiz",
+    "askHint": "Sotuvchilar narxi — siz shu narxda sotib olasiz",
+    "colHub": "Hab",
+    "colSide": "Tomon",
+    "colPrice": "Edi → bo'ldi",
+    "colSignal": "Ishora",
+    "signalSell": "sotish",
+    "signalSellHint": "Xaridorlar bir sutka oldingidan ko'proq to'layapti — sotish uchun qulay payt",
+    "signalBuy": "sotib olish",
+    "signalBuyHint": "Sotuvchilar bir sutka oldingidan kamroq so'rayapti — sotib olish uchun qulay payt",
+    "empty": "Sezilarli narx o'zgarishlari yo'q",
+    "showAll": "Hammasini ko'rsatish ({{count}})",
+    "showLess": "Yig'ish",
+    "footnote": "Taxminan 24 soat oldingi narx bilan solishtiriladi (tarix qisqaroq bo'lsa — birinchi yozuv bilan). Keskin sakrash ko'pincha g'ayrioddiy narxli bitta buyurtmani bildiradi — order kitobidagi hajmni tekshiring."
+  },
   "contracts": {
     "title": "Mening kontraktlarim",
     "subtitle": "O'yindagi kontrakt talablarini saqlang, topshirishni belgilang va qolganini kalkulyatorda hisoblang",
