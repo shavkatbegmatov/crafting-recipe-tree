@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AlertCircle } from 'lucide-react'
 import { useLocalizedField } from '../../hooks/useLanguage'
@@ -19,6 +20,8 @@ function barColor(pct: number): string {
 interface Props {
   item: CraftableItem
   categoryColor: string
+  /** Karta ostidagi qo'shimcha qism (inventarda — yasash yoki xomashyoni sotish hisobi) */
+  children?: ReactNode
 }
 
 /**
@@ -26,7 +29,7 @@ interface Props {
  * qisman (tayyorlik progress bari + yetishmayotgan ingredientlar) ko'rinishida.
  * CraftableSearchPage va InventoryPage o'rtasida bo'lishiladi.
  */
-export default function CraftableResultCard({ item: c, categoryColor }: Props) {
+export default function CraftableResultCard({ item: c, categoryColor, children }: Props) {
   const { t } = useTranslation()
   const { getField } = useLocalizedField()
   const pct = Math.round(c.completeness * 100)
@@ -85,6 +88,7 @@ export default function CraftableResultCard({ item: c, categoryColor }: Props) {
           )}
         </>
       )}
+      {children}
     </div>
   )
 }

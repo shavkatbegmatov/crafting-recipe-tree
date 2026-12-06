@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { Boxes, CheckCircle2, AlertCircle, Check, Loader2, LogIn, ArrowLeft, Filter, History } from 'lucide-react'
+import {
+  Boxes, CheckCircle2, AlertCircle, Check, Loader2, LogIn, ArrowLeft, ArrowDownWideNarrow, Filter, History,
+} from 'lucide-react'
 import { useCategories } from '../hooks/useItems'
 import { useCraftable } from '../hooks/useCraftable'
 import { useCraftHistory } from '../hooks/useCraft'
@@ -14,12 +16,19 @@ import { useGameStorage } from '../hooks/useGameStorage'
 import GameStoragePanel from '../components/items/GameStoragePanel'
 import MaterialPicker, { type PickedItem } from '../components/items/MaterialPicker'
 import CraftableResultCard from '../components/items/CraftableResultCard'
+import CraftOrSellLine from '../components/items/CraftOrSellLine'
 import ItemImageIcon from '../components/ui/ItemImageIcon'
 import Spinner from '../components/ui/Spinner'
+import { useMarketHubs } from '../hooks/useMarket'
+import { useRecipeBook } from '../hooks/useRecipeBook'
 import { DEFAULT_CATEGORY_COLOR } from '../utils/constants'
+import { craftOrSellAll } from '../utils/craftOrSell'
+import { intlLocale } from '../utils/market'
+import { sortByKey } from '../utils/trade'
 
 export default function InventoryPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const locale = intlLocale(i18n.language)
   const { getField } = useLocalizedField()
   const { user } = useAuth()
   const contentWidth = useContentWidth('max-w-4xl')
@@ -33,6 +42,7 @@ export default function InventoryPage() {
 
   const [selected, setSelected] = useState<PickedItem[]>([])
   const [almostOnly, setAlmostOnly] = useState(false)
+  const [gainFirst, setGainFirst] = useState(false)
   const loadedRef = useRef(false)
 
   // Saqlangan inventarni bir marta local holatga ko'chiramiz.
@@ -69,9 +79,22 @@ export default function InventoryPage() {
   const { data, isLoading, isError } = useCraftable(materials)
 
   const colorOf = (code?: string) => categories?.find((c) => c.code === code)?.color || DEFAULT_CATEGORY_COLOR
-  const fully = data?.filter((c) => c.fullyCraftable) ?? []
+  const fully = useMemo(() => data?.filter((c) => c.fullyCraftable) ?? [], [data])
   const partialAll = data?.filter((c) => !c.fullyCraftable) ?? []
   const partial = almostOnly ? partialAll.filter((c) => c.missingCount <= 2) : partialAll
+
+  // Yasab sotish yoki xomashyoni sotish — faqat to'liq yasaladiganlar uchun, barcha hablar narxida
+  const wantValue = !!user && fully.length > 0
+  const market = useMarketHubs(wantValue)
+  const recipes = useRecipeBook(wantValue)
+  const values = useMemo(
+    () => craftOrSellAll(fully, recipes.data ?? [], market.hubs),
+    [fully, recipes.data, market.hubs],
+  )
+  const hubById = useMemo(() => new Map(market.hubs.map((h) => [h.id, h])), [market.hubs])
+  const fullyShown = gainFirst
+    ? sortByKey(fully, (c) => values.get(c.resultItemId)?.gain ?? null, true)
+    : fully
 
   if (!user) {
     return (
@@ -144,13 +167,34 @@ export default function InventoryPage() {
             <div className="space-y-5">
               {fully.length > 0 && (
                 <div className="space-y-2.5">
-                  <h3 className="text-sm font-medium text-skin-base flex items-center gap-1.5">
-                    <CheckCircle2 size={15} className="text-green-400" />
-                    {t('craftable.canCraft')} <span className="text-skin-muted">({fully.length})</span>
-                  </h3>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-medium text-skin-base flex items-center gap-1.5">
+                      <CheckCircle2 size={15} className="text-green-400" />
+                      {t('craftable.canCraft')} <span className="text-skin-muted">({fully.length})</span>
+                    </h3>
+                    {values.size > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setGainFirst((v) => !v)}
+                        aria-pressed={gainFirst}
+                        title={t('inventory.craftValue.sortGainHint')}
+                        className={`flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full border transition-colors ${
+                          gainFirst
+                            ? 'bg-dark-gold/20 text-dark-gold border-dark-gold/40'
+                            : 'text-skin-muted border-dark-border hover:text-skin-base hover:border-dark-border-hover'
+                        }`}
+                      >
+                        <ArrowDownWideNarrow size={11} /> {t('inventory.craftValue.sortGain')}
+                      </button>
+                    )}
+                  </div>
                   <div className="grid sm:grid-cols-2 gap-2.5">
-                    {fully.map((c) => (
-                      <CraftableResultCard key={c.resultItemId} item={c} categoryColor={colorOf(c.categoryCode)} />
+                    {fullyShown.map((c) => (
+                      <CraftableResultCard key={c.resultItemId} item={c} categoryColor={colorOf(c.categoryCode)}>
+                        {values.has(c.resultItemId) && (
+                          <CraftOrSellLine value={values.get(c.resultItemId) ?? null} hubById={hubById} locale={locale} />
+                        )}
+                      </CraftableResultCard>
                     ))}
                   </div>
                 </div>

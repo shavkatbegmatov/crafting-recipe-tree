@@ -512,6 +512,19 @@
       "partialHint": "Xaridorlar bu itemlarning hammasini olmaydi — sotilmaydigan qoldiq qiymatga kirmagan",
       "itemPartial": "Xaridorlar {{total}} {{unit}} dan faqat {{sold}} ni oladi",
       "avgPrice": "o'rtacha {{price}}"
+    },
+    "craftValue": {
+      "title": "Yasash yoki xomashyoni sotish",
+      "hint": "Ikkalasi ham «darhol sotish»: barcha hablardagi xarid buyurtmalariga, qimmatidan boshlab va ularning hajmi doirasida. Xaridorlar yasalganning hammasini olmasa, xomashyo faqat sotiladigan miqdor uchun hisoblanadi. Hablar orasida tashish hisobga olinmaydi.",
+      "product": "Yasab sotish: {{qty}} {{unit}} · {{hub}}",
+      "partial": "Xaridorlar {{total}} {{unit}} dan faqat {{sold}} ni oladi",
+      "raw": "Xomashyoni sotish",
+      "rawPartial": "Xaridorlar xomashyoning hammasini olmaydi — haqiqiy qiymati yuqoriroq",
+      "craftBetter": "Yasash foydaliroq",
+      "rawBetter": "Xomashyoni sotish foydaliroq",
+      "noBuyers": "Bu itemni hech bir hab sotib olmaydi",
+      "sortGain": "Foydalisi birinchi",
+      "sortGainHint": "Yasab sotish xomashyoni sotishdan qanchalik ko'p berishi bo'yicha"
     }
   },
   "market": {

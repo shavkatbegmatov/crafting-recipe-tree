@@ -7,8 +7,7 @@
  * Miqdor va narx bir birlikda: kg itemda kg va ₣/kg, dona itemda dona va ₣/dona.
  */
 
-import type { MarketItemPrice } from '../api/market'
-import { buyFrom, type HubBook, type Purchase } from './trade'
+import { buyFrom, itemIndex, type HubBook, type Purchase } from './trade'
 
 export interface Need {
   itemId: number
@@ -61,15 +60,9 @@ function betterOffer(a: Purchase, b: Purchase): boolean {
   return a.cost < b.cost
 }
 
-const byItemId = (hub: HubBook) => {
-  const m = new Map<number, MarketItemPrice>()
-  for (const it of hub.items) if (it.itemId != null && !m.has(it.itemId)) m.set(it.itemId, it)
-  return m
-}
-
 export function shoppingCost(needs: Need[], hubs: HubBook[]): ShoppingCost {
   const wanted = needs.filter((n) => n.qty > 0)
-  const books = hubs.map((h) => ({ hubId: h.id, items: byItemId(h) }))
+  const books = hubs.map((h) => ({ hubId: h.id, items: itemIndex(h) }))
 
   const items: ItemQuote[] = wanted.map((n) => {
     const offers: Offer[] = []

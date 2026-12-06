@@ -512,6 +512,19 @@
       "partialHint": "Buyers won't take the whole amount of these items — the unsold remainder is not counted",
       "itemPartial": "Buyers take only {{sold}} of {{total}} {{unit}}",
       "avgPrice": "avg {{price}}"
+    },
+    "craftValue": {
+      "title": "Craft or sell the materials",
+      "hint": "Both options are \"sell now\": into buy orders on every hub, highest first and within their volume. If buyers won't take everything you craft, the materials are counted only for the amount that sells. Transport between hubs is not included.",
+      "product": "Craft and sell {{qty}} {{unit}} · {{hub}}",
+      "partial": "Buyers take only {{sold}} of {{total}} {{unit}}",
+      "raw": "Sell the materials",
+      "rawPartial": "Buyers won't take all the materials — their real value is higher",
+      "craftBetter": "Crafting pays more",
+      "rawBetter": "Selling the materials pays more",
+      "noBuyers": "No hub buys this item",
+      "sortGain": "Most profitable first",
+      "sortGainHint": "By how much more crafting earns than selling the materials"
     }
   },
   "market": {
