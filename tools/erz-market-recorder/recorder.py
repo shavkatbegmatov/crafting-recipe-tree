@@ -31,8 +31,8 @@ import erz_capture
 import market_db
 import site_sync
 from erz_protocol import (ITEM_ID, TYPE_INIT_GAMEPLAY, TYPE_USER_BASE_INVENTORY, find_base_inventories,
-                          find_market_messages, find_user_info, has_message_type, is_piece,
-                          message_starts)
+                          find_map_chunks, find_market_messages, find_user_info, has_message_type,
+                          is_piece, message_starts)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DB = os.path.join(HERE, 'data', 'market.sqlite3')
@@ -85,6 +85,8 @@ class Recorder:
         self.verbose = verbose
         self.saved = 0
         self.storage_updates = 0
+        self.map_chunks = 0          # yozilgan (yangi yoki o'zgargan) chunk'lar
+        self._map_reported = (0.0, 0)
         self.pusher = pusher
         self.raw_dir = raw_dir
         self.name_hints = set()  # o'yindagi nomi bases.json'dagidan farq qilgan hablar (bir marta aytiladi)
@@ -108,6 +110,22 @@ class Recorder:
         for bases in find_market_messages(frame):
             for bs in bases:
                 self.on_market(bs, ts)
+        chunks = find_map_chunks(frame)
+        if chunks:
+            self.on_map_chunks(chunks, ts)
+
+    def on_map_chunks(self, chunks: list[dict], ts: float):
+        """Xarita chunk'lari: faqat o'zgarganlari yoziladi; saytga Pusher vaqti-vaqti bilan yuboradi."""
+        changed = sum(market_db.save_map_chunk(self.db, x=c['x'], y=c['y'], terrain=c['terrain'],
+                                               visible=c['visible'], unix=ts) for c in chunks)
+        if not changed:
+            return
+        self.db.commit()
+        self.map_chunks += changed
+        last_ts, last_count = self._map_reported
+        if ts - last_ts >= 60:
+            print(f'[{_stamp(ts)}] Xarita: +{self.map_chunks - last_count} chunk (shu sessiyada {self.map_chunks})')
+            self._map_reported = (ts, self.map_chunks)
 
     def save_raw(self, frame: bytes, ts: float):
         """Freymni `data/raw/frames-YYYYMMDD.bin` ga yozadi: f64 vaqt + u32 uzunlik + baytlar (LE)."""
@@ -233,7 +251,8 @@ def cmd_run(a):
         raise
     except KeyboardInterrupt:
         pass
-    print(f'To\'xtatildi. Saqlangan snapshotlar: {rec.saved}, ombor yangilanishlari: {rec.storage_updates}')
+    print(f'To\'xtatildi. Saqlangan snapshotlar: {rec.saved}, ombor yangilanishlari: {rec.storage_updates}, '
+          f'xarita chunk\'lari: {rec.map_chunks}')
 
 
 def cmd_pcap(a):
@@ -382,6 +401,45 @@ def cmd_sync(a):
           f'omborlar: {sent_storages}')
 
 
+def read_frames(path: str):
+    """Xom freym fayli (`data/raw/frames-*.bin` formati): f64 vaqt + u32 uzunlik + baytlar (LE)."""
+    with open(path, 'rb') as f:
+        data = f.read()
+    p = 0
+    while p + 12 <= len(data):
+        ts, n = struct.unpack_from('<dI', data, p)
+        p += 12
+        yield ts, data[p:p + n]
+        p += n
+
+
+def cmd_import_map(a):
+    db = open_db(a.db)
+    saved = 0
+    for path in a.files:
+        n = 0
+        for ts, frame in read_frames(path):
+            for c in find_map_chunks(frame):
+                n += market_db.save_map_chunk(db, x=c['x'], y=c['y'], terrain=c['terrain'],
+                                              visible=c['visible'], unix=ts)
+        db.commit()
+        print(f'{path}: {n} chunk yozildi')
+        saved += n
+    st = market_db.map_stats(db)
+    print(f'Jami: {saved}; bazada {st["chunks"]} chunk, yuborilmagan: {st["pending"]}')
+
+
+def cmd_map(a):
+    db = open_db(a.db)
+    st = market_db.map_stats(db)
+    if not st['chunks']:
+        print('Xarita ma\'lumoti hali yo\'q. Recorder ishlab turganda o\'yinda botni yangi joylarga yuboring.')
+        return
+    x0, y0, x1, y1 = st['bounds']
+    print(f'Chunk\'lar: {st["chunks"]} (yuborilmagan: {st["pending"]}), '
+          f'hudud: x {x0 * 32}..{x1 * 32 + 31}, y {y0 * 32}..{y1 * 32 + 31} (hujayra)')
+
+
 def cmd_storage(a):
     db = open_db(a.db)
     home = market_db.get_meta(db, 'home_base_id')
@@ -440,6 +498,10 @@ def main():
     sp.set_defaults(fn=cmd_site_config)
     sub.add_parser('sync', help='yuborilmaganlarini saytga yuborish').set_defaults(fn=cmd_sync)
     sub.add_parser('storage', help='baza omborlari (o\'yin trafigidan)').set_defaults(fn=cmd_storage)
+    sub.add_parser('map', help='xarita chunk\'lari holati').set_defaults(fn=cmd_map)
+    sp = sub.add_parser('import-map', help='xom freym faylidan xarita chunk\'larini olish')
+    sp.add_argument('files', nargs='+')
+    sp.set_defaults(fn=cmd_import_map)
     a = p.parse_args()
     a.server = tuple(a.server or erz_capture.DEFAULT_SERVERS)
     a.fn(a)

@@ -435,3 +435,40 @@ def find_market_messages(frame: bytes) -> list[list[dict]]:
             found.append(bases)
             end = end_i
     return found
+
+
+# --- xarita (SCFieldChunkFullData, 46) ----------------------------------------------------
+#
+# 2e | u16 cx | u16 cy | 80 08 + 1024 bayt visible | 80 08 + 1024 bayt terrain | ...
+# (80 08 — LEB128 uzunlik = 1024). Chunk — 32x32 hujayra, dunyo hujayrasi = (cx*32 + i%32, cy*32 + i//32).
+# Qiymat — o'yindagi Cell enum kodi (Regolith=16, DenseOre=23, WaterIce=26, BackBurning=11 — fazo).
+# terrain — tog' jinsi (o'yin uni tuman ostidagi joylar uchun ham yuboradi); visible — o'yinchi
+# ko'rgan qatlam: 1 = hali ochilmagan, 7 = bo'sh fazo. Xabar odatda 44 (SCCameraMove) freymi ichida keladi.
+
+TYPE_FIELD_CHUNK_FULL = 46
+CHUNK_SIZE = 32
+CHUNK_CELLS = CHUNK_SIZE * CHUNK_SIZE
+_CHUNK_LEN = b'\x80\x08'
+_MAX_CELL_CODE = 64        # Cell enum'da 45 ta qiymat; kattasi uchrasa — bu chunk emas
+_MAX_CHUNK_COORD = 4096
+
+
+def find_map_chunks(frame: bytes) -> list[dict]:
+    """Freymdagi to'liq chunk'lar: [{'x', 'y', 'terrain': bytes, 'visible': bytes}] (bir chunk bir marta)."""
+    found: dict[tuple[int, int], dict] = {}
+    i = frame.find(_CHUNK_LEN)
+    while i >= 0:
+        start = i - 5
+        end = i + 4 + 2 * CHUNK_CELLS
+        if (start >= 0 and frame[start] == TYPE_FIELD_CHUNK_FULL and end <= len(frame)
+                and frame[i + 2 + CHUNK_CELLS:i + 4 + CHUNK_CELLS] == _CHUNK_LEN):
+            cx, cy = struct.unpack_from('<HH', frame, start + 1)
+            visible = bytes(frame[i + 2:i + 2 + CHUNK_CELLS])
+            terrain = bytes(frame[i + 4 + CHUNK_CELLS:end])
+            if (cx < _MAX_CHUNK_COORD and cy < _MAX_CHUNK_COORD
+                    and max(terrain) < _MAX_CELL_CODE and max(visible) < _MAX_CELL_CODE):
+                found[(cx, cy)] = {'x': cx, 'y': cy, 'terrain': terrain, 'visible': visible}
+                i = frame.find(_CHUNK_LEN, end)
+                continue
+        i = frame.find(_CHUNK_LEN, i + 1)
+    return list(found.values())

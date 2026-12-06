@@ -1,4 +1,7 @@
-import { Boxes, Menu, LogIn, UserPlus, Calculator, Wand2, Star, Package, GitCompare, ClipboardList, CandlestickChart } from 'lucide-react'
+import {
+  Boxes, Menu, LogIn, UserPlus, Calculator, Wand2, Star, Package, GitCompare, ClipboardList, CandlestickChart,
+  Map as MapIcon,
+} from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../contexts/AuthContext'
@@ -93,11 +96,26 @@ export default function Header({ onToggleSidebar }: Props) {
       {user && (
         <Link
           to="/market"
+          title={t('market.menuLink')}
           className="flex items-center gap-1 text-xs px-2 py-1 rounded text-skin-muted
             hover:text-dark-gold hover:bg-dark-hover/60 transition-colors"
         >
           <CandlestickChart size={14} />
-          <span className="hidden sm:inline">{t('market.menuLink')}</span>
+          {/* header to'lib qolmasin — yozuv faqat keng ekranda */}
+          <span className="hidden 2xl:inline">{t('market.menuLink')}</span>
+        </Link>
+      )}
+
+      {user && (
+        <Link
+          to="/map"
+          title={t('map.menuLink')}
+          className="flex items-center gap-1 text-xs px-2 py-1 rounded text-skin-muted
+            hover:text-dark-gold hover:bg-dark-hover/60 transition-colors"
+        >
+          <MapIcon size={14} />
+          {/* header to'lib qolmasin — yozuv faqat keng ekranda */}
+          <span className="hidden 2xl:inline">{t('map.menuLink')}</span>
         </Link>
       )}
 

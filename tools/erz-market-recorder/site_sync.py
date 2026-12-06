@@ -13,6 +13,7 @@ token egasining inventariga yoziladi.
 """
 from __future__ import annotations
 
+import base64
 import json
 import os
 import threading
@@ -113,6 +114,23 @@ def build_storage_payload(st: dict, home_base_id: str | None) -> dict:
     }
 
 
+MAP_BATCH = 100        # ~280 KB JSON
+_MAP_MAX_BATCHES = 50  # bitta sync chaqiruvida ko'pi bilan
+
+
+def build_map_payload(rows: list[dict]) -> dict:
+    """Xarita chunk'lari -> /api/market/map/chunks so'rovi (hujayralar base64).
+
+    Paketning vaqti — undagi eng kech holat; sayt o'zidagi yangiroq chunk'ni almashtirmaydi.
+    """
+    return {
+        'capturedAt': _iso_utc(max(r['captured_unix'] for r in rows)),
+        'chunks': [{'x': r['x'], 'y': r['y'],
+                    'terrain': base64.b64encode(r['terrain']).decode('ascii'),
+                    'visible': base64.b64encode(r['visible']).decode('ascii')} for r in rows],
+    }
+
+
 # --- HTTP ------------------------------------------------------------------
 
 def push(cfg: dict, payload: dict, path: str = '/api/market/snapshots') -> dict:
@@ -198,6 +216,31 @@ def sync_storages(db, cfg: dict, log=print) -> int:
     return sent
 
 
+def sync_map(db, cfg: dict, log=print) -> int:
+    """Yangi/o'zgargan xarita chunk'larini saytga yuboradi. Qaytaradi: yuborilgan chunk'lar soni.
+
+    AuthError / RetryLater yuqoriga chiqadi.
+    """
+    sent = 0
+    for _ in range(_MAP_MAX_BATCHES):
+        rows = market_db.pending_map_chunks(db, MAP_BATCH)
+        if not rows:
+            break
+        try:
+            push(cfg, build_map_payload(rows), '/api/market/map/chunks')
+        except Rejected as e:
+            db.executemany('UPDATE map_chunks SET push_error = ? WHERE cx = ? AND cy = ?',
+                           [(str(e)[:300], r['x'], r['y']) for r in rows])
+            db.commit()
+            log(f'    xarita ({len(rows)} chunk) saytda rad etildi: {e}')
+            continue
+        db.executemany('UPDATE map_chunks SET pushed_unix = ? WHERE cx = ? AND cy = ? AND captured_unix = ?',
+                       [(r['captured_unix'], r['x'], r['y'], r['captured_unix']) for r in rows])
+        db.commit()
+        sent += len(rows)
+    return sent
+
+
 class Pusher(threading.Thread):
     """`run` paytida fonda ishlaydi: yangi snapshot saqlanganda (yoki vaqti-vaqti bilan) yuboradi."""
 
@@ -223,6 +266,9 @@ class Pusher(threading.Thread):
                 if sent:
                     print(f'    saytga yuborildi: {sent}')
                 sync_storages(db, self.cfg)
+                chunks = sync_map(db, self.cfg)
+                if chunks:
+                    print(f'    xarita saytga yuborildi: {chunks} chunk')
                 delay = 60.0
             except AuthError as e:
                 print(f'    [sayt] token qabul qilinmadi ({e}). Yuborish to\'xtatildi — '
