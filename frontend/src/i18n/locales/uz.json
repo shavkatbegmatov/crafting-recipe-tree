@@ -468,6 +468,7 @@
     "noResults": "Bu materiallardan hech narsa yasab bo'lmaydi",
     "error": "Qidirishda xatolik",
     "canMake": "{{count}} dona",
+    "canMakeKg": "{{count}} kg",
     "needHave": "{{need}} kerak, {{have}} bor"
   },
   "favorites": {

@@ -65,4 +65,29 @@ class CraftableSearchServiceTest {
                         tuple("Block", true, false),
                         tuple("Electro Osmotic", false, true));
     }
+
+    @Test
+    @DisplayName("natija birligi o'yin kodidan: dona yoki kg; kodsiz itemda noma'lum")
+    void resultUnitFromGameCode() {
+        CraftItem alumite = item(1L, "Alumite", true);
+        CraftItem block = item(2L, "Block", true);
+        block.setGameCode("Block");
+        CraftItem plastic = item(3L, "Plastic", true);
+        plastic.setGameCode("Plastic");
+        CraftItem custom = item(4L, "Custom", true);
+        when(gameVersionService.resolveOrCurrent(any())).thenReturn(v);
+        when(recipeRepository.findAllWithIngredientsByGameVersionId(2L)).thenReturn(List.of(
+                recipe(10L, block, alumite, 1),
+                recipe(11L, plastic, alumite, 1),
+                recipe(12L, custom, alumite, 1)));
+
+        List<CraftableItemDto> res = service.search(
+                List.of(new MaterialEntry(1L, BigDecimal.TEN)), null);
+
+        assertThat(res).extracting(CraftableItemDto::resultItemName, CraftableItemDto::pieces)
+                .containsExactlyInAnyOrder(
+                        tuple("Block", true),
+                        tuple("Plastic", false),
+                        tuple("Custom", null));
+    }
 }

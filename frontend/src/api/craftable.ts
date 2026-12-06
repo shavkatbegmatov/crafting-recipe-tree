@@ -25,6 +25,8 @@ export interface CraftableItem {
   imageUrl: string | null
   /** Natija item o'yinda bormi; false — hali chiqmagan (backend bunday itemlarni oxiriga qo'yadi). */
   inGame?: boolean
+  /** Natija o'yinda dona bilan sanaladimi (aks holda kg) — maxCraftable birligi; null — noma'lum (o'yin kodi yo'q). */
+  pieces?: boolean | null
   maxCraftable: number
   fullyCraftable: boolean
   /** 0..1 — o'rtacha tayyorlik darajasi (har ingredient bo'yicha have/required). */

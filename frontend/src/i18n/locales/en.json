@@ -468,6 +468,7 @@
     "noResults": "Nothing can be crafted from these materials",
     "error": "Search error",
     "canMake": "{{count}} pcs",
+    "canMakeKg": "{{count}} kg",
     "needHave": "need {{need}}, have {{have}}"
   },
   "favorites": {

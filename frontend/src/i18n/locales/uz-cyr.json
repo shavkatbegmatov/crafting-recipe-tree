@@ -468,6 +468,7 @@
     "noResults": "Бу материаллардан ҳеч нарса ясаб бўлмайди",
     "error": "Қидиришда хатолик",
     "canMake": "{{count}} дона",
+    "canMakeKg": "{{count}} кг",
     "needHave": "{{need}} керак, {{have}} бор"
   },
   "favorites": {
