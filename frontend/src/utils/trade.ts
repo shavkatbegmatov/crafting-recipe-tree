@@ -203,6 +203,13 @@ function older(a: string | null, b: string | null): string | null {
 
 const indexOf = (hub: HubBook) => new Map(hub.items.map((m) => [normCode(m.code), m]))
 
+/** Habdagi itemlar saytdagi item id bo'yicha (o'yin kodi saytga mos kelmaganlari kirmaydi). */
+export function itemIndex(hub: HubBook): Map<number, MarketItemPrice> {
+  const m = new Map<number, MarketItemPrice>()
+  for (const it of hub.items) if (it.itemId != null && !m.has(it.itemId)) m.set(it.itemId, it)
+  return m
+}
+
 /**
  * Barcha foydali yo'llar: har item va har (sotib olish habi → sotish habi) juftligi uchun.
  * Bir item bir necha yo'lda bir xil sotuvchilarni ishlatadi — yo'llar foydasini qo'shib bo'lmaydi.
