@@ -2,7 +2,9 @@ import { useItems, useCategories } from '../hooks/useItems'
 import { useTranslation } from 'react-i18next'
 import { useLocalizedField } from '../hooks/useLanguage'
 import { useContentWidth } from '../hooks/useContentWidth'
+import { useAuth } from '../contexts/AuthContext'
 import ItemList from '../components/items/ItemList'
+import HomeOverview from '../components/home/HomeOverview'
 import {
   Package, Layers, Cpu, Box, Gem, Zap, Wrench, FlaskConical, Hammer, Droplet, Atom, Cog, Pickaxe, Truck,
   Flame, Snowflake, Orbit,
@@ -18,6 +20,7 @@ const ICON_MAP: Record<string, React.ComponentType<any>> = {
 export default function HomePage() {
   const { t } = useTranslation()
   const { getField } = useLocalizedField()
+  const { user } = useAuth()
   const contentWidth = useContentWidth('max-w-7xl')
   const { data: items, isLoading } = useItems()
   const { data: categories } = useCategories()
@@ -34,6 +37,9 @@ export default function HomePage() {
         <h1 className="text-xl font-display tracking-wide text-skin-base mb-1">{t('home.title')}</h1>
         <p className="text-sm text-skin-muted">{t('home.subtitle')}</p>
       </div>
+
+      {/* Kirgan foydalanuvchiga — inventar, ombor, craft va savdo bo'yicha qisqa xulosa */}
+      {user && <HomeOverview />}
 
       {stats && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

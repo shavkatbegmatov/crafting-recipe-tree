@@ -20,6 +20,35 @@
     "title": "Crafting Recipes",
     "subtitle": "All elements and their recipes"
   },
+  "overview": {
+    "title": "Overview",
+    "open": "Open",
+    "market": "Market: {{hubs}} hubs, updated {{ago}}",
+    "marketStale": "stale: {{count}}",
+    "staleHint": "This hub's prices are older than 6 hours — orders may have changed",
+    "noMarket": "No market prices recorded yet",
+    "craft": {
+      "title": "Craft from inventory",
+      "ready": "ready to craft",
+      "chain": "{{count}} more — via intermediate items",
+      "empty": "Inventory is empty — add your materials",
+      "none": "Nothing can be crafted from your inventory yet"
+    },
+    "storage": {
+      "title": "In-game storage",
+      "valueHint": "Revenue if each item is sold at its best hub — into buy orders, within their volumes",
+      "kinds": "Items: {{kinds}} · with buyers: {{sellable}}",
+      "better": "Sells higher at another hub: {{count}} — {{gain}} ₣"
+    },
+    "profit": {
+      "title": "Most profitable crafts",
+      "perHour": "{{value}} ₣/h",
+      "none": "No profitable recipes found"
+    },
+    "trade": {
+      "title": "Trade routes"
+    }
+  },
   "welcome": {
     "eyebrow": "ERZ · fan craft navigator",
     "title": "ENTER THE CRAFT-SECTOR",
