@@ -488,7 +488,14 @@
       "notInCatalog": "Saytdagi katalogda bu o'yin kodi yo'q",
       "kg": "kg",
       "pcs": "dona",
-      "unknownHint": "{{count}} ta material katalogda topilmadi — admin item'ga o'yin kodini qo'shsa, inventarga ham tushadi."
+      "unknownHint": "{{count}} ta material katalogda topilmadi — admin item'ga o'yin kodini qo'shsa, inventarga ham tushadi.",
+      "value": "Bozor qiymati",
+      "valueHint": "Ombordagi narsalar tanlangan habdagi market narxida. Darhol sotish — eng yuqori xarid narxida (bid); buyurtma bilan — eng arzon sotish narxida (ask). Narxi yo'q itemlar qiymatga kirmaydi.",
+      "priceHub": "Narx",
+      "sideBid": "Darhol sotish",
+      "sideAsk": "Buyurtma bilan",
+      "unpriced": "narxi yo'q: {{count}}",
+      "noPrice": "Bu habda shu tomonda narx yo'q"
     }
   },
   "market": {
