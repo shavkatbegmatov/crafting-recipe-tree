@@ -515,6 +515,13 @@
     "remove": "Remove from favorites",
     "loginRequired": "Sign in to use favorites"
   },
+  "watchlist": {
+    "title": "Favorites prices",
+    "subtitle": "Best prices of your favorite items across all hubs: where to sell right away, where to buy cheapest, the 24h change and profitable trade between hubs.",
+    "changeHint": "Change of this price at this hub over about 24 hours",
+    "footnote": "Based on the latest order book of each hub.",
+    "missing": "Not on any hub: {{count}}."
+  },
   "inventory": {
     "title": "My inventory",
     "subtitle": "Save your materials — what you can craft is calculated automatically",

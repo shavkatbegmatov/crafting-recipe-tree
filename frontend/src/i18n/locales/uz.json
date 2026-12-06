@@ -515,6 +515,13 @@
     "remove": "Sevimlilardan olib tashlash",
     "loginRequired": "Sevimlilar uchun tizimga kiring"
   },
+  "watchlist": {
+    "title": "Sevimlilar narxi",
+    "subtitle": "Sevimli itemlaringizning barcha hablardagi eng yaxshi narxi: qayerda darhol sotish, qayerda eng arzon sotib olish, sutkalik o'zgarish va hablar orasidagi foydali savdo.",
+    "changeHint": "Shu habdagi shu narxning taxminan 24 soatlik o'zgarishi",
+    "footnote": "Har habning oxirgi order kitobi bo'yicha.",
+    "missing": "Hech bir habda yo'q: {{count}}."
+  },
   "inventory": {
     "title": "Mening inventarim",
     "subtitle": "Materiallaringizni saqlang — yasash mumkin bo'lgan narsalar avtomatik chiqadi",
