@@ -89,6 +89,13 @@ server {
         try_files $uri $uri/ /index.html;
     }
 
+    # index.html keshlanmasin: deploy'dan keyin brauzer har doim yangi fayl nomlarini olsin.
+    # Aks holda (Cache-Control yo'q — brauzer o'zicha keshlaydi) eski index.html serverda endi
+    # yo'q JS fayllarini so'raydi. `/` va SPA yo'llari (try_files) ham shu yerga ichki yo'naladi.
+    location = /index.html {
+        add_header Cache-Control "no-cache";
+    }
+
     # Static asset caching
     location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2)$ {
         expires 1y;

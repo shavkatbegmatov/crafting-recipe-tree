@@ -809,7 +809,8 @@
   "errorBoundary": {
     "title": "Nimadir xato ketdi",
     "message": "Kutilmagan xatolik yuz berdi. Sahifani yangilab ko'ring.",
-    "reload": "Sahifani yangilash"
+    "reload": "Sahifani yangilash",
+    "updating": "Sayt yangilandi — sahifa qayta yuklanmoqda…"
   },
   "time": {
     "seconds": "{{count}}s",
