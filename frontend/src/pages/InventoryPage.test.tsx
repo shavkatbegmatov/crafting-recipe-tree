@@ -27,10 +27,26 @@ const result = (id: number, name: string, max: number) => ({
   completeness: 1, totalIngredients: 1, missingCount: 0, missing: [],
 })
 
-// Backend tartibi: Blok, Yoqilg'i, Kabel (Kabelni hech kim sotib olmaydi)
+const step = (itemId: number, name: string, quantity: number) =>
+  ({ itemId, name, nameUz: name, nameEn: name, nameUzCyr: name, quantity, pieces: true })
+
+// Backend tartibi: Blok, Yoqilg'i, Kabel (Kabelni hech kim sotib olmaydi); keyin oraliq orqali
+// yasaladigan Hyper Cap va yetmaydigan Laser
 vi.mock('../hooks/useCraftable', () => ({
   useCraftable: () => ({
-    data: [result(10, 'Block', 5), result(11, 'Fuel', 4), result(12, 'Cable', 3)],
+    data: [
+      result(10, 'Block', 5), result(11, 'Fuel', 4), result(12, 'Cable', 3),
+      {
+        ...result(13, 'Hyper Cap', 0), fullyCraftable: false, completeness: 0, missingCount: 1,
+        missing: [{ itemId: 20, name: 'Electronics', nameUz: 'Electronics', nameEn: 'Electronics', nameUzCyr: 'Electronics', required: 10, have: 0 }],
+        chainCraftable: 6, intermediates: [step(20, 'Electronics', 10)],
+      },
+      {
+        ...result(14, 'Laser', 0), fullyCraftable: false, completeness: 0.5, missingCount: 1,
+        missing: [{ itemId: 21, name: 'Diamond', nameUz: 'Diamond', nameEn: 'Diamond', nameUzCyr: 'Diamond', required: 5, have: 0 }],
+        chainCraftable: 0, intermediates: [],
+      },
+    ],
     isLoading: false,
     isError: false,
   }),
@@ -90,10 +106,13 @@ const render = () =>
     )
   })
 
-const cards = () => [...host.querySelectorAll('.panel')].filter((c) => c.textContent?.includes('pcs'))
-const cardOf = (name: string) =>
-  cards().find((c) => c.querySelector('span.flex-1')?.textContent === name)!.textContent!.replace(/\s+/g, ' ')
-const order_ = () => cards().map((c) => c.querySelector('span.flex-1')?.textContent)
+// To'liq yasaladigan kartalar — yashil nishonli
+const cards = () => [...host.querySelectorAll('.panel')].filter((c) => c.querySelector('span[class*="bg-green-500"]'))
+const nameOf = (card: Element) => card.querySelector('.flex-1')?.textContent
+const cardOf = (name: string) => cards().find((c) => nameOf(c) === name)!.textContent!.replace(/\s+/g, ' ')
+const order_ = () => cards().map(nameOf)
+const sectionOf = (title: string) =>
+  [...host.querySelectorAll('h3')].find((h) => h.textContent?.includes(title))!.closest('.space-y-2\\.5')!
 const p = (v: number) => formatPrice(v, 'en-US')
 
 describe('InventoryPage — yasash yoki xomashyoni sotish', () => {
@@ -138,5 +157,23 @@ describe('InventoryPage — yasash yoki xomashyoni sotish', () => {
     expect(host.textContent).not.toContain('Craft or sell the materials')
     expect(host.textContent).not.toContain('No hub buys')
     expect(host.textContent).not.toContain('Most profitable first')
+  })
+})
+
+describe('InventoryPage — oraliq itemlar orqali yasash', () => {
+  it("alohida bo'limda; \"deyarli\" ro'yxatida faqat oraliqlar orqali ham yetmaydiganlar", () => {
+    render()
+    const chain = sectionOf('Craftable via intermediates')
+    expect(chain.querySelector('h3')!.textContent).toContain('(1)')
+    const chainText = chain.textContent!.replace(/\s+/g, ' ')
+    expect(chainText).toContain('Hyper Cap')
+    expect(chainText).toContain('6 pcs')
+    expect(chainText).toContain('Craft first (per 1 pcs):')
+    expect(chainText).not.toContain('Laser')
+
+    const almost = sectionOf('Almost')
+    expect(almost.textContent).toContain('Laser')
+    expect(almost.textContent).not.toContain('Hyper Cap')
+    expect(almost.querySelector('h3')!.textContent).toContain('(1)')
   })
 })

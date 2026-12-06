@@ -469,7 +469,10 @@
     "error": "Search error",
     "canMake": "{{count}} pcs",
     "canMakeKg": "{{count}} kg",
-    "needHave": "need {{need}}, have {{have}}"
+    "needHave": "need {{need}}, have {{have}}",
+    "chainTitle": "Craftable via intermediates",
+    "chainHint": "Some intermediate items are missing, but you can craft them first from your materials. Crafting on the item page counts the same way.",
+    "chainFirst": "Craft first (per 1 {{unit}}):"
   },
   "favorites": {
     "title": "Favorites",

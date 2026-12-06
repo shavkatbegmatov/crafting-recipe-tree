@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import { useCategories } from '../hooks/useItems'
 import { useCraftable } from '../hooks/useCraftable'
+import { isChainCraftable } from '../api/craftable'
 import { useCraftHistory } from '../hooks/useCraft'
 import { useContentWidth } from '../hooks/useContentWidth'
 import { useGoBack } from '../hooks/useGoBack'
@@ -16,6 +17,7 @@ import { useGameStorage } from '../hooks/useGameStorage'
 import GameStoragePanel from '../components/items/GameStoragePanel'
 import MaterialPicker, { type PickedItem } from '../components/items/MaterialPicker'
 import CraftableResultCard from '../components/items/CraftableResultCard'
+import ChainCraftableSection from '../components/items/ChainCraftableSection'
 import CraftOrSellLine from '../components/items/CraftOrSellLine'
 import ItemImageIcon from '../components/ui/ItemImageIcon'
 import Spinner from '../components/ui/Spinner'
@@ -80,7 +82,9 @@ export default function InventoryPage() {
 
   const colorOf = (code?: string) => categories?.find((c) => c.code === code)?.color || DEFAULT_CATEGORY_COLOR
   const fully = useMemo(() => data?.filter((c) => c.fullyCraftable) ?? [], [data])
-  const partialAll = data?.filter((c) => !c.fullyCraftable) ?? []
+  // Oraliq itemlarni ham yasab yasaladiganlar — alohida bo'lim; "deyarli"da qolmaydi
+  const chainItems = data?.filter(isChainCraftable) ?? []
+  const partialAll = data?.filter((c) => !c.fullyCraftable && !isChainCraftable(c)) ?? []
   const partial = almostOnly ? partialAll.filter((c) => c.missingCount <= 2) : partialAll
 
   // Yasab sotish yoki xomashyoni sotish — faqat to'liq yasaladiganlar uchun, barcha hablar narxida
@@ -159,7 +163,7 @@ export default function InventoryPage() {
             <div className="flex justify-center py-10"><Spinner /></div>
           ) : isError ? (
             <div className="py-8 text-center text-sm text-red-400">{t('craftable.error')}</div>
-          ) : fully.length === 0 && partialAll.length === 0 ? (
+          ) : fully.length === 0 && chainItems.length === 0 && partialAll.length === 0 ? (
             <div className="panel py-10 text-center text-sm text-skin-dark">
               {t('craftable.noResults')}
             </div>
@@ -199,6 +203,7 @@ export default function InventoryPage() {
                   </div>
                 </div>
               )}
+              <ChainCraftableSection items={chainItems} colorOf={colorOf} heading="h3" />
               {partialAll.length > 0 && (
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2">

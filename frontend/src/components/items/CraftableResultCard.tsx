@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AlertCircle } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { AlertCircle, Hammer } from 'lucide-react'
 import { useLocalizedField } from '../../hooks/useLanguage'
 import ItemImageIcon from '../ui/ItemImageIcon'
 import NotInGameBadge from '../ui/NotInGameBadge'
-import type { CraftableItem } from '../../api/craftable'
+import { isChainCraftable, type CraftableItem } from '../../api/craftable'
+import { formatKg, intlLocale } from '../../utils/market'
 
 function fmt(n: number): string {
   return String(Math.round(n * 10000) / 10000)
@@ -25,15 +27,23 @@ interface Props {
 }
 
 /**
- * "Nima yasay olaman" natija kartasi — to'liq yasaladigan (yashil badge) yoki
- * qisman (tayyorlik progress bari + yetishmayotgan ingredientlar) ko'rinishida.
- * CraftableSearchPage va InventoryPage o'rtasida bo'lishiladi.
+ * "Nima yasay olaman" natija kartasi — to'liq yasaladigan (yashil badge), oraliq itemlarni ham
+ * yasab yasaladigan (oltin badge + avval yasaladiganlar) yoki qisman (tayyorlik progress bari +
+ * yetishmayotgan ingredientlar) ko'rinishida. CraftableSearchPage va InventoryPage o'rtasida
+ * bo'lishiladi.
  */
 export default function CraftableResultCard({ item: c, categoryColor, children }: Props) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const locale = intlLocale(i18n.language)
   const { getField } = useLocalizedField()
   const pct = Math.round(c.completeness * 100)
   const color = barColor(pct)
+  const chain = isChainCraftable(c)
+  // Birlik noma'lum bo'lsa (o'yin kodi yo'q) — avvalgidek dona
+  const unitOf = (pieces: boolean | null | undefined) =>
+    pieces === false ? t('inventory.gameStorage.kg') : t('inventory.gameStorage.pcs')
+  const canMake = (count: number) =>
+    c.pieces === false ? t('craftable.canMakeKg', { count }) : t('craftable.canMake', { count })
 
   return (
     <div className="panel p-3">
@@ -44,14 +54,23 @@ export default function CraftableResultCard({ item: c, categoryColor, children }
           size={28}
           fallbackColor={categoryColor}
         />
-        <span className="flex-1 text-sm text-skin-base truncate">{getField(c, 'resultItemName')}</span>
+        <Link
+          to={`/items/${c.resultItemId}`}
+          className="flex-1 text-sm text-skin-base hover:text-skin-accent truncate transition-colors"
+        >
+          {getField(c, 'resultItemName')}
+        </Link>
         {c.inGame === false && <NotInGameBadge />}
         {c.fullyCraftable ? (
           <span className="shrink-0 text-[11px] px-2 py-0.5 rounded-full bg-green-500/15 text-green-300 border border-green-500/30">
-            {/* Birlik noma'lum bo'lsa (o'yin kodi yo'q) — avvalgidek dona */}
-            {c.pieces === false
-              ? t('craftable.canMakeKg', { count: c.maxCraftable })
-              : t('craftable.canMake', { count: c.maxCraftable })}
+            {canMake(c.maxCraftable)}
+          </span>
+        ) : chain ? (
+          <span
+            className="shrink-0 text-[11px] px-2 py-0.5 rounded-full bg-dark-gold/15 text-dark-gold border border-dark-gold/30"
+            title={t('craftable.chainHint')}
+          >
+            {canMake(c.chainCraftable ?? 0)}
           </span>
         ) : (
           <span
@@ -63,7 +82,22 @@ export default function CraftableResultCard({ item: c, categoryColor, children }
         )}
       </div>
 
-      {!c.fullyCraftable && (
+      {chain && (c.intermediates?.length ?? 0) > 0 && (
+        <div className="mt-2 pl-1 space-y-0.5 text-[11px]">
+          <p className="text-skin-muted">{t('craftable.chainFirst', { unit: unitOf(c.pieces) })}</p>
+          {c.intermediates!.map((s) => (
+            <div key={s.itemId} className="flex items-center gap-1.5">
+              <Hammer size={11} className="text-dark-gold/80 shrink-0" />
+              <Link to={`/items/${s.itemId}`} className="text-skin-base hover:text-skin-accent transition-colors">
+                {getField(s, 'name')}
+              </Link>
+              <span className="text-skin-muted">— {formatKg(s.quantity, locale)} {unitOf(s.pieces)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {!c.fullyCraftable && !chain && (
         <>
           {/* Tayyorlik progress bari */}
           <div className="mt-2.5 flex items-center gap-2">

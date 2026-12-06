@@ -38,10 +38,19 @@ public record CraftableItemDto(
         /** Yetishmayotgan ingredient turlari soni. */
         int missingCount,
         /** Yetishmayotgan ingredientlar (bo'sh bo'lsa — hammasi yetarli). */
-        List<MissingMaterial> missing
+        List<MissingMaterial> missing,
+        /**
+         * Bevosita yasab bo'lmasa: oraliq itemlarni ham inventardan yasab, nechta birlik yasash mumkin
+         * (bulk craft yechimi bilan bir xil hisob). 0 — oraliqlar orqali ham yetmaydi; bevosita
+         * yasaladigan itemda ham 0.
+         */
+        int chainCraftable,
+        /** 1 birlik yasash uchun avval yasaladigan oraliq itemlar (avval yasalishi kerakligi birinchi). */
+        List<ChainStep> intermediates
 ) {
     public static CraftableItemDto from(CraftItem item, int maxCraftable, boolean fully,
-                                        double completeness, int totalIngredients, List<MissingMaterial> missing) {
+                                        double completeness, int totalIngredients, List<MissingMaterial> missing,
+                                        int chainCraftable, List<ChainStep> intermediates) {
         return CraftableItemDto.builder()
                 .resultItemId(item.getId())
                 .resultItemName(item.getName())
@@ -58,7 +67,33 @@ public record CraftableItemDto(
                 .totalIngredients(totalIngredients)
                 .missingCount(missing.size())
                 .missing(missing)
+                .chainCraftable(chainCraftable)
+                .intermediates(intermediates)
                 .build();
+    }
+
+    /** Avval yasaladigan oraliq item va uning miqdori (birligi: {@code pieces} — dona, aks holda kg). */
+    @Builder
+    public record ChainStep(
+            Long itemId,
+            String name,
+            String nameUz,
+            String nameEn,
+            String nameUzCyr,
+            BigDecimal quantity,
+            Boolean pieces
+    ) {
+        public static ChainStep from(CraftItem item, BigDecimal quantity) {
+            return ChainStep.builder()
+                    .itemId(item.getId())
+                    .name(item.getName())
+                    .nameUz(item.getNameUz())
+                    .nameEn(item.getNameEn())
+                    .nameUzCyr(item.getNameUzCyr())
+                    .quantity(quantity)
+                    .pieces(item.getGameCode() == null ? null : GameUnits.isPieces(item.getGameCode()))
+                    .build();
+        }
     }
 
     /** Yetishmayotgan ingredient: nechta kerak va foydalanuvchida nechta bor. */

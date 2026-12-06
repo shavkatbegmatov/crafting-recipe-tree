@@ -1,8 +1,10 @@
 package com.crafttree.service;
 
 import com.crafttree.dto.CraftableItemDto;
+import com.crafttree.dto.CraftableItemDto.ChainStep;
 import com.crafttree.dto.CraftableItemDto.MissingMaterial;
 import com.crafttree.dto.CraftableSearchRequest.MaterialEntry;
+import com.crafttree.entity.CraftItem;
 import com.crafttree.entity.GameVersion;
 import com.crafttree.entity.Recipe;
 import com.crafttree.entity.RecipeIngredient;
@@ -18,10 +20,14 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.function.Function;
 
 /**
  * "Nima yasay olaman?" — foydalanuvchi materiallaridan bevosita (bir qadamlik retsept bilan)
- * yasash mumkin bo'lgan itemlarni topadi.
+ * yasash mumkin bo'lgan itemlarni topadi. Bevosita yasab bo'lmaydiganlari uchun — oraliq itemlarni
+ * ham shu materiallardan yasab, yasash mumkinmi va nechta (bulk craft bilan bir xil yechim:
+ * {@link RecipeTreeService#resolveCraft}).
  * <p>
  * Berilgan versiyadagi barcha retseptlar bir marta (JOIN FETCH bilan) yuklanadi va xotirada
  * solishtiriladi. Har bir retsept chiqishi 1 dona deb hisoblanadi (domendagi qoida).
@@ -30,8 +36,12 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class CraftableSearchService {
 
+    /** Oraliqlar orqali yasaladigan miqdor qidiruvining yuqori chegarasi. */
+    static final int CHAIN_CAP = 100_000;
+
     private final RecipeRepository recipeRepository;
     private final GameVersionService gameVersionService;
+    private final RecipeTreeService recipeTreeService;
 
     @Transactional(readOnly = true)
     public List<CraftableItemDto> search(List<MaterialEntry> materials, String version) {
@@ -50,6 +60,9 @@ public class CraftableSearchService {
 
         GameVersion gv = gameVersionService.resolveOrCurrent(version);
         List<Recipe> recipes = recipeRepository.findAllWithIngredientsByGameVersionId(gv.getId());
+        Map<Long, Recipe> byResult = new HashMap<>();
+        recipes.forEach(r -> byResult.putIfAbsent(r.getResultItem().getId(), r));
+        Function<Long, Optional<Recipe>> recipeOf = id -> Optional.ofNullable(byResult.get(id));
 
         List<CraftableItemDto> result = new ArrayList<>();
         for (Recipe recipe : recipes) {
@@ -87,14 +100,29 @@ public class CraftableSearchService {
                 }
             }
 
-            // Faqat foydalanuvchi materiallariga aloqador retseptlarni qaytaramiz.
-            if (relevant) {
-                int max = (maxCraftable != null) ? maxCraftable.intValue() : 0;
+            int max = (maxCraftable != null) ? maxCraftable.intValue() : 0;
+            // Bevosita yetmasa — oraliq itemlarni ham yasab bo'ladimi
+            CraftItem target = recipe.getResultItem();
+            int chain = 0;
+            List<ChainStep> intermediates = List.of();
+            if (max < 1) {
+                RecipeTreeService.CraftResolution one = recipeTreeService.resolveCraft(target, BigDecimal.ONE, have, recipeOf);
+                intermediates = intermediates(one, target);
+                if (one.shortfall.isEmpty() && !intermediates.isEmpty()) {
+                    chain = maxChain(target, have, recipeOf);
+                } else {
+                    intermediates = List.of();
+                }
+            }
+
+            // Faqat foydalanuvchi materiallariga aloqador (yoki oraliqlar orqali yasaladigan) retseptlar.
+            if (relevant || chain > 0) {
                 int total = ingredients.size();
                 double completeness = total > 0
                         ? completenessSum.divide(BigDecimal.valueOf(total), 4, RoundingMode.HALF_UP).doubleValue()
                         : 0.0;
-                result.add(CraftableItemDto.from(recipe.getResultItem(), max, max >= 1, completeness, total, missing));
+                result.add(CraftableItemDto.from(target, max, max >= 1, completeness, total, missing,
+                        chain, intermediates));
             }
         }
 
@@ -104,9 +132,50 @@ public class CraftableSearchService {
         result.sort(Comparator
                 .comparing(CraftableItemDto::inGame).reversed()
                 .thenComparing(Comparator.comparing(CraftableItemDto::fullyCraftable).reversed())
+                .thenComparing(Comparator.comparingInt(CraftableItemDto::chainCraftable).reversed())
                 .thenComparing(Comparator.comparingInt(CraftableItemDto::maxCraftable).reversed())
                 .thenComparing(Comparator.comparingDouble(CraftableItemDto::completeness).reversed())
                 .thenComparingInt(CraftableItemDto::missingCount));
         return result;
+    }
+
+    /** Yechimdagi oraliq itemlar (maqsadning o'zisiz): chuqurrog'i — avval yasaladigani — birinchi. */
+    private static List<ChainStep> intermediates(RecipeTreeService.CraftResolution res, CraftItem target) {
+        return res.toCraft.values().stream()
+                .filter(s -> !s.item.getId().equals(target.getId()))
+                .sorted(Comparator.comparingInt((RecipeTreeService.ResolvedStep s) -> s.maxDepth).reversed())
+                .map(s -> ChainStep.from(s.item, s.quantity))
+                .toList();
+    }
+
+    /**
+     * Oraliqlar orqali nechta yasash mumkin (1 tasi mumkinligi oldindan ma'lum): avval ikki baravardan
+     * oshirib chegarani topamiz, keyin ikkiga bo'lib qidiramiz — yetishmovchilik miqdor bilan monoton.
+     */
+    private int maxChain(CraftItem target, Map<Long, BigDecimal> have, Function<Long, Optional<Recipe>> recipeOf) {
+        int ok = 1;
+        int fail = 2;
+        while (fits(target, fail, have, recipeOf)) {
+            ok = fail;
+            if (fail >= CHAIN_CAP) {
+                return CHAIN_CAP;
+            }
+            fail = Math.min(fail * 2, CHAIN_CAP);
+        }
+        while (fail - ok > 1) {
+            int mid = ok + (fail - ok) / 2;
+            if (fits(target, mid, have, recipeOf)) {
+                ok = mid;
+            } else {
+                fail = mid;
+            }
+        }
+        return ok;
+    }
+
+    private boolean fits(CraftItem target, int quantity, Map<Long, BigDecimal> have,
+                         Function<Long, Optional<Recipe>> recipeOf) {
+        return recipeTreeService.resolveCraft(target, BigDecimal.valueOf(quantity), have, recipeOf)
+                .shortfall.isEmpty();
     }
 }

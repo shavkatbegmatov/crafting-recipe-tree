@@ -36,7 +36,28 @@ export interface CraftableItem {
   /** Yetishmayotgan ingredient turlari soni. */
   missingCount: number
   missing: MissingMaterial[]
+  /**
+   * Bevosita yasab bo'lmasa: oraliq itemlarni ham materiallardan yasab, nechta yasash mumkin
+   * (bulk craft yechimi bilan bir xil). 0 — oraliqlar orqali ham yetmaydi.
+   */
+  chainCraftable?: number
+  /** 1 birlik uchun avval yasaladigan oraliq itemlar — avval yasalishi kerakligi birinchi. */
+  intermediates?: ChainStep[]
 }
+
+export interface ChainStep {
+  itemId: number
+  name: string
+  nameUz: string
+  nameEn: string
+  nameUzCyr: string
+  quantity: number
+  /** Dona bilan sanaladimi (aks holda kg); null — noma'lum. */
+  pieces?: boolean | null
+}
+
+/** Bevosita yasab bo'lmaydi, lekin oraliq itemlarni ham yasab — bo'ladi. */
+export const isChainCraftable = (c: CraftableItem) => !c.fullyCraftable && (c.chainCraftable ?? 0) > 0
 
 export async function searchCraftable(materials: MaterialEntry[], version?: string): Promise<CraftableItem[]> {
   const { data } = await client.post('/recipes/search-craftable', {

@@ -7,6 +7,8 @@ import { useContentWidth } from '../hooks/useContentWidth'
 import { useGoBack } from '../hooks/useGoBack'
 import MaterialPicker, { type PickedItem } from '../components/items/MaterialPicker'
 import CraftableResultCard from '../components/items/CraftableResultCard'
+import ChainCraftableSection from '../components/items/ChainCraftableSection'
+import { isChainCraftable } from '../api/craftable'
 import Spinner from '../components/ui/Spinner'
 import { DEFAULT_CATEGORY_COLOR } from '../utils/constants'
 
@@ -23,7 +25,9 @@ export default function CraftableSearchPage() {
 
   const colorOf = (code?: string) => categories?.find((c) => c.code === code)?.color || DEFAULT_CATEGORY_COLOR
   const fully = data?.filter((c) => c.fullyCraftable) ?? []
-  const partialAll = data?.filter((c) => !c.fullyCraftable) ?? []
+  // Oraliq itemlarni ham yasab yasaladiganlar — alohida bo'lim; "deyarli"da qolmaydi
+  const chainItems = data?.filter(isChainCraftable) ?? []
+  const partialAll = data?.filter((c) => !c.fullyCraftable && !isChainCraftable(c)) ?? []
   // "Deyarli" filtri: faqat 1-2 ta resurs yetishmayotganlar (backend completeness bo'yicha saralangan)
   const partial = almostOnly ? partialAll.filter((c) => c.missingCount <= 2) : partialAll
 
@@ -58,7 +62,7 @@ export default function CraftableSearchPage() {
           <div className="flex justify-center py-10"><Spinner /></div>
         ) : isError ? (
           <div className="py-8 text-center text-sm text-red-400">{t('craftable.error')}</div>
-        ) : fully.length === 0 && partialAll.length === 0 ? (
+        ) : fully.length === 0 && chainItems.length === 0 && partialAll.length === 0 ? (
           <div className="panel py-10 text-center text-sm text-skin-dark">
             {t('craftable.noResults')}
           </div>
@@ -77,6 +81,7 @@ export default function CraftableSearchPage() {
                 </div>
               </div>
             )}
+            <ChainCraftableSection items={chainItems} colorOf={colorOf} heading="h2" />
             {partialAll.length > 0 && (
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
