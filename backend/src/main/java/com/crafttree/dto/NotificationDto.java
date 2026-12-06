@@ -15,6 +15,8 @@ public record NotificationDto(
         String type,
         String actorUsername,
         String link,
+        /** Tur parametrlari (JSON matn) — frontend o'zi o'qiydi; ko'p turlarda null. */
+        String params,
         boolean read,
         LocalDateTime createdAt
 ) {
@@ -24,6 +26,7 @@ public record NotificationDto(
                 .type(n.getType())
                 .actorUsername(n.getActorUsername())
                 .link(n.getLink())
+                .params(n.getParams())
                 .read(n.isRead())
                 .createdAt(n.getCreatedAt())
                 .build();

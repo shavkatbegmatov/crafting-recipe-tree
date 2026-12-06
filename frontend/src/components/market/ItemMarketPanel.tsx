@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { AlertTriangle, ArrowRight, CandlestickChart, Route } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
 import ChangeCell from './ChangeCell'
+import ItemPriceAlerts from './ItemPriceAlerts'
 import { useMarketHubs } from '../../hooks/useMarket'
 import { amountAtBest, itemMarket, type HubQuote } from '../../utils/itemMarket'
 import {
@@ -167,6 +168,7 @@ export default function ItemMarketPanel({ itemId }: { itemId: number }) {
       {quotes.some((q) => isStale(q.capturedAt)) && (
         <p className="text-[11px] text-amber-400/90 mt-2">{t('trade.staleRoute')}</p>
       )}
+      <ItemPriceAlerts code={quotes[0].price.code} quotes={quotes} hubs={hubs} priceUnit={priceUnit} locale={locale} />
     </section>
   )
 }

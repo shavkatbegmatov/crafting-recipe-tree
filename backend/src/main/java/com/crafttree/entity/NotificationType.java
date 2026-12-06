@@ -20,6 +20,9 @@ public final class NotificationType {
     /** Foydalanuvchiga: chat xabarida @username bilan eslatildi. */
     public static final String CHAT_MENTION = "CHAT_MENTION";
 
+    /** Foydalanuvchiga: narx sharti bajarildi (parametrlar — {@code params} JSON'da). */
+    public static final String PRICE_ALERT = "PRICE_ALERT";
+
     private NotificationType() {
         // utility klass — instansiya yaratilmaydi
     }

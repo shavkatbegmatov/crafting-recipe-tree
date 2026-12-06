@@ -20,6 +20,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.Duration;
@@ -47,6 +48,8 @@ class MarketServiceTest {
     GameVersionService gameVersionService;
     @Mock
     JdbcTemplate jdbc;
+    @Mock
+    ApplicationEventPublisher events;
 
     @InjectMocks
     MarketService service;
@@ -105,6 +108,10 @@ class MarketServiceTest {
         assertThat(row[6]).isEqualTo(63.15);
         assertThat(row[7]).isEqualTo(150.0);
         assertThat(row[8]).isEqualTo(50.0);
+
+        // Narx bildirishnomalari uchun hodisa: hab nomi va eng yaxshi narxlar
+        verify(events).publishEvent(new MarketSnapshotIngested(DIA, "Хаб «Диа»",
+                List.of(new MarketSnapshotIngested.Quote("Zircon", 65.0, 63.15))));
     }
 
     @Test

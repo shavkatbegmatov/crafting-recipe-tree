@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { ArrowRight, Clock, Rocket } from 'lucide-react'
 import ItemImageIcon from '../ui/ItemImageIcon'
 import { cargoPlans, type CargoLimit, type CargoPlan } from '../../utils/cargoPlan'
-import { formatKg, formatPrice, formatSigned } from '../../utils/market'
+import { formatKg, formatPrice, formatSigned, parseAmount } from '../../utils/market'
 import { hubLabel, isStale, type HubBook } from '../../utils/trade'
 import type { MarketItemPrice } from '../../api/market'
 
@@ -13,11 +13,7 @@ const DEFAULT_CAPACITY = 1000
 /** Boshqa yo'nalishlardan nechtasi taklif qilinadi. */
 const ALTERNATIVES = 4
 
-/** Musbat son yoki null (bo'sh / noto'g'ri kiritilgan). Bo'shliq va vergul ham qabul qilinadi. */
-export function parseAmount(s: string): number | null {
-  const v = Number(s.replace(/\s/g, '').replace(',', '.'))
-  return s.trim() !== '' && Number.isFinite(v) && v > 0 ? v : null
-}
+export { parseAmount }
 
 const stored = (key: string, fallback: string) => {
   try {

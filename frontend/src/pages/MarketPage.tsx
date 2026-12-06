@@ -14,6 +14,7 @@ import ChangeCell from '../components/market/ChangeCell'
 import PriceHistoryChart, { SERIES_COLORS } from '../components/market/PriceHistoryChart'
 import MarketRecorderPanel from '../components/market/MarketRecorderPanel'
 import PriceMoversPanel from '../components/market/PriceMoversPanel'
+import MyPriceAlerts from '../components/market/MyPriceAlerts'
 import ItemImageIcon from '../components/ui/ItemImageIcon'
 import Spinner from '../components/ui/Spinner'
 import { DEFAULT_CATEGORY_COLOR } from '../utils/constants'
@@ -362,6 +363,9 @@ export default function MarketPage() {
               )}
             </div>
           )}
+
+          {/* Foydalanuvchining narx shartlari — bo'lsa */}
+          <MyPriceAlerts />
 
           {/* Barcha hablar bo'yicha sutkalik narx o'zgarishlari */}
           <PriceMoversPanel />

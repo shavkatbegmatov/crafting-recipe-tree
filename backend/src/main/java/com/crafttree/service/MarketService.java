@@ -11,6 +11,7 @@ import com.crafttree.repository.MarketSnapshotRepository;
 import com.crafttree.util.GameUnits;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -50,6 +51,7 @@ public class MarketService {
     private final CraftItemRepository craftItemRepository;
     private final GameVersionService gameVersionService;
     private final JdbcTemplate jdbc;
+    private final ApplicationEventPublisher events;
 
     // ------------------------------------------------------------------ ingest
 
@@ -83,13 +85,17 @@ public class MarketService {
         OffsetDateTime at = OffsetDateTime.ofInstant(req.capturedAt(), ZoneOffset.UTC);
         List<Object[]> orderRows = new ArrayList<>();
         List<Object[]> priceRows = new ArrayList<>();
+        List<MarketSnapshotIngested.Quote> quotes = new ArrayList<>();
         for (MarketIngestRequest.Item item : req.items()) {
             addOrders(orderRows, sid, item.code(), "ask", item.asks(), req.units());
             addOrders(orderRows, sid, item.code(), "bid", item.bids(), req.units());
+            Double bestAsk = bestPrice(item.asks(), true);
+            Double bestBid = bestPrice(item.bids(), false);
+            quotes.add(new MarketSnapshotIngested.Quote(item.code(), bestAsk, bestBid));
             priceRows.add(new Object[]{
                     sid, req.baseId(), at, item.code(), item.index(),
-                    bestPrice(item.asks(), true),
-                    bestPrice(item.bids(), false),
+                    bestAsk,
+                    bestBid,
                     volume(item.code(), item.asks(), req.units()),
                     volume(item.code(), item.bids(), req.units())});
         }
@@ -102,6 +108,8 @@ public class MarketService {
 
         log.info("Market snapshot #{}: base={}, {} item, {} order ({}, {})", sid, req.baseId(),
                 req.items().size(), orderRows.size(), req.source(), uploader.getUsername());
+        // Narx bildirishnomalari commit'dan keyin tekshiriladi (PriceAlertService)
+        events.publishEvent(new MarketSnapshotIngested(req.baseId(), base.getName(), quotes));
         return new MarketIngestResultDto("created", sid);
     }
 

@@ -32,6 +32,8 @@ function useInvalidateNotifications() {
   return () => {
     qc.invalidateQueries({ queryKey: ['notifications'] })
     qc.invalidateQueries({ queryKey: ['notificationsUnread'] })
+    // Narx bildirishnomasi kelsa shartning "ishladi" holati ham o'zgaradi
+    qc.invalidateQueries({ queryKey: ['priceAlerts'] })
   }
 }
 
