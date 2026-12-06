@@ -278,8 +278,10 @@ def sync_tracks(db, cfg: dict, log=print) -> int:
         market_db.mark_track_points(db, rows, 1)
         db.commit()
         sent += len(rows)
-    if market_db.purge_foreign_tracks(db, time.time()):
-        db.commit()
+    # DELETE hech narsa o'chirmasa ham tranzaksiya ochiladi — commit doim, aks holda yozish qulfi ochiq
+    # qolib, recorder'ning asosiy oqimi "database is locked" bilan yiqiladi
+    market_db.purge_foreign_tracks(db, time.time())
+    db.commit()
     return sent
 
 

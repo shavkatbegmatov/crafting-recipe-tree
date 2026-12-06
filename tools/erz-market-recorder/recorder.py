@@ -22,6 +22,7 @@ import csv
 import getpass
 import json
 import os
+import sqlite3
 import struct
 import sys
 import time
@@ -96,6 +97,8 @@ class Recorder:
         self._moves_since: dict[str, int] = {}
         self._tracks_reported = 0.0
         self._tracks_flushed = 0.0
+        self._unsaved_points: list = []
+        self._lock_warned = 0.0
         self._name_frame: bytes | None = None   # kirish freymi — yangi bot aniqlanganda nomini shundan olish
         self.pusher = pusher
         self.raw_dir = raw_dir
@@ -154,15 +157,28 @@ class Recorder:
         if ts - self._tracks_flushed >= 30:
             points += self.tracks.flush()
             self._tracks_flushed = ts
-        if points:
-            market_db.save_track_points(self.db, points)
-            self.db.commit()
+        self._save_points(points, ts)
         if self._moves_since and ts - self._tracks_reported >= 60:
             own = [f'{self.own_bots.get(b) or b[:8]} {n}' for b, n in self._moves_since.items() if b in self.own_bots]
             if own:
                 print(f'[{_stamp(ts)}] Botlar yo\'li: ' + ', '.join(own) + ' kuzatuv')
             self._moves_since.clear()
             self._tracks_reported = ts
+
+    def _save_points(self, points: list, ts: float) -> None:
+        """Yo'l nuqtalarini yozish. Baza band bo'lsa (Pusher yozayapti) — xotirada qoladi, keyin qayta."""
+        self._unsaved_points += points
+        if not self._unsaved_points:
+            return
+        try:
+            market_db.save_track_points(self.db, self._unsaved_points)
+            self.db.commit()
+            self._unsaved_points = []
+        except sqlite3.OperationalError as e:
+            self.db.rollback()
+            if ts - self._lock_warned >= 60:
+                print(f"[{_stamp(ts)}] Botlar yo'li: baza band ({e}), {len(self._unsaved_points)} nuqta keyin yoziladi")
+                self._lock_warned = ts
 
     def on_bot_names(self, names: dict[str, str], ts: float, quiet: bool = False):
         for bot_id, name in names.items():
@@ -175,10 +191,7 @@ class Recorder:
 
     def finish(self):
         """To'xtatishda: botlarning oxirgi joyini saqlash."""
-        points = self.tracks.flush(final=True)
-        if points:
-            market_db.save_track_points(self.db, points)
-            self.db.commit()
+        self._save_points(self.tracks.flush(final=True), time.time())
 
     def on_map_chunks(self, chunks: list[dict], ts: float):
         """Xarita chunk'lari: faqat o'zgarganlari yoziladi; saytga Pusher vaqti-vaqti bilan yuboradi."""
