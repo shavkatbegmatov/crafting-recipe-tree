@@ -1008,7 +1008,9 @@
     "instant": "Darhol",
     "byOrder": "Buyurtma bilan",
     "onlyProfitable": "Faqat foydali",
+    "allHubsHint": "Har item uchun eng katta foyda beradigan hab",
     "summary": "Retseptlar: {{count}} · narxi ma'lum: {{priced}} · foydali: {{profitable}}",
+    "hubsSummary": "Hablar: {{hubs}} (eskirgani: {{stale}})",
     "colCost": "Tannarx",
     "colSell": "Sotish narxi",
     "colProfit": "Foyda",
@@ -1018,6 +1020,9 @@
     "profitHint": "Sotish narxidan tannarx ayirmasi (1 birlik uchun)",
     "marginHint": "Foyda tannarxga nisbatan, %",
     "perHourHint": "Soatiga foyda, ₣: sayt hisobidagi craft vaqti bo'yicha, yasaladigan ingredientlar vaqti bilan",
+    "hubColHint": "Eng katta foyda beradigan hab: ingredientlar shu habda olinadi va mahsulot shu yerda sotiladi. Habni bossangiz, faqat u ko'rsatiladi",
+    "hubHint": "Narxlar {{ago}} olingan · bossangiz, faqat shu hab ko'rsatiladi",
+    "profitableHubs": "Foydali hablar: {{count}}",
     "ingredient": "Ingredient",
     "qty": "Miqdor",
     "source": "Qayerdan",
@@ -1034,7 +1039,8 @@
     "spread": "Sotish va xarid narxi orasida katta farq (×{{ratio}}) — narxni order kitobida tekshiring",
     "openItem": "Item sahifasi",
     "openMarket": "Market'da ko'rish",
-    "footnote": "Narxlar tanlangan habdagi oxirgi snapshotdan olinadi. Hisob order hajmini hisobga olmaydi: katta miqdorda narx boshqacha bo'lishi mumkin."
+    "footnote": "Narxlar tanlangan habdagi oxirgi snapshotdan olinadi. Hisob order hajmini hisobga olmaydi: katta miqdorda narx boshqacha bo'lishi mumkin.",
+    "footnoteAll": "Har item uchun eng katta foyda beradigan hab tanlangan: ingredientlar bitta habda olinadi va mahsulot o'sha habda sotiladi, hablar orasida tashish hisobga olinmaydi (uni «Savdo yo'llari» ko'rsatadi). Hisob order hajmini hisobga olmaydi."
   },
   "trade": {
     "menuLink": "Savdo",
