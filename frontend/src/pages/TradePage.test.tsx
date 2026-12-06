@@ -24,23 +24,19 @@ const BOOKS: Record<string, ReturnType<typeof item>[]> = {
   transit: [item('CarbonMass', [], [order(304.41, 500), order(98.24, 490)])],
 }
 
+// Hab ma'lumotini yig'ish useMarketHubs'da — bu yerda tayyor hablar beriladi
+const HUBS = [
+  { id: 'mareks', name: 'Mareks' },
+  { id: 'transit', name: 'Transit' },
+]
+
 vi.mock('../hooks/useMarket', () => ({
-  useMarketBases: () => ({
-    data: [
-      { id: 'mareks', name: 'Mareks', snapshotCount: 1, lastCapturedAt: null },
-      { id: 'transit', name: 'Transit', snapshotCount: 1, lastCapturedAt: null },
-    ],
-    isLoading: false,
-    isError: false,
-    isSuccess: true,
+  useMarketHubs: () => ({
+    bases: { data: HUBS, isLoading: false, isError: false, isSuccess: true },
+    hubs: HUBS.map((h) => ({ ...h, capturedAt: new Date().toISOString(), items: BOOKS[h.id] })),
+    loading: false,
+    someFailed: false,
   }),
-  useMarketLatestMany: (ids: string[]) =>
-    ids.map((id) => ({
-      data: { capturedAt: new Date().toISOString(), items: BOOKS[id] },
-      dataUpdatedAt: 1,
-      isLoading: false,
-      isError: false,
-    })),
 }))
 
 vi.mock('../hooks/useGameStorage', () => ({
@@ -97,6 +93,17 @@ describe('TradePage', () => {
     expect(row).toContain('990')
     expect(row).toContain(fmt(profit))
     expect(text()).toContain('Profitable routes: 1')
+  })
+
+  it('?q= — item sahifasidan kelganda qidiruv shu item bo\'yicha', () => {
+    // Kod belgilarsiz solishtiriladi: boshqa habda "Carbon Mass" deb yozilgan bo'lishi mumkin
+    render('/trade?q=carbon_mass')
+    expect(host.querySelector<HTMLInputElement>('input[placeholder]')!.value).toBe('carbon_mass')
+    expect(rows()[0]).toContain('Carbon Mass')
+    act(() => root.unmount())
+    root = createRoot(host)
+    render('/trade?q=Zircon')
+    expect(rows()).toEqual(['No profitable routes found'])
   })
 
   it('qayerdan filtri: tranzitdan yo\'l yo\'q', () => {

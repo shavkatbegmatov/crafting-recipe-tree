@@ -1093,5 +1093,22 @@
     "colUpdated": "Updated",
     "here": "here",
     "storageLink": "Where is it pricier?"
+  },
+  "itemMarket": {
+    "title": "Prices by hub",
+    "subtitle": "From the latest in-game market order books: the highest buyer and the lowest seller at each hub.",
+    "bestSell": "Where to sell",
+    "bestSellHint": "Highest buy order — sell now and you get this price (within the order's volume)",
+    "bestBuy": "Where to buy",
+    "bestBuyHint": "Lowest sell order — buy now and you pay this price (within the order's volume)",
+    "noBuyers": "No buyers at any hub",
+    "noSellers": "No sellers at any hub",
+    "atPrice": "{{amount}} {{unit}} at this price",
+    "route": "Trade between hubs",
+    "routeHint": "Buy cheap at one hub and sell higher at another — profit within the order volumes. Travel time and risk are not included.",
+    "bidHint": "Price of the highest buy order",
+    "askHint": "Price of the lowest sell order",
+    "volume": "Volume",
+    "volumeHint": "Total volume of all orders on this side"
   }
 }

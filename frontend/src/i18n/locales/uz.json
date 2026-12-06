@@ -1093,5 +1093,22 @@
     "colUpdated": "Yangilangan",
     "here": "shu yerda",
     "storageLink": "Qayerda qimmatroq?"
+  },
+  "itemMarket": {
+    "title": "Hablardagi narxlar",
+    "subtitle": "O'yindagi marketlarning oxirgi order kitobi bo'yicha: har habda eng qimmat xaridor va eng arzon sotuvchi.",
+    "bestSell": "Qayerda sotish",
+    "bestSellHint": "Eng qimmat xarid buyurtmasi — darhol sotsangiz shu narxni olasiz (buyurtma hajmi doirasida)",
+    "bestBuy": "Qayerda sotib olish",
+    "bestBuyHint": "Eng arzon sotish buyurtmasi — darhol sotib olsangiz shu narxni to'laysiz (buyurtma hajmi doirasida)",
+    "noBuyers": "Hech bir habda xaridor yo'q",
+    "noSellers": "Hech bir habda sotuvchi yo'q",
+    "atPrice": "shu narxda {{amount}} {{unit}}",
+    "route": "Hablar orasida savdo",
+    "routeHint": "Bir habda arzon sotib olib, boshqasida qimmat sotish — buyurtmalar hajmi bilan hisoblangan foyda. Tashish vaqti va xavf hisobga olinmagan.",
+    "bidHint": "Eng qimmat xarid buyurtmasi narxi",
+    "askHint": "Eng arzon sotish buyurtmasi narxi",
+    "volume": "Hajmi",
+    "volumeHint": "Shu tomondagi barcha buyurtmalar hajmi"
   }
 }
