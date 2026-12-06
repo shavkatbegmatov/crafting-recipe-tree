@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
-  ArrowLeft, CandlestickChart, Coins, ExternalLink, LogIn, Minus, Route, Search, Table2, TrendingDown, TrendingUp, LineChart,
+  ArrowLeft, CandlestickChart, Coins, ExternalLink, LogIn, Route, Search, Table2, LineChart,
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useContentWidth } from '../hooks/useContentWidth'
@@ -10,6 +10,7 @@ import { useGoBack } from '../hooks/useGoBack'
 import { useLocalizedField } from '../hooks/useLanguage'
 import { useMarketBases, useMarketHistory, useMarketLatest } from '../hooks/useMarket'
 import type { MarketItemPrice, MarketOrder } from '../api/market'
+import ChangeCell from '../components/market/ChangeCell'
 import PriceHistoryChart, { SERIES_COLORS } from '../components/market/PriceHistoryChart'
 import MarketRecorderPanel from '../components/market/MarketRecorderPanel'
 import ItemImageIcon from '../components/ui/ItemImageIcon'
@@ -371,18 +372,6 @@ function SeriesKey({ color }: { color: string }) {
     <svg width="10" height="4" className="inline-block align-middle mr-1" aria-hidden="true">
       <line x1="1" y1="2" x2="9" y2="2" stroke={color} strokeWidth="2" strokeLinecap="round" />
     </svg>
-  )
-}
-
-function ChangeCell({ value, locale }: { value: number | null; locale: string }) {
-  if (value == null) return <span className="text-skin-dark">—</span>
-  const rounded = Math.abs(value) < 0.05 ? 0 : value
-  const Icon = rounded > 0 ? TrendingUp : rounded < 0 ? TrendingDown : Minus
-  return (
-    <span className="inline-flex items-center gap-1">
-      <Icon size={12} aria-hidden="true" />
-      {new Intl.NumberFormat(locale, { maximumFractionDigits: 1, signDisplay: 'exceptZero' }).format(rounded)}%
-    </span>
   )
 }
 

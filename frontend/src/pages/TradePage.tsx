@@ -9,7 +9,8 @@ import { useContentWidth } from '../hooks/useContentWidth'
 import { useGameStorage } from '../hooks/useGameStorage'
 import { useGoBack } from '../hooks/useGoBack'
 import { useLocalizedField } from '../hooks/useLanguage'
-import { useMarketBases, useMarketLatestMany } from '../hooks/useMarket'
+import { useMarketHubs } from '../hooks/useMarket'
+import { normCode } from '../utils/craftProfit'
 import Chip from '../components/ui/Chip'
 import ItemImageIcon from '../components/ui/ItemImageIcon'
 import SortHeader from '../components/ui/SortHeader'
@@ -52,36 +53,26 @@ export default function TradePage() {
   const mode: Mode = params.get('mode') === 'storage' ? 'storage' : 'routes'
   const from = params.get('from') ?? ''
   const to = params.get('to') ?? ''
-  const [search, setSearch] = useState('')
+  // ?q= — item sahifasidan kelganda shu item bo'yicha qidiruv
+  const [search, setSearch] = useState(() => params.get('q') ?? '')
   const [routeSort, setRouteSort] = useState<{ key: RouteSort; desc: boolean }>({ key: 'profit', desc: true })
   const [saleSort, setSaleSort] = useState<{ key: SaleSort; desc: boolean }>({ key: 'gain', desc: true })
   const [onlyGain, setOnlyGain] = useState(true)
   const [open, setOpen] = useState<string | null>(null)
 
-  const bases = useMarketBases(!!user)
-  const ids = useMemo(() => (user ? (bases.data ?? []).map((b) => b.id) : []), [user, bases.data])
-  const latest = useMarketLatestMany(ids)
+  const { bases, hubs, loading: hubsLoading, someFailed } = useMarketHubs(!!user)
   const storages = useGameStorage(!!user)
 
-  // useQueries har renderda yangi massiv qaytaradi — hisob faqat ma'lumot yangilanganda
-  const stamp = latest.map((q) => q.dataUpdatedAt).join(',')
-  const hubs = useMemo<HubBook[]>(
-    () => (bases.data ?? []).map((b, i) => ({
-      id: b.id,
-      name: b.name,
-      capturedAt: latest[i]?.data?.capturedAt ?? b.lastCapturedAt,
-      items: latest[i]?.data?.items ?? [],
-    })),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [bases.data, stamp],
-  )
   const hubById = useMemo(() => new Map(hubs.map((h) => [h.id, h])), [hubs])
   const routes = useMemo(() => tradeRoutes(hubs), [hubs])
   const sales = useMemo(() => storageSales(storages.data ?? [], hubs), [storages.data, hubs])
 
   const nameOf = (x: Named) => getField(x, 'name') || humanizeCode(x.code)
   const q = search.trim().toLowerCase()
-  const matches = (x: Named) => !q || nameOf(x).toLowerCase().includes(q) || x.code.toLowerCase().includes(q)
+  // Kod belgilarsiz: hablarda "Carbon Mass" va "CarbonMass" — bitta item
+  const qCode = normCode(q)
+  const matches = (x: Named) =>
+    !q || nameOf(x).toLowerCase().includes(q) || (!!qCode && normCode(x.code).includes(qCode))
 
   const visibleRoutes = useMemo(
     () => sortByKey(
@@ -127,8 +118,7 @@ export default function TradePage() {
     )
   }
 
-  const loading = bases.isLoading || latest.some((x) => x.isLoading) || (mode === 'storage' && storages.isLoading)
-  const someFailed = latest.some((x) => x.isError)
+  const loading = hubsLoading || (mode === 'storage' && storages.isLoading)
   const noBases = bases.isSuccess && bases.data.length === 0
   const better = sales.filter((s) => s.gain != null && s.gain > 0.005).length
 

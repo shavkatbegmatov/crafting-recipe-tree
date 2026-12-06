@@ -1,4 +1,6 @@
+import { useMemo } from 'react'
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { HubBook } from '../utils/trade'
 import {
   createMarketToken,
   fetchMarketBases,
@@ -43,6 +45,34 @@ export function useMarketLatestMany(bases: string[]) {
       refetchInterval: REFRESH_MS,
     })),
   })
+}
+
+/**
+ * Barcha hablarning oxirgi snapshoti `HubBook` ko'rinishida — savdo yo'llari va item narxlari
+ * uchun. `enabled` false bo'lsa (mehmon) hech narsa so'ralmaydi.
+ */
+export function useMarketHubs(enabled: boolean) {
+  const bases = useMarketBases(enabled)
+  const ids = useMemo(() => (enabled ? (bases.data ?? []).map((b) => b.id) : []), [enabled, bases.data])
+  const latest = useMarketLatestMany(ids)
+  // useQueries har renderda yangi massiv qaytaradi — hablar faqat ma'lumot yangilanganda qayta quriladi
+  const stamp = latest.map((q) => q.dataUpdatedAt).join(',')
+  const hubs = useMemo<HubBook[]>(
+    () => (enabled ? bases.data ?? [] : []).map((b, i) => ({
+      id: b.id,
+      name: b.name,
+      capturedAt: latest[i]?.data?.capturedAt ?? b.lastCapturedAt,
+      items: latest[i]?.data?.items ?? [],
+    })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [enabled, bases.data, stamp],
+  )
+  return {
+    bases,
+    hubs,
+    loading: bases.isLoading || latest.some((q) => q.isLoading),
+    someFailed: latest.some((q) => q.isError),
+  }
 }
 
 export function useMarketHistory(base: string | null, item: string | null, days: number) {
