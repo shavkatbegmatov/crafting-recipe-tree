@@ -72,12 +72,13 @@ Yuborishni vaqtincha o'chirish: `python recorder.py run --no-push`.
 
 - `snapshots` — vaqt (`captured_at`, mahalliy), hab (`base_id`, `base_name`), manba (`capture` / `screenshot`).
 - `orders` — har snapshotdagi order'lar: `item_code`, `side` (`ask` = gridda qizil, `bid` = yashil),
-  `rank` (0 = eng yaxshi), `price` (₣/kg), `amount_kg`, `owner`, `npc_company`.
+  `rank` (0 = eng yaxshi), `price` (₣/kg, dona itemda ₣/dona), `amount_kg` (kg yoki dona — pastga qarang),
+  `owner`, `npc_company`.
 - `best_prices` (view) — snapshot × item bo'yicha eng yaxshi ask/bid va umumiy hajm.
 - `snapshots.pushed_at` / `push_error` — saytga yuborilgan vaqt yoki sayt rad etgan sababi.
-- `base_storage` — har bazaning oxirgi ombori (`items_json`: kod → kg), `complete` (to'liq holat
+- `base_storage` — har bazaning oxirgi ombori (`items_json`: kod → kg yoki dona), `complete` (to'liq holat
   ko'rilganmi), `pushed_unix` / `push_error`.
-- `meta` — kalit-qiymat holat (`home_base_id` — uy bazasi).
+- `meta` — kalit-qiymat holat (`home_base_id` — uy bazasi, `units` — miqdor birligi versiyasi).
 - `data/raw/frames-YYYYMMDD.bin` — hali to'liq o'rganilmagan xabarlar (22 `SCUserBaseInventory`,
   8 `SCInitGameplay`) xom holda: har yozuv `f64 vaqt + u32 uzunlik + baytlar` (LE), kuniga 50 MB gacha.
 
@@ -93,6 +94,12 @@ tartibiga mos (2=`SCPing`, 13=`SCUserInfo`, 33=`SCClanList`, 55=`SCBotExtraction
 (`Fed=0, Cred=1, Erzc=2, WasteRock=3, …`). Hab nomlari `SCUserInfo` ichidagi `knownBases`
 ro'yxatidan olinadi (uuid + inglizcha nom + ixtiyoriy ruscha nom). Batafsil format: `erz_protocol.py`.
 
+**Miqdor birligi.** O'yin har itemni butun son bilan saqlaydi va `ItemProps.pointPos` bo'yicha ko'rsatadi:
+xomashyo va materiallar (`WasteRock` … `Fuel`) — kg (son / 100), bloklar, itemlar va modullar
+(`Block` … `Jet`) — **dona** (son o'zi). Recorder saytga `units: 2` bilan yuboradi; sayt `units`siz
+(eski recorder) kelgan dona itemlarni ×100 qilib tuzatadi. Narx har doim ko'rsatiladigan birlik uchun
+(₣/kg yoki ₣/dona). Eski mahalliy yozuvlar `market_db.connect` da bir marta dona soniga o'tkaziladi.
+
 O'yin yangilanganda enum yoki paket tartibi o'zgarishi mumkin — parser noto'g'ri xabarni qabul
 qilmaydi (qat'iy tekshiruv), shunchaki hech narsa saqlanmay qoladi. Bunday holda `ITEMS` ro'yxatini
 va 71 raqamini metadata'dan qayta olish kerak.
@@ -102,19 +109,20 @@ va 71 raqamini metadata'dan qayta olish kerak.
 Recorder o'yin yuboradigan ombor xabarlarini ham o'qiydi va saytga yuboradi (`/api/market/storage`,
 o'sha recorder tokeni bilan). Saytda **Inventar** sahifasida "O'yindagi omborlarim" paneli chiqadi;
 **uy bazasi**ning ombori token egasining inventariga avtomatik yoziladi — faqat o'yin kodi bor
-itemlar (kodsizlar, ya'ni qo'lda kiritilganlar o'zgarmaydi), miqdor butun kg'gacha pastga yaxlitlanadi.
+itemlar (kodsizlar, ya'ni qo'lda kiritilganlar o'zgarmaydi), miqdor butun kg'gacha (dona itemda — dona) pastga yaxlitlanadi.
 Inventar kalkulyatori shu ma'lumot bilan "nima yasash mumkin"ni hisoblaydi.
 
 - **Uy bazasi** `SCUserInfo` ichidagi `homeBaseId` dan olinadi (o'yinga kirishda va keyin ham vaqti-vaqti
   bilan keladi) va `data/market.sqlite3` dagi `meta` jadvalida saqlanadi.
-- **Ombor xabari** (`SCUserBaseInventory`, tur 22) tuzilishi hali namuna bilan tasdiqlanmagan — parser
-  bot yuki xabari (54) ga o'xshatib yozilgan va qat'iy tekshiradi: mos kelmasa hech narsa saqlanmaydi,
-  lekin freym `data/raw/` ga yoziladi, keyin tahlil qilib parserni to'g'rilash mumkin.
-- Xabar to'liq holat yoki faqat o'zgarishlar (patch) bo'lishi mumkin. Patch'lar oldingi holat ustiga
-  yig'iladi; to'liq holat hali ko'rilmagan bo'lsa saytga `partial: true` bilan ketadi va sayt ham
-  o'zidagi holat ustiga yozadi (0 kg item olib tashlanadi).
-- Ombor xabarini olish uchun recorder ishlab turganda o'yinda ombor oynasini oching yoki bot yukini
-  bazaga tushirsin. Ko'rish: `python recorder.py storage`.
+- **Ombor xabari** (`SCUserBaseInventory`, tur 22; o'yin 5.23.0 da namuna bilan tasdiqlangan):
+  `22 | uuid4 baza | u8 tur | qiymatlar`. Tur 0 — to'liq holat (`u8 n` + `n × f64`, item indeksi
+  bo'yicha zich, n = item soni); tur 1 — o'zgarishlar (`u8 n` + `n × (u8 item, f64)`).
+- Barcha bazalarning to'liq omborlari **o'yinga kirishda** `SCInitGameplay` (8) freymi ichida keladi;
+  ombor oynasini ochganda yangi xabar kelmaydi. Ya'ni omborni yangilash uchun recorder ishlab turganda
+  o'yindan chiqib, qayta kiring. Ko'rish: `python recorder.py storage`.
+- Patch'lar oldingi holat ustiga yig'iladi; to'liq holat hali ko'rilmagan bo'lsa saytga `partial: true`
+  bilan ketadi va sayt ham o'zidagi holat ustiga yozadi (0 kg item olib tashlanadi). Patch faqat
+  recorder biladigan baza uchun qabul qilinadi (bot yuki xabarlaridagi tasodifiy moslik o'tmasin).
 
 ## Eslatmalar
 

@@ -19,7 +19,7 @@ class MarketIngestRequestValidationTest {
 
     private static MarketIngestRequest request(String baseId, Order order) {
         return new MarketIngestRequest(baseId, null, Instant.now(), "capture", null,
-                List.of(new Item("Cobaltite", 10, List.of(order), List.of())));
+                List.of(new Item("Cobaltite", 10, List.of(order), List.of())), 2);
     }
 
     @Test

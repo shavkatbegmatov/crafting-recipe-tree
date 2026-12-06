@@ -48,6 +48,8 @@ export default function MarketPage() {
     ? params.get('item')
     : items[0]?.code ?? null
   const selected = items.find((i) => i.code === itemCode) ?? null
+  // Bloklar, modullar o'yinda dona bilan sanaladi; xomashyo va materiallar — kg
+  const qtyUnit = selected?.pieces ? t('market.pcs') : t('market.kg')
   const history = useMarketHistory(user ? baseId : null, itemCode, days)
 
   const setParam = (key: string, value: string | null) => {
@@ -263,13 +265,15 @@ export default function MarketPage() {
                       <StatTile
                         label={t('market.askLong')}
                         value={formatPrice(selected.bestAsk, locale)}
-                        sub={`${t('market.onSale')}: ${formatKg(selected.askVolumeKg, locale)} kg`}
+                        unit={selected.pieces ? t('market.unitPcs') : t('market.unit')}
+                        sub={`${t('market.onSale')}: ${formatKg(selected.askVolumeKg, locale)} ${qtyUnit}`}
                         color={SERIES_COLORS.ask}
                       />
                       <StatTile
                         label={t('market.bidLong')}
                         value={formatPrice(selected.bestBid, locale)}
-                        sub={`${t('market.wanted')}: ${formatKg(selected.bidVolumeKg, locale)} kg`}
+                        unit={selected.pieces ? t('market.unitPcs') : t('market.unit')}
+                        sub={`${t('market.wanted')}: ${formatKg(selected.bidVolumeKg, locale)} ${qtyUnit}`}
                         color={SERIES_COLORS.bid}
                       />
                     </div>
@@ -277,7 +281,7 @@ export default function MarketPage() {
                     <div>
                       <div className="flex items-center justify-between mb-2">
                         <h3 className="text-xs text-skin-base">
-                          {t('market.history')} <span className="text-skin-dark">· {t('market.unit')}</span>
+                          {t('market.history')} <span className="text-skin-dark">· {selected.pieces ? t('market.unitPcs') : t('market.unit')}</span>
                         </h3>
                         <button
                           type="button"
@@ -334,8 +338,8 @@ export default function MarketPage() {
                   <div className="panel p-4">
                     <h3 className="text-xs text-skin-base mb-3">{t('market.orderBook')}</h3>
                     <div className="grid sm:grid-cols-2 gap-4">
-                      <OrderList title={t('market.askLong')} color={SERIES_COLORS.ask} orders={selected.asks} locale={locale} />
-                      <OrderList title={t('market.bidLong')} color={SERIES_COLORS.bid} orders={selected.bids} locale={locale} />
+                      <OrderList title={t('market.askLong')} color={SERIES_COLORS.ask} orders={selected.asks} pieces={selected.pieces} locale={locale} />
+                      <OrderList title={t('market.bidLong')} color={SERIES_COLORS.bid} orders={selected.bids} pieces={selected.pieces} locale={locale} />
                     </div>
                   </div>
                 </div>
@@ -368,23 +372,30 @@ function ChangeCell({ value, locale }: { value: number | null; locale: string })
   )
 }
 
-function StatTile({ label, value, sub, color }: { label: string; value: string; sub: string; color: string }) {
+function StatTile({ label, value, unit, sub, color }: {
+  label: string
+  value: string
+  unit: string
+  sub: string
+  color: string
+}) {
   return (
     <div className="rounded-lg border border-dark-border bg-dark-bg/60 px-3 py-2">
       <div className="text-[10px] text-skin-muted flex items-center">
         <SeriesKey color={color} />
         {label}
       </div>
-      <div className="text-lg font-semibold text-skin-base mt-0.5">{value} <span className="text-[10px] font-normal text-skin-dark">₣/kg</span></div>
+      <div className="text-lg font-semibold text-skin-base mt-0.5">{value} <span className="text-[10px] font-normal text-skin-dark">{unit}</span></div>
       <div className="text-[10px] text-skin-dark">{sub}</div>
     </div>
   )
 }
 
-function OrderList({ title, color, orders, locale }: {
+function OrderList({ title, color, orders, pieces, locale }: {
   title: string
   color: string
   orders: MarketOrder[]
+  pieces: boolean
   locale: string
 }) {
   const { t } = useTranslation()
@@ -401,7 +412,7 @@ function OrderList({ title, color, orders, locale }: {
           <thead>
             <tr className="text-skin-dark">
               <th className="text-left font-normal pb-1">{t('market.price')}</th>
-              <th className="text-right font-normal pb-1">{t('market.amount')}</th>
+              <th className="text-right font-normal pb-1">{pieces ? t('market.amountPcs') : t('market.amount')}</th>
               <th className="text-right font-normal pb-1 pl-2">{t('market.owner')}</th>
             </tr>
           </thead>

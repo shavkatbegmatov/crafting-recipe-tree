@@ -10,6 +10,7 @@ import com.crafttree.entity.User;
 import com.crafttree.repository.CraftItemRepository;
 import com.crafttree.repository.GameStorageRepository;
 import com.crafttree.repository.InventoryRepository;
+import com.crafttree.util.GameUnits;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -29,7 +30,8 @@ import java.util.Map;
  * <p>
  * Har baza uchun oxirgi holat saqlanadi. Uy bazasining ombori foydalanuvchi inventariga ham
  * yoziladi — faqat o'yin kodi bor itemlar (kodsiz, qo'lda kiritilgan yozuvlarga tegilmaydi).
- * Inventar butun sonli, shuning uchun miqdor kg'gacha pastga yaxlitlanadi.
+ * Inventar butun sonli, shuning uchun miqdor pastga yaxlitlanadi: kg itemda butun kg'gacha,
+ * dona itemda ({@link GameUnits}) miqdor allaqachon dona soni.
  */
 @Service
 @RequiredArgsConstructor
@@ -45,8 +47,10 @@ public class GameStorageService {
     public GameStorageIngestResultDto ingest(User user, GameStorageRequest req) {
         Map<String, BigDecimal> incoming = new LinkedHashMap<>();
         for (GameStorageRequest.Item it : req.items()) {
-            BigDecimal kg = BigDecimal.valueOf(it.amountKg()).setScale(2, RoundingMode.HALF_UP);
-            incoming.merge(it.code().trim(), kg, BigDecimal::add);
+            String code = it.code().trim();
+            BigDecimal amount = BigDecimal.valueOf(GameUnits.normalize(code, it.amountKg(), req.units()))
+                    .setScale(2, RoundingMode.HALF_UP);
+            incoming.merge(code, amount, BigDecimal::add);
         }
 
         GameStorage storage = storageRepository.findByUserAndBaseId(user, req.baseId()).orElse(null);
@@ -126,9 +130,10 @@ public class GameStorageService {
                         .thenComparing(Map.Entry.comparingByKey()))
                 .map(e -> {
                     CraftItem ci = catalog.byCode().get(e.getKey());
+                    boolean pieces = GameUnits.isPieces(e.getKey());
                     return ci == null
-                            ? new GameStorageDto.Item(e.getKey(), e.getValue(), null, null, null, null, null, null)
-                            : new GameStorageDto.Item(e.getKey(), e.getValue(), ci.getId(), ci.getName(),
+                            ? new GameStorageDto.Item(e.getKey(), e.getValue(), pieces, null, null, null, null, null, null)
+                            : new GameStorageDto.Item(e.getKey(), e.getValue(), pieces, ci.getId(), ci.getName(),
                                     ci.getNameUz(), ci.getNameEn(), ci.getNameUzCyr(), ci.getImageUrl());
                 })
                 .toList();

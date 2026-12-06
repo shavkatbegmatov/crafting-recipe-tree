@@ -6,6 +6,8 @@ import json
 import sqlite3
 from datetime import datetime, timezone
 
+from erz_protocol import UNITS_VERSION, is_piece
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS snapshots (
     id            INTEGER PRIMARY KEY,
@@ -25,8 +27,8 @@ CREATE TABLE IF NOT EXISTS orders (
     item_code   TEXT    NOT NULL,
     side        TEXT    NOT NULL CHECK (side IN ('ask', 'bid')),
     rank        INTEGER NOT NULL,     -- 0 = eng yaxshi narx
-    price       REAL    NOT NULL,     -- ₣ / kg
-    amount_kg   REAL,                 -- skrinshotda noma'lum (NULL)
+    price       REAL    NOT NULL,     -- ₣ / kg (dona itemlarda ₣ / dona)
+    amount_kg   REAL,                 -- kg yoki dona (erz_protocol.is_piece); skrinshotda NULL
     owner       TEXT,
     user_id     TEXT,
     order_id    TEXT,
@@ -57,7 +59,7 @@ CREATE TABLE IF NOT EXISTS base_storage (
     base_id       TEXT PRIMARY KEY,
     base_name     TEXT,
     captured_unix REAL    NOT NULL,
-    items_json    TEXT    NOT NULL,     -- {"ItemCode": kg}
+    items_json    TEXT    NOT NULL,     -- {"ItemCode": kg yoki dona}
     complete      INTEGER NOT NULL,     -- 1 = to'liq holat ko'rilgan, 0 = faqat o'zgarishlar (patch) yig'ilgan
     pushed_unix   REAL,                 -- saytga yuborilgan holatning captured_unix'i
     push_error    TEXT
@@ -88,7 +90,32 @@ def connect(path: str) -> sqlite3.Connection:
         if col not in have:
             db.execute(f'ALTER TABLE snapshots ADD COLUMN {col} {typ}')
     db.commit()
+    _upgrade_units(db)
     return db
+
+
+def _upgrade_units(db: sqlite3.Connection):
+    """Eski yozuvlardagi dona itemlar miqdorini dona soniga o'tkazadi (bir marta).
+
+    Avvalgi recorder hamma miqdorni 1/100 qilib yozgan; dona itemlarda (Block, Filter, ...)
+    bu 1 dona -> 0.01 bo'lib qolgan. Saytdagi tarix V33 migratsiyasi bilan tuzatiladi.
+    """
+    row = db.execute("SELECT value FROM meta WHERE key = 'units'").fetchone()
+    if row and int(row[0]) >= UNITS_VERSION:
+        return
+    codes = {r[0] for r in db.execute('SELECT DISTINCT item_code FROM orders')}
+    for code in filter(is_piece, codes):
+        db.execute('UPDATE orders SET amount_kg = ROUND(amount_kg * 100) '
+                   'WHERE item_code = ? AND amount_kg IS NOT NULL', (code,))
+    for base_id, items_json in db.execute('SELECT base_id, items_json FROM base_storage').fetchall():
+        items = json.loads(items_json)
+        fixed = {c: (round(v * 100) if is_piece(c) else v) for c, v in items.items()}
+        if fixed != items:
+            db.execute('UPDATE base_storage SET items_json = ?, pushed_unix = NULL WHERE base_id = ?',
+                       (json.dumps(fixed, ensure_ascii=False, sort_keys=True), base_id))
+    db.execute("INSERT INTO meta (key, value) VALUES ('units', ?) "
+               'ON CONFLICT (key) DO UPDATE SET value = excluded.value', (str(UNITS_VERSION),))
+    db.commit()
 
 
 def _iso_local(unix: float) -> str:

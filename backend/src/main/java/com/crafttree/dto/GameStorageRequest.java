@@ -13,6 +13,8 @@ import java.util.List;
  * @param home    o'yinchining uy bazasimi; {@code null} — recorder hali bilmaydi (avvalgi belgi saqlanadi)
  * @param partial {@code true} — faqat o'zgargan itemlar: avvalgi holat ustiga yoziladi, 0 kg item olib tashlanadi.
  *                O'yin omborni bo'lak-bo'lak (patch) yuborsa, recorder to'liq holatni ko'rmagan bo'lishi mumkin.
+ * @param units   miqdor birligi versiyasi ({@link com.crafttree.util.GameUnits}): 2 — dona itemlar dona sonida;
+ *                {@code null} — eski recorder, dona itemlar ham 1/100 bo'lib keladi va servisda tuzatiladi.
  */
 public record GameStorageRequest(
         @NotBlank @Size(max = 64) @Pattern(regexp = "[A-Za-z0-9:._-]+", message = "Invalid baseId")
@@ -21,7 +23,8 @@ public record GameStorageRequest(
         Boolean home,
         Boolean partial,
         @NotNull Instant capturedAt,
-        @NotNull @Size(max = 300) List<@Valid @NotNull Item> items) {
+        @NotNull @Size(max = 300) List<@Valid @NotNull Item> items,
+        @Min(1) @Max(2) Integer units) {
 
     public record Item(
             @NotBlank @Size(max = 32) @Pattern(regexp = "[A-Za-z][A-Za-z0-9_]*", message = "Invalid item code")

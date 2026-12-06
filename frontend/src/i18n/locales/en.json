@@ -487,6 +487,7 @@
       "empty": "Storage is empty",
       "notInCatalog": "This game code isn't in the site catalog",
       "kg": "kg",
+      "pcs": "pcs",
       "unknownHint": "{{count}} materials are not in the catalog — once an admin adds the game code to the item, it reaches the inventory too."
     }
   },
@@ -514,6 +515,7 @@
     "snapshots": "{{count}} records total",
     "history": "Price history",
     "unit": "₣/kg",
+    "unitPcs": "₣/pc",
     "tableView": "Table",
     "chartView": "Chart",
     "time": "Time",
@@ -526,6 +528,9 @@
     "orderBook": "Order book",
     "price": "Price",
     "amount": "Qty, kg",
+    "amountPcs": "Qty, pcs",
+    "kg": "kg",
+    "pcs": "pcs",
     "owner": "Owner",
     "noOrders": "No orders",
     "more": "{{count}} more",

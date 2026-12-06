@@ -54,7 +54,11 @@ class MarketServiceTest {
     private final User uploader = User.builder().id(1L).username("admin").build();
 
     private static MarketIngestRequest request(Instant at, List<Item> items) {
-        return new MarketIngestRequest(DIA, "Хаб «Диа»", at, "capture", null, items);
+        return request(at, items, 2);
+    }
+
+    private static MarketIngestRequest request(Instant at, List<Item> items, Integer units) {
+        return new MarketIngestRequest(DIA, "Хаб «Диа»", at, "capture", null, items, units);
     }
 
     private static Item zircon() {
@@ -127,7 +131,7 @@ class MarketServiceTest {
         service.ingest(uploader, request(at, List.of(zircon())));
         assertThat(base.getName()).isEqualTo("Хаб «Диа»");
 
-        service.ingest(uploader, new MarketIngestRequest(DIA, "  ", at.plusSeconds(1), "capture", null, List.of(zircon())));
+        service.ingest(uploader, new MarketIngestRequest(DIA, "  ", at.plusSeconds(1), "capture", null, List.of(zircon()), 2));
         assertThat(base.getName()).isEqualTo("Хаб «Диа»");
     }
 
@@ -156,9 +160,40 @@ class MarketServiceTest {
         assertThat(MarketService.bestPrice(asks, true)).isEqualTo(11.5);
         assertThat(MarketService.bestPrice(asks, false)).isEqualTo(12.0);
         assertThat(MarketService.bestPrice(List.of(), true)).isNull();
-        assertThat(MarketService.volume(asks)).isNull();
-        assertThat(MarketService.volume(List.of(new Order(1.0, 2.5, null, false), new Order(1.0, null, null, false))))
+        assertThat(MarketService.volume("Zircon", asks, 2)).isNull();
+        assertThat(MarketService.volume("Zircon", List.of(new Order(1.0, 2.5, null, false), new Order(1.0, null, null, false)), 2))
                 .isEqualTo(2.5);
+    }
+
+    @Test
+    @DisplayName("eski recorder (units yo'q): dona itemlar miqdori ×100 bo'lib yoziladi, kg itemlar o'zgarmaydi")
+    void legacyPieceAmountsNormalized() {
+        Instant at = Instant.now().minusSeconds(5);
+        when(snapshotRepository.findByBaseIdAndCapturedAtAndSource(any(), any(), any())).thenReturn(Optional.empty());
+        when(baseRepository.findById(DIA)).thenReturn(Optional.of(MarketBase.builder().id(DIA).build()));
+        when(snapshotRepository.saveAndFlush(any())).thenAnswer(inv -> {
+            MarketSnapshot s = inv.getArgument(0);
+            s.setId(43L);
+            return s;
+        });
+        // Eski recorder: 7 dona Filter -> 0.07, 128 dona Block -> 1.28
+        Item filter = new Item("Filter", 49, List.of(new Order(120.0, 0.07, "Bob", false)),
+                List.of(new Order(100.0, 1.28, "Ann", false)));
+
+        service.ingest(uploader, request(at, List.of(filter, zircon()), null));
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<Object[]>> orders = ArgumentCaptor.forClass(List.class);
+        verify(jdbc).batchUpdate(startsWith("INSERT INTO market_orders"), orders.capture());
+        assertThat(orders.getValue().get(0)[5]).isEqualTo(7.0);
+        assertThat(orders.getValue().get(1)[5]).isEqualTo(128.0);
+        assertThat(orders.getValue().get(2)[5]).isEqualTo(120.0);   // Zircon — kg, o'zgarmaydi
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<Object[]>> prices = ArgumentCaptor.forClass(List.class);
+        verify(jdbc).batchUpdate(startsWith("INSERT INTO market_prices"), prices.capture());
+        assertThat(prices.getValue().get(0)[7]).isEqualTo(7.0);
+        assertThat(prices.getValue().get(0)[8]).isEqualTo(128.0);
     }
 
     @Test

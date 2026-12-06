@@ -21,6 +21,7 @@ import urllib.request
 from datetime import datetime, timezone
 
 import market_db
+from erz_protocol import UNITS_VERSION
 
 USER_AGENT = 'erz-market-recorder/1.0'
 TOKEN_HEADER = 'X-Market-Token'
@@ -91,6 +92,7 @@ def build_payload(db, snapshot_id: int) -> dict:
         'source': source,
         'note': note[:255] if note else None,
         'items': list(items.values()),
+        'units': UNITS_VERSION,
     }
 
 
@@ -107,6 +109,7 @@ def build_storage_payload(st: dict, home_base_id: str | None) -> dict:
         'partial': not st['complete'],
         'capturedAt': _iso_utc(st['captured_unix']),
         'items': [{'code': code, 'amountKg': kg} for code, kg in sorted(st['items'].items())],
+        'units': UNITS_VERSION,
     }
 
 

@@ -8,6 +8,7 @@ import com.crafttree.entity.User;
 import com.crafttree.repository.CraftItemRepository;
 import com.crafttree.repository.MarketBaseRepository;
 import com.crafttree.repository.MarketSnapshotRepository;
+import com.crafttree.util.GameUnits;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -83,14 +84,14 @@ public class MarketService {
         List<Object[]> orderRows = new ArrayList<>();
         List<Object[]> priceRows = new ArrayList<>();
         for (MarketIngestRequest.Item item : req.items()) {
-            addOrders(orderRows, sid, item.code(), "ask", item.asks());
-            addOrders(orderRows, sid, item.code(), "bid", item.bids());
+            addOrders(orderRows, sid, item.code(), "ask", item.asks(), req.units());
+            addOrders(orderRows, sid, item.code(), "bid", item.bids(), req.units());
             priceRows.add(new Object[]{
                     sid, req.baseId(), at, item.code(), item.index(),
                     bestPrice(item.asks(), true),
                     bestPrice(item.bids(), false),
-                    volume(item.asks()),
-                    volume(item.bids())});
+                    volume(item.code(), item.asks(), req.units()),
+                    volume(item.code(), item.bids(), req.units())});
         }
         if (!orderRows.isEmpty()) {
             jdbc.batchUpdate("INSERT INTO market_orders (snapshot_id, item_code, side, rank, price, amount_kg, owner, npc) "
@@ -120,11 +121,13 @@ public class MarketService {
         }
     }
 
+    /** Miqdor dona itemda dona, qolganida kg ({@link GameUnits}); eski recorder yuborgani shu yerda tuzatiladi. */
     private static void addOrders(List<Object[]> rows, Long sid, String code, String side,
-                                  List<MarketIngestRequest.Order> orders) {
+                                  List<MarketIngestRequest.Order> orders, Integer units) {
         for (int rank = 0; rank < orders.size(); rank++) {
             MarketIngestRequest.Order o = orders.get(rank);
-            rows.add(new Object[]{sid, code, side, (short) rank, o.price(), o.amountKg(),
+            rows.add(new Object[]{sid, code, side, (short) rank, o.price(),
+                    GameUnits.normalize(code, o.amountKg(), units),
                     blankToNull(o.owner()), o.npc()});
         }
     }
@@ -141,12 +144,13 @@ public class MarketService {
     }
 
     /** Umumiy hajm; skrinshotdagidek miqdor umuman ma'lum bo'lmasa — {@code null}. */
-    static Double volume(List<MarketIngestRequest.Order> orders) {
+    static Double volume(String code, List<MarketIngestRequest.Order> orders, Integer units) {
         double sum = 0;
         boolean any = false;
         for (MarketIngestRequest.Order o : orders) {
-            if (o.amountKg() != null) {
-                sum += o.amountKg();
+            Double amount = GameUnits.normalize(code, o.amountKg(), units);
+            if (amount != null) {
+                sum += amount;
                 any = true;
             }
         }
@@ -210,6 +214,7 @@ public class MarketService {
                     ci != null ? ci.getImageUrl() : null,
                     dbl(rs, "best_ask"), dbl(rs, "best_bid"),
                     dbl(rs, "ask_volume_kg"), dbl(rs, "bid_volume_kg"),
+                    GameUnits.isPieces(code),
                     ref[0], ref[1],
                     asks.getOrDefault(code, List.of()), bids.getOrDefault(code, List.of()));
         }, snap.getId());

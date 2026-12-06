@@ -18,7 +18,9 @@ public record MarketIngestRequest(
         @NotBlank @Pattern(regexp = "capture|screenshot", message = "source must be capture or screenshot")
         String source,
         @Size(max = 255) String note,
-        @NotNull @Size(min = 1, max = 300) List<@Valid @NotNull Item> items) {
+        @NotNull @Size(min = 1, max = 300) List<@Valid @NotNull Item> items,
+        /** Miqdor birligi versiyasi ({@link com.crafttree.util.GameUnits}); eski recorder yubormaydi. */
+        @Min(1) @Max(2) Integer units) {
 
     public record Item(
             @NotBlank @Size(max = 32) @Pattern(regexp = "[A-Za-z0-9_]+", message = "Invalid item code")
