@@ -21,13 +21,33 @@ const HUBS = [
   { id: 'transit', name: 'Transit', capturedAt: new Date().toISOString(), items: [quote('Coltan', [], [order(300, 100)])] },
   {
     id: 'mareks', name: 'Mareks', capturedAt: new Date().toISOString(),
-    items: [quote('Coltan', [order(220, 5000)], [order(190, 5000)]), quote('Water', [order(3, 99999)], [order(2, 99999)])],
+    items: [
+      quote('Coltan', [order(220, 5000)], [order(190, 5000)]),
+      quote('Water', [order(3, 99999)], [order(2, 99999)]),
+      quote('Tantalum', [], [order(600, 50)]),
+      quote('Block', [], [order(1, 50)]),
+    ],
   },
 ]
 
 vi.mock('../../hooks/useItems', () => ({
   useItems: () => ({
-    data: [{ id: 192, gameCode: 'Coltan', name: 'Coltan', nameUz: 'Coltan', nameEn: 'Coltan', nameUzCyr: 'Coltan', imageUrl: null }],
+    data: [
+      { id: 192, gameCode: 'Coltan', name: 'Coltan', nameUz: 'Coltan', nameEn: 'Coltan', nameUzCyr: 'Coltan', imageUrl: null },
+      { id: 5, gameCode: 'Water', name: 'Water', nameUz: 'Water', nameEn: 'Water', nameUzCyr: 'Water', imageUrl: null },
+      { id: 300, gameCode: 'Tantalum', name: 'Tantalum', nameUz: 'Tantalum', nameEn: 'Tantalum', nameUzCyr: 'Tantalum', imageUrl: null },
+      { id: 194, gameCode: 'Alumite', name: 'Alumite', nameUz: 'Alumite', nameEn: 'Alumite', nameUzCyr: 'Alumite', imageUrl: null },
+      { id: 301, gameCode: 'Block', name: 'Block', nameUz: 'Block', nameEn: 'Block', nameUzCyr: 'Block', imageUrl: null },
+    ],
+    isLoading: false,
+  }),
+}))
+vi.mock('../../hooks/useRecipeBook', () => ({
+  useRecipeBook: () => ({
+    data: [
+      { itemId: 300, craftTimeSeconds: 30, ingredients: [{ itemId: 192, quantity: 2 }, { itemId: 5, quantity: 1 }] },
+      { itemId: 301, craftTimeSeconds: 3, ingredients: [{ itemId: 194, quantity: 1 }, { itemId: 5, quantity: 1 }] },
+    ],
     isLoading: false,
   }),
 }))
@@ -79,6 +99,24 @@ describe('MineralValueTable', () => {
     expect(host.querySelector('tbody a')?.getAttribute('href')).toBe('/items/192')
   })
 
+  it("qayta ishlash: mineraldan yasaladigan eng foydali item va xom sotishdan farqi; shu ustun bo'yicha tartib", () => {
+    render()
+    const coltan = rows().find((r) => r.startsWith('Coltan'))!
+    // (600 − 1 × 3) / 2 = 298.5 ₣/kg — eng qimmat xaridor 300 dan biroz kam
+    expect(coltan).toContain('298.50 ₣/kgTantalum· -0.5%')
+    const links = [...host.querySelectorAll('tbody a')].map((a) => a.getAttribute('href'))
+    expect(links).toContain('/items/300')
+
+    click('Processing')
+    expect(rows()[0]).toMatch(/^Coltan/)
+    // Water ham Tantalum'ga ketadi: Coltan bozordan 220 dan → (600 − 2 × 220) / 1 = 160 ₣/kg
+    expect(rows()[1]).toMatch(/^Water.*160\.00 ₣\/kgTantalum· \+7,900%/)
+    // Alumite → Block: (1 − 3) / 1 — zarar, son o'rniga qisqa belgi
+    expect(rows().find((r) => r.startsWith('Alumite'))).toContain('loss-making')
+    // Mineral hech bir retseptda yo'q — "—"
+    expect(rows().find((r) => r.startsWith('Zircon'))).not.toContain('₣/kg')
+  })
+
   it("100 kg — tranzit foydaliroq; 10 000 kg — xaridorlar yetmasa ogohlantiriladi", () => {
     render()
     click('100 kg')
@@ -92,7 +130,7 @@ describe('MineralValueTable', () => {
     render()
     const zircon = rows().find((r) => r.startsWith('Zircon'))!
     expect(zircon).toContain('Korda')
-    expect(zircon.match(/—/g)).toHaveLength(3)
+    expect(zircon.match(/—/g)).toHaveLength(4)
     expect(rows().indexOf(zircon)).toBeGreaterThan(1)
   })
 })

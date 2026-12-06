@@ -1212,6 +1212,31 @@
     "volume": "Volume",
     "volumeHint": "Total volume of all orders on this side"
   },
+  "processing": {
+    "title": "Sell or process",
+    "subtitle": "What {{name}} is best turned into: how much 1 {{unit}} of it brings if you craft an item from it and sell it to buyers right away. Other ingredients at the lowest cost — bought on the market or crafted yourself.",
+    "sellRaw": "Sell as is",
+    "colProduct": "Craft",
+    "colValue": "1 {{unit}} yields",
+    "valueHint": "(Product price − other ingredients) ÷ how much of this material one product needs. Compared to selling the material to the highest buyer.",
+    "colSell": "Product sells for",
+    "sellHint": "Highest buyer of the product — at the hub where processing pays most",
+    "colOthers": "Other ingredients",
+    "othersHint": "Other ingredients per product — at the same hub, at the lowest cost: buy or craft",
+    "colTime": "Time per 1 {{unit}}",
+    "timeHint": "Crafting time per 1 {{unit}} of material — including intermediates that are cheaper to craft yourself",
+    "perProduct": "{{qty}} {{unit}} per 1 {{productUnit}}",
+    "upTo": "up to {{amount}} {{unit}}",
+    "diff": "{{pct}}% vs selling raw",
+    "diffHint": "How much more (or less) you get than selling the material as is",
+    "showAll": "Show all ({{count}})",
+    "showLess": "Show less",
+    "footnote": "Everything at one hub: transport between hubs is not included. Product buyers take a limited volume — see “up to …”.",
+    "colProcess": "Processing",
+    "processHint": "Most profitable item made from this mineral: what 1 kg yields if crafted and sold right away",
+    "notWorth": "loss-making",
+    "notWorthHint": "Even the best item made from this mineral sells for less than the other ingredients cost"
+  },
   "notInGame": {
     "label": "Not in game yet",
     "hint": "Listed in the game rules (recipes) but not released yet: no icon, never seen on the market or in storages."

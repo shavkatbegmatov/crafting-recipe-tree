@@ -23,6 +23,7 @@ import RecipeEditor from '../components/items/RecipeEditor'
 import RecipeHistorySection from '../components/items/RecipeHistorySection'
 import ItemMarketPanel from '../components/market/ItemMarketPanel'
 import MiningSitesPanel from '../components/items/MiningSitesPanel'
+import ProcessingPanel from '../components/items/ProcessingPanel'
 import { useContentWidth } from '../hooks/useContentWidth'
 
 export default function ItemDetailPage() {
@@ -531,6 +532,9 @@ export default function ItemDetailPage() {
 
       {/* O'yindagi hablar narxlari — item birorta habda bo'lsa */}
       {!editing && <ItemMarketPanel itemId={itemId} />}
+
+      {/* Xomashyoni o'zini sotish yoki undan yasab sotish — item retseptlarda ishlatilsa */}
+      {!editing && <ProcessingPanel itemId={itemId} />}
 
       {/* Recipe history (versions) */}
       {!editing && item.categoryCode !== 'RAW' && <RecipeHistorySection itemId={itemId} />}

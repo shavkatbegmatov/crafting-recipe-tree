@@ -5,19 +5,21 @@ import { Clock, Pickaxe } from 'lucide-react'
 import { useLocalizedField } from '../../hooks/useLanguage'
 import { useItems } from '../../hooks/useItems'
 import { useMarketHubs } from '../../hooks/useMarket'
+import { useRecipeBook } from '../../hooks/useRecipeBook'
 import Chip from '../ui/Chip'
 import ItemImageIcon from '../ui/ItemImageIcon'
 import SortHeader from '../ui/SortHeader'
 import Spinner from '../ui/Spinner'
 import SatelliteBadges from './SatelliteBadges'
 import { satelliteName } from '../../utils/mapSatellites'
-import { formatKg, formatPrice, humanizeCode, intlLocale } from '../../utils/market'
+import { formatKg, formatPrice, formatSignedPct, humanizeCode, intlLocale } from '../../utils/market'
 import { mineralValues, type MineralQuote, type MineralValue } from '../../utils/miningValue'
+import { processingByMaterial, type ProcessingOption } from '../../utils/processing'
 import { hubLabel, isStale, sortByKey } from '../../utils/trade'
 
 /** Qazilgan miqdor variantlari, kg. */
 const AMOUNTS = [100, 1000, 10000] as const
-type SortKey = 'revenue' | 'bid'
+type SortKey = 'revenue' | 'bid' | 'process'
 
 /**
  * "Nimani qazish foydali": yo'ldoshlardagi har mineral — qayerda uchraydi va bozorda qancha turadi
@@ -29,14 +31,28 @@ export default function MineralValueTable() {
   const { getField } = useLocalizedField()
   const items = useItems()
   const market = useMarketHubs(true)
+  const recipes = useRecipeBook()
   const [amount, setAmount] = useState<number>(1000)
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'revenue', desc: true })
 
   const hubById = useMemo(() => new Map(market.hubs.map((h) => [h.id, h])), [market.hubs])
+  const values = useMemo(() => mineralValues(items.data ?? [], market.hubs, amount), [items.data, market.hubs, amount])
+  // Har mineraldan yasaladigan eng foydali item (mineral saytda bo'lsa)
+  const processing = useMemo(() => {
+    const ids = values.flatMap((v) => (v.item ? [v.item.id] : []))
+    const all = processingByMaterial(items.data ?? [], recipes.data ?? [], market.hubs, ids)
+    return new Map([...all].map(([id, opts]) => [id, opts[0] ?? null]))
+  }, [values, items.data, recipes.data, market.hubs])
+  const bestProcess = (v: MineralValue): ProcessingOption | null => (v.item ? processing.get(v.item.id) ?? null : null)
+  const itemById = useMemo(() => new Map((items.data ?? []).map((it) => [it.id, it])), [items.data])
+
   const rows = useMemo(() => {
-    const values = mineralValues(items.data ?? [], market.hubs, amount)
-    return sortByKey(values, (v) => (sort.key === 'revenue' ? v.sale?.sale.revenue ?? null : v.bestBid?.price ?? null), sort.desc)
-  }, [items.data, market.hubs, amount, sort])
+    const key = (v: MineralValue) =>
+      sort.key === 'revenue' ? v.sale?.sale.revenue ?? null
+        : sort.key === 'bid' ? v.bestBid?.price ?? null
+          : (v.item ? processing.get(v.item.id)?.value ?? null : null)
+    return sortByKey(values, key, sort.desc)
+  }, [values, processing, sort])
 
   const kg = t('market.kg')
   const toggleSort = (key: SortKey) => setSort((s) => (s.key === key ? { key, desc: !s.desc } : { key, desc: true }))
@@ -62,6 +78,39 @@ export default function MineralValueTable() {
       <span className="text-skin-dark">—</span>
     )
 
+  const processCell = (o: ProcessingOption | null, rawBid: number | null) => {
+    if (!o) return <span className="text-skin-dark">—</span>
+    // Eng yaxshi yo'l ham zarar — katta manfiy son o'rniga qisqa belgi (tafsiloti item sahifasida)
+    if (o.value <= 0) {
+      return (
+        <span className="text-[11px] text-skin-dark cursor-help" title={t('processing.notWorthHint')}>
+          {t('processing.notWorth')}
+        </span>
+      )
+    }
+    const product = itemById.get(o.productId)
+    const productName = product ? getField(product, 'name') || product.name : `#${o.productId}`
+    const better = rawBid == null || o.value > rawBid
+    const diff = rawBid != null && rawBid > 0 ? ((o.value - rawBid) / rawBid) * 100 : null
+    return (
+      <>
+        <span className={`block tabular-nums ${better ? 'text-green-300' : 'text-skin-base'}`}>
+          {formatPrice(o.value, locale)} ₣/{kg}
+        </span>
+        <span className="flex items-center justify-end gap-1 text-[10px] text-skin-dark">
+          <Link to={`/items/${o.productId}`} className="truncate max-w-[10rem] hover:text-skin-accent">
+            {productName}
+          </Link>
+          {diff != null && (
+            <span className={`whitespace-nowrap ${diff > 0 ? 'text-green-400/80' : ''}`} title={t('processing.diffHint')}>
+              · {formatSignedPct(diff, locale)}%
+            </span>
+          )}
+        </span>
+      </>
+    )
+  }
+
   return (
     <section className="panel overflow-hidden" aria-labelledby="mineral-value-title">
       <div className="p-4 pb-2 flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -80,7 +129,7 @@ export default function MineralValueTable() {
         <p className="w-full text-[11px] text-skin-muted">{t('miningValue.subtitle')}</p>
       </div>
 
-      {market.loading || items.isLoading ? (
+      {market.loading || items.isLoading || recipes.isLoading ? (
         <div className="flex justify-center py-8"><Spinner /></div>
       ) : (
         <div className="overflow-x-auto">
@@ -102,6 +151,13 @@ export default function MineralValueTable() {
                   active={sort.key === 'revenue'}
                   desc={sort.desc}
                   onClick={() => toggleSort('revenue')}
+                />
+                <SortHeader
+                  label={t('processing.colProcess')}
+                  hint={t('processing.processHint')}
+                  active={sort.key === 'process'}
+                  desc={sort.desc}
+                  onClick={() => toggleSort('process')}
                 />
                 <th className="text-right font-normal px-3 py-2" title={t('miningValue.askHint')}>
                   {t('miningValue.colAsk')}
@@ -161,6 +217,7 @@ export default function MineralValueTable() {
                         <span className="text-skin-dark">—</span>
                       )}
                     </td>
+                    <td className="px-2 py-1.5 text-right">{processCell(bestProcess(v), v.bestBid?.price ?? null)}</td>
                     <td className="px-3 py-1.5 text-right">{price(v.bestAsk)}</td>
                   </tr>
                 )
