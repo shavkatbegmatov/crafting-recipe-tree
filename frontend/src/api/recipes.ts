@@ -87,3 +87,16 @@ export async function deleteRecipe(itemId: number, version?: string): Promise<vo
   const params = version ? { version } : undefined
   await client.delete(`/items/${itemId}/recipe`, { params })
 }
+
+/** Retseptlar kitobining bitta yozuvi: 1 birlik natija uchun ingredientlar va vaqt. */
+export interface RecipeBookEntry {
+  itemId: number
+  craftTimeSeconds: number
+  ingredients: { itemId: number; quantity: number }[]
+}
+
+/** Versiyadagi barcha retseptlar bitta so'rovda (versiya berilmasa — joriy). */
+export async function fetchRecipeBook(version?: string): Promise<RecipeBookEntry[]> {
+  const { data } = await client.get('/recipes', { params: version ? { version } : undefined })
+  return data
+}

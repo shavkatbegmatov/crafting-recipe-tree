@@ -1,5 +1,5 @@
 import {
-  Boxes, Menu, LogIn, UserPlus, Calculator, Wand2, Star, Package, GitCompare, ClipboardList, CandlestickChart,
+  Boxes, Menu, LogIn, UserPlus, Calculator, Wand2, Star, Package, GitCompare, ClipboardList, CandlestickChart, Coins,
   Map as MapIcon,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -103,6 +103,19 @@ export default function Header({ onToggleSidebar }: Props) {
           <CandlestickChart size={14} />
           {/* header to'lib qolmasin — yozuv faqat keng ekranda */}
           <span className="hidden 2xl:inline">{t('market.menuLink')}</span>
+        </Link>
+      )}
+
+      {user && (
+        <Link
+          to="/profit"
+          title={t('profit.menuLink')}
+          className="flex items-center gap-1 text-xs px-2 py-1 rounded text-skin-muted
+            hover:text-dark-gold hover:bg-dark-hover/60 transition-colors"
+        >
+          <Coins size={14} />
+          {/* header to'lib qolmasin — yozuv faqat keng ekranda */}
+          <span className="hidden 2xl:inline">{t('profit.menuLink')}</span>
         </Link>
       )}
 
