@@ -472,3 +472,115 @@ def find_map_chunks(frame: bytes) -> list[dict]:
                 continue
         i = frame.find(_CHUNK_LEN, i + 1)
     return list(found.values())
+
+
+# --- botlar yo'li ------------------------------------------------------------------------
+#
+# SCChunkingTickUpdateChunkUpdateInfo (49) — chunk'dagi hodisalar (`evs`). Bot bir hujayradan
+# qo'shnisiga o'tganda (hodisa turi 4):
+#   04 | u8 | uuid bot | i32 x0 | i32 y0 | i32 3 | i32 3 | i32 x1 | i32 y1 | i32 3 | i32 3 | f32 qadam (s)
+# Xabar kamera ko'rib turgan chunk'lar uchun keladi (bot chegarada bo'lsa — ikki chunk uchun, takror),
+# odatda 44 (SCCameraMove) freymi ichida. O'yinchining o'z botlari: SCBotInventory (54) va
+# SCBotExtractionInfo (55) faqat ular uchun keladi, freym boshida `tur | uuid`. Bot nomi
+# SCBotList'da (kirishda, 8-freym ichida), kamera (43) va PlayStatus (51) xabarlarida:
+# `uuid | u8 uzunlik | UTF-8 nom`.
+
+TYPE_CAMERA_INFO = 43
+TYPE_PLAY_STATUS = 51
+TYPE_BOT_EXTRACTION = 55
+TYPE_BOT_DYNAMIC_PATCH = 17
+BOT_NAME_FRAME_TYPES = frozenset({TYPE_INIT_GAMEPLAY, 15, 16, TYPE_CAMERA_INFO, TYPE_PLAY_STATUS})
+_BOT_MOVE = 4
+_BOT_MOVE_LEN = 54
+_MAX_CELL_COORD = _MAX_CHUNK_COORD * CHUNK_SIZE
+_MAX_BOT_NAME = 32
+# bitta harfli "nom" uuid'dan keyingi tasodifiy bayt bo'lishi mumkin (Bot 3 'p' bo'lib qolgan edi)
+_MIN_BOT_NAME = 3
+_BOT_PATCH = bytes([TYPE_BOT_DYNAMIC_PATCH])
+_MAX_PATCH_BOTS = 16
+# SCBotListDynamicPatch yozuvi: uuid(16) | 01 | i32 x | i32 y | u8 m | f64 | f64 | f64 | u8 k | u32.
+# m yoki k noldan farq qilsa yozuv uzunroq (tuzilishi noma'lum) — undan keyingilari o'qilmaydi.
+_PATCH_ENTRY = 55
+
+
+def find_bot_moves(frame: bytes) -> list[tuple[str, int, int, int, int]]:
+    """Freymdagi bot qadamlari: [(bot_id, x0, y0, x1, y1)] — kelgan tartibda, takrorlarsiz."""
+    out: list[tuple[str, int, int, int, int]] = []
+    seen: set[tuple] = set()
+    i = frame.find(_BOT_MOVE)
+    while 0 <= i <= len(frame) - _BOT_MOVE_LEN:
+        if _is_uuid4(frame, i + 2):
+            x0, y0, a, b, x1, y1, c, d = struct.unpack_from('<8i', frame, i + 18)
+            if (0 <= min(x0, y0, x1, y1) and max(x0, y0, x1, y1) < _MAX_CELL_COORD
+                    and abs(x1 - x0) <= 1 and abs(y1 - y0) <= 1 and (x0, y0) != (x1, y1)
+                    and all(0 <= v < 16 for v in (a, b, c, d))):
+                key = (frame[i + 2:i + 18], x0, y0, x1, y1)
+                if key not in seen:
+                    seen.add(key)
+                    out.append((str(uuid.UUID(bytes=bytes(key[0]))), x0, y0, x1, y1))
+                i = frame.find(_BOT_MOVE, i + _BOT_MOVE_LEN)
+                continue
+        i = frame.find(_BOT_MOVE, i + 1)
+    return out
+
+
+def find_bot_positions(frame: bytes) -> list[tuple[str, int, int]]:
+    """O'z botlarining joyi: [(bot_id, x, y)] — bot ro'yxati patch'idan (SCBotListDynamicPatch).
+
+    `11 | u8 n | n × yozuv` (ko'pincha 75-turdagi to'plam freym ichida). Server buni har bir bot uchun
+    ~1 soniyada yuboradi va bot kamera ko'rmaydigan joyda bo'lsa ham keladi — qadamlar (`find_bot_moves`)
+    faqat ko'rinayotgan chunk'lar uchun keladi.
+    """
+    out: list[tuple[str, int, int]] = []
+    i = frame.find(_BOT_PATCH)
+    while i >= 0:
+        if (i + 27 <= len(frame) and 1 <= frame[i + 1] <= _MAX_PATCH_BOTS and _is_uuid4(frame, i + 2)
+                and frame[i + 18] == 1):
+            p = i + 2
+            for _ in range(frame[i + 1]):
+                if p + 26 > len(frame) or not _is_uuid4(frame, p) or frame[p + 16] != 1:
+                    break
+                x, y = struct.unpack_from('<ii', frame, p + 17)
+                if 0 <= x < _MAX_CELL_COORD and 0 <= y < _MAX_CELL_COORD:
+                    out.append((str(uuid.UUID(bytes=bytes(frame[p:p + 16]))), x, y))
+                if p + _PATCH_ENTRY > len(frame) or frame[p + 25] != 0 or frame[p + 50] != 0:
+                    break
+                p += _PATCH_ENTRY
+        i = frame.find(_BOT_PATCH, i + 1)
+    return out
+
+
+def own_bot_ids(frame: bytes) -> set[str]:
+    """O'yinchining o'z botlari id'lari.
+
+    Belgilar: freym SCBotInventory / SCBotExtractionInfo bilan boshlanadi (`36|uuid`, `37|uuid`) yoki
+    bot ro'yxati patch'ida joyi bor (`find_bot_positions`). Bot ro'yxati faqat o'z botlarini o'z ichiga
+    oladi — begona botlar bu ikki joyda uchramaydi (yozuvlarda tekshirilgan).
+    """
+    out = {bot for bot, _, _ in find_bot_positions(frame)}
+    if len(frame) > 17 and frame[0] in (TYPE_BOT_INVENTORY, TYPE_BOT_EXTRACTION) and _is_uuid4(frame, 1):
+        out.add(str(uuid.UUID(bytes=bytes(frame[1:17]))))
+    return out
+
+
+def find_bot_names(frame: bytes, bot_ids) -> dict[str, str]:
+    """Ma'lum botlar nomlari: `uuid | u8 uzunlik | nom`. Bir necha xil bo'lsa — eng ko'p uchragani."""
+    out: dict[str, str] = {}
+    for bot_id in bot_ids:
+        key = uuid.UUID(bot_id).bytes
+        counts: dict[str, int] = {}
+        i = frame.find(key)
+        while i >= 0:
+            j = i + 16
+            if j < len(frame) and _MIN_BOT_NAME <= frame[j] <= _MAX_BOT_NAME:
+                raw = bytes(frame[j + 1:j + 1 + frame[j]])
+                try:
+                    name = raw.decode('utf-8')
+                except UnicodeDecodeError:
+                    name = ''
+                if len(raw) == frame[j] and name and name.isprintable() and name.strip() == name:
+                    counts[name] = counts.get(name, 0) + 1
+            i = frame.find(key, i + 1)
+        if counts:
+            out[bot_id] = max(counts, key=counts.get)
+    return out

@@ -58,10 +58,10 @@ Yuborishni vaqtincha o'chirish: `python recorder.py run --no-push`.
 |---|---|
 | `python recorder.py run` | jonli yozish (administrator); sayt sozlangan bo'lsa — yuboradi ham |
 | `python recorder.py site-config --url <manzil>` | saytga ulash (token so'raladi); argumentsiz — joriy sozlama |
-| `python recorder.py sync` | yuborilmagan snapshotlar, omborlar va xarita chunklarini saytga yuborish |
+| `python recorder.py sync` | yuborilmagan snapshotlar, omborlar, xarita chunklari va botlar yo'lini saytga yuborish |
 | `python recorder.py storage` | baza omborlari (o'yin trafigidan), uy bazasi |
-| `python recorder.py map` | xarita: chunklar soni, yuborilmaganlari, chegaralar |
-| `python recorder.py import-map FILE...` | xom freym faylidan (`f64 vaqt + u32 uzunlik + baytlar`) xarita chunklarini olish |
+| `python recorder.py map` | xarita: chunklar soni, yuborilmaganlari, chegaralar; botlar yo'li nuqtalari |
+| `python recorder.py import-map FILE...` | xom freym faylidan (`f64 vaqt + u32 uzunlik + baytlar`) xarita chunklari va botlar yo'lini olish |
 | `python recorder.py latest [--base Диа]` | har hab bo'yicha oxirgi narxlar |
 | `python recorder.py history Zircon [--base Диа]` | item narx tarixi |
 | `python recorder.py export-csv prices.csv` | Excel uchun eksport (best ask/bid + hajm) |
@@ -82,6 +82,9 @@ Yuborishni vaqtincha o'chirish: `python recorder.py run --no-push`.
   ko'rilganmi), `pushed_unix` / `push_error`.
 - `map_chunks` — xaritaning har chunki (`cx`, `cy`, `terrain` / `visible` — 1024 baytdan), `captured_unix`,
   `content_hash` (o'zgarmagan chunk qayta yozilmaydi), `pushed_unix` / `push_error`.
+- `bots` — ko'rilgan botlar (`own = 1` — o'yinchining o'zi), `name`.
+- `bot_track` — botlar yo'lining nuqtalari (`unix`, `x`, `y` — dunyo hujayrasi, `seg = 1` — yangi bo'lak),
+  `pushed` (0 — yuborilmagan, 1 — yuborilgan, 2 — sayt rad etgan). Begona botlarniki 24 soatdan keyin o'chadi.
 - `meta` — kalit-qiymat holat (`home_base_id` — uy bazasi, `units` — miqdor birligi versiyasi).
 - `data/raw/frames-YYYYMMDD.bin` — hali to'liq o'rganilmagan xabarlar (22 `SCUserBaseInventory`,
   8 `SCInitGameplay`) xom holda: har yozuv `f64 vaqt + u32 uzunlik + baytlar` (LE), kuniga 50 MB gacha.
@@ -143,6 +146,26 @@ jinslari bo'yicha ko'rsatadi: uzoqdan — har chunk asosiy jins rangida, yaqinla
   Ochilgan hujayrada `visible` qiymati aniqroq.
 - Recorder har chunkning faqat oxirgi holatini saqlaydi; o'zgarmagan chunk qayta yuborilmaydi.
   Sayt ham eskiroq holatni yangisining ustiga yozmaydi.
+
+## Botlar yo'li → xaritada
+
+Recorder o'z botlaringiz qayerda yurganini yig'adi va saytga yuboradi (`/api/market/map/bots`, o'sha
+recorder tokeni bilan, Pusher har daqiqada). Saytdagi **Xarita** sahifasida har bot o'z rangidagi chiziq
+(eskiroq qismi xiraroq) va oxirgi joyidagi doira bilan chiqadi; davr — 1 soat … 7 kun. Har kim faqat
+o'z tokeni bilan yuborilgan botlarni ko'radi; saytda nuqtalar 30 kun saqlanadi.
+
+- **Joy** — bot ro'yxati patch'i (`SCBotListDynamicPatch`, tur 17; ko'pincha 75-turdagi to'plam freym
+  ichida): `11 | u8 n | n × (uuid | 01 | i32 x | i32 y | u8 | f64 × 3 | u8 | u32)` — 55 baytlik yozuv.
+  Har bir o'z boti uchun ~1 soniyada keladi, bot kamera ko'rmaydigan joyda bo'lsa ham. Shu xabarda
+  bor botlar — o'yinchining o'z botlari.
+- **Qadam** (`SCChunkingTickUpdateChunkUpdateInfo` ichidagi hodisa, tur 49): `31 00 n 04 u8 | uuid |
+  i32 x0 | i32 y0 | 3 | 3 | i32 x1 | i32 y1 | 3 | 3 | f32 qadam vaqti`. Faqat kamera ko'rayotgan
+  chunk'lar uchun keladi, lekin har hujayra.
+- **Nomlar** — `uuid | u8 uzunlik | UTF-8 nom` (kirishdagi 8-freym, 43 va 51-xabarlar).
+- Ikkala manba bitta kuzatuvlar oqimiga qo'shiladi (`bot_tracks.py`): to'g'ri chiziqdan 1 hujayradan
+  uzoqlashmagan nuqtalar tashlanadi, kesma 30 s dan uzun bo'lmaydi, bot turib qolsa — kelgan va ketgan
+  vaqti saqlanadi. Bot yetib bora olmaydigan joyda paydo bo'lsa yoki uzoq tanaffusdan keyin boshqa joyda
+  ko'rinsa — yangi bo'lak (xaritada tutashtirilmaydi). Faol bot uchun soatiga bir necha yuz nuqta.
 
 ## Eslatmalar
 

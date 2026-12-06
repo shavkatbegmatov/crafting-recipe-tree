@@ -1,23 +1,27 @@
 package com.crafttree.controller;
 
+import com.crafttree.dto.MapBotsDto;
+import com.crafttree.dto.MapBotsIngestRequest;
 import com.crafttree.dto.MapChunkDto;
 import com.crafttree.dto.MapChunksIngestRequest;
 import com.crafttree.dto.MapIngestResultDto;
 import com.crafttree.dto.MapOverviewDto;
 import com.crafttree.entity.User;
+import com.crafttree.service.GameBotTrackService;
 import com.crafttree.service.GameMapService;
 import com.crafttree.service.MarketTokenService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 /**
- * O'yin xaritasi. {@code POST /chunks} — recorder ({@code X-Market-Token}, market bilan bir xil token);
- * GET'lar — saytga kirgan foydalanuvchilar uchun (SecurityConfig: {@code /api/market/**}).
+ * O'yin xaritasi. {@code POST /chunks} va {@code POST /bots} — recorder ({@code X-Market-Token}, market
+ * bilan bir xil token); GET'lar — saytga kirgan foydalanuvchilar uchun (SecurityConfig: {@code /api/market/**}).
  */
 @RestController
 @RequestMapping("/api/market/map")
@@ -26,6 +30,7 @@ import java.util.List;
 public class GameMapController {
 
     private final GameMapService mapService;
+    private final GameBotTrackService botService;
     private final MarketTokenService tokenService;
 
     @PostMapping("/chunks")
@@ -48,5 +53,20 @@ public class GameMapController {
     public List<MapChunkDto> chunks(@RequestParam int x0, @RequestParam int y0,
                                     @RequestParam int x1, @RequestParam int y1) {
         return mapService.chunks(x0, y0, x1, y1);
+    }
+
+    @PostMapping("/bots")
+    @Operation(summary = "Recorder'dan botlar yo'lini qabul qilish (X-Market-Token)")
+    public MapIngestResultDto ingestBots(
+            @RequestHeader(value = MarketController.TOKEN_HEADER, required = false) String token,
+            @Valid @RequestBody MapBotsIngestRequest request) {
+        User uploader = tokenService.authenticate(token);
+        return botService.ingest(uploader, request);
+    }
+
+    @GetMapping("/bots")
+    @Operation(summary = "Mening botlarim: oxirgi joyi va so'nggi `hours` soatdagi yo'li (1..720)")
+    public MapBotsDto bots(@AuthenticationPrincipal User user, @RequestParam(defaultValue = "24") int hours) {
+        return botService.list(user, hours);
     }
 }

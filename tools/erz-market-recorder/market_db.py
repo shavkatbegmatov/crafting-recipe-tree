@@ -78,6 +78,26 @@ CREATE TABLE IF NOT EXISTS map_chunks (
     PRIMARY KEY (cx, cy)
 );
 
+-- O'yinchining botlari (own = 1 — SCBotInventory/SCBotExtractionInfo kelgan, ya'ni o'zining boti)
+CREATE TABLE IF NOT EXISTS bots (
+    id           TEXT    PRIMARY KEY,   -- uuid
+    name         TEXT,
+    own          INTEGER NOT NULL DEFAULT 0,
+    updated_unix REAL
+);
+
+-- Botlar yo'li: burilish nuqtalari (bot_tracks.TrackBuilder); seg = 1 — yangi bo'lak boshi
+CREATE TABLE IF NOT EXISTS bot_track (
+    bot_id TEXT    NOT NULL,
+    unix   REAL    NOT NULL,
+    x      INTEGER NOT NULL,
+    y      INTEGER NOT NULL,
+    seg    INTEGER NOT NULL DEFAULT 0,
+    pushed INTEGER NOT NULL DEFAULT 0,  -- 1 = saytga yuborilgan, 2 = sayt rad etgan
+    PRIMARY KEY (bot_id, unix)
+);
+CREATE INDEX IF NOT EXISTS bot_track_pending ON bot_track (pushed, unix);
+
 -- Kichik kalit-qiymat holat (masalan uy bazasi ID'si)
 CREATE TABLE IF NOT EXISTS meta (
     key   TEXT PRIMARY KEY,
@@ -241,3 +261,67 @@ def map_stats(db: sqlite3.Connection) -> dict:
         'SELECT count(cx), sum(CASE WHEN push_error IS NULL AND (pushed_unix IS NULL OR pushed_unix < captured_unix) '
         'THEN 1 ELSE 0 END), min(cx), max(cx), min(cy), max(cy) FROM map_chunks').fetchone()
     return {'chunks': total, 'pending': pending or 0, 'bounds': (x0, y0, x1, y1) if total else None}
+
+
+# --- botlar yo'li --------------------------------------------------------------
+
+# O'zimizniki ekani aniqlanmagan botlar (boshqa o'yinchilarniki) yo'li shuncha vaqtdan keyin o'chiriladi
+FOREIGN_TRACK_TTL = 86400
+
+
+def mark_own_bot(db: sqlite3.Connection, bot_id: str, unix: float) -> bool:
+    """Botni o'yinchiniki deb belgilaydi. Qaytaradi: yangi aniqlandimi. Commit chaqiruvchida."""
+    row = db.execute('SELECT own FROM bots WHERE id = ?', (bot_id,)).fetchone()
+    if row and row[0]:
+        return False
+    db.execute('INSERT INTO bots (id, own, updated_unix) VALUES (?, 1, ?) '
+               'ON CONFLICT (id) DO UPDATE SET own = 1, updated_unix = excluded.updated_unix', (bot_id, unix))
+    return True
+
+
+def set_bot_name(db: sqlite3.Connection, bot_id: str, name: str, unix: float) -> bool:
+    """Qaytaradi: nom o'zgardimi. Commit chaqiruvchida."""
+    row = db.execute('SELECT name FROM bots WHERE id = ?', (bot_id,)).fetchone()
+    if row and row[0] == name:
+        return False
+    db.execute('INSERT INTO bots (id, name, updated_unix) VALUES (?, ?, ?) '
+               'ON CONFLICT (id) DO UPDATE SET name = excluded.name, updated_unix = excluded.updated_unix',
+               (bot_id, name, unix))
+    return True
+
+
+def own_bots(db: sqlite3.Connection) -> dict[str, str | None]:
+    return dict(db.execute('SELECT id, name FROM bots WHERE own = 1 ORDER BY name, id').fetchall())
+
+
+def save_track_points(db: sqlite3.Connection, points) -> int:
+    """(bot_id, unix, x, y, seg) nuqtalari. Commit chaqiruvchida."""
+    cur = db.executemany('INSERT OR IGNORE INTO bot_track (bot_id, unix, x, y, seg) VALUES (?, ?, ?, ?, ?)',
+                         list(points))
+    return cur.rowcount
+
+
+def pending_track_points(db: sqlite3.Connection, limit: int) -> list[tuple]:
+    """O'z botlarining yuborilmagan nuqtalari: (bot_id, unix, x, y, seg), vaqt bo'yicha."""
+    return db.execute(
+        'SELECT t.bot_id, t.unix, t.x, t.y, t.seg FROM bot_track t JOIN bots b ON b.id = t.bot_id AND b.own = 1 '
+        'WHERE t.pushed = 0 ORDER BY t.unix LIMIT ?', (limit,)).fetchall()
+
+
+def mark_track_points(db: sqlite3.Connection, rows, state: int):
+    db.executemany('UPDATE bot_track SET pushed = ? WHERE bot_id = ? AND unix = ?',
+                   [(state, r[0], r[1]) for r in rows])
+
+
+def purge_foreign_tracks(db: sqlite3.Connection, now: float) -> int:
+    cur = db.execute('DELETE FROM bot_track WHERE unix < ? AND bot_id NOT IN (SELECT id FROM bots WHERE own = 1)',
+                     (now - FOREIGN_TRACK_TTL,))
+    return cur.rowcount
+
+
+def track_stats(db: sqlite3.Connection) -> list[dict]:
+    rows = db.execute(
+        'SELECT b.id, b.name, count(t.unix), sum(CASE WHEN t.pushed = 0 THEN 1 ELSE 0 END), max(t.unix) '
+        'FROM bots b LEFT JOIN bot_track t ON t.bot_id = b.id WHERE b.own = 1 GROUP BY b.id, b.name '
+        'ORDER BY b.name, b.id').fetchall()
+    return [{'id': r[0], 'name': r[1], 'points': r[2], 'pending': r[3] or 0, 'last_unix': r[4]} for r in rows]

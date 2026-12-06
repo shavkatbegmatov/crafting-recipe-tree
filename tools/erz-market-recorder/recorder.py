@@ -27,12 +27,15 @@ import sys
 import time
 from datetime import datetime
 
+import bot_tracks
 import erz_capture
 import market_db
 import site_sync
-from erz_protocol import (ITEM_ID, TYPE_INIT_GAMEPLAY, TYPE_USER_BASE_INVENTORY, find_base_inventories,
-                          find_map_chunks, find_market_messages, find_user_info, has_message_type,
-                          is_piece, message_starts)
+from erz_protocol import (BOT_NAME_FRAME_TYPES, ITEM_ID, TYPE_INIT_GAMEPLAY, TYPE_USER_BASE_INVENTORY,
+                          find_base_inventories, find_bot_moves, find_bot_names, find_bot_positions,
+                          find_map_chunks,
+                          find_market_messages, find_user_info, has_message_type, is_piece, message_starts,
+                          own_bot_ids)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DB = os.path.join(HERE, 'data', 'market.sqlite3')
@@ -87,6 +90,13 @@ class Recorder:
         self.storage_updates = 0
         self.map_chunks = 0          # yozilgan (yangi yoki o'zgargan) chunk'lar
         self._map_reported = (0.0, 0)
+        self.tracks = bot_tracks.TrackBuilder()
+        self.own_bots = market_db.own_bots(db)    # id -> nom
+        self.bot_moves = 0
+        self._moves_since: dict[str, int] = {}
+        self._tracks_reported = 0.0
+        self._tracks_flushed = 0.0
+        self._name_frame: bytes | None = None   # kirish freymi — yangi bot aniqlanganda nomini shundan olish
         self.pusher = pusher
         self.raw_dir = raw_dir
         self.name_hints = set()  # o'yindagi nomi bases.json'dagidan farq qilgan hablar (bir marta aytiladi)
@@ -113,6 +123,62 @@ class Recorder:
         chunks = find_map_chunks(frame)
         if chunks:
             self.on_map_chunks(chunks, ts)
+        self.on_bot_frame(frame, ts)
+
+    def on_bot_frame(self, frame: bytes, ts: float):
+        """Botlar: o'zinikilarini aniqlash, nomlari va yo'li (qadamlardan burilish nuqtalari)."""
+        if not frame:
+            return
+        for bot in own_bot_ids(frame) - self.own_bots.keys():
+            market_db.mark_own_bot(self.db, bot, ts)
+            self.own_bots[bot] = None
+            if self._name_frame:
+                self.on_bot_names(find_bot_names(self._name_frame, [bot]), ts, quiet=True)
+            self.db.commit()
+            print(f'[{_stamp(ts)}] Bot aniqlandi: {self.own_bots[bot] or bot[:8]}')
+        if frame[0] in BOT_NAME_FRAME_TYPES:
+            if frame[0] == TYPE_INIT_GAMEPLAY:
+                self._name_frame = frame
+            if self.own_bots:
+                self.on_bot_names(find_bot_names(frame, list(self.own_bots)), ts)
+        moves = find_bot_moves(frame)
+        positions = find_bot_positions(frame)
+        points = []
+        for bot_id, x0, y0, x1, y1 in moves:
+            points += self.tracks.add(bot_id, ts, x0, y0, x1, y1)
+            self._moves_since[bot_id] = self._moves_since.get(bot_id, 0) + 1
+        for bot_id, x, y in positions:
+            points += self.tracks.observe(bot_id, ts, x, y)
+            self._moves_since[bot_id] = self._moves_since.get(bot_id, 0) + 1
+        self.bot_moves += len(moves) + len(positions)
+        if ts - self._tracks_flushed >= 30:
+            points += self.tracks.flush()
+            self._tracks_flushed = ts
+        if points:
+            market_db.save_track_points(self.db, points)
+            self.db.commit()
+        if self._moves_since and ts - self._tracks_reported >= 60:
+            own = [f'{self.own_bots.get(b) or b[:8]} {n}' for b, n in self._moves_since.items() if b in self.own_bots]
+            if own:
+                print(f'[{_stamp(ts)}] Botlar yo\'li: ' + ', '.join(own) + ' kuzatuv')
+            self._moves_since.clear()
+            self._tracks_reported = ts
+
+    def on_bot_names(self, names: dict[str, str], ts: float, quiet: bool = False):
+        for bot_id, name in names.items():
+            if market_db.set_bot_name(self.db, bot_id, name, ts):
+                self.own_bots[bot_id] = name
+                if not quiet:
+                    print(f'[{_stamp(ts)}] Bot nomi: {name} ({bot_id[:8]})')
+        if names:
+            self.db.commit()
+
+    def finish(self):
+        """To'xtatishda: botlarning oxirgi joyini saqlash."""
+        points = self.tracks.flush(final=True)
+        if points:
+            market_db.save_track_points(self.db, points)
+            self.db.commit()
 
     def on_map_chunks(self, chunks: list[dict], ts: float):
         """Xarita chunk'lari: faqat o'zgarganlari yoziladi; saytga Pusher vaqti-vaqti bilan yuboradi."""
@@ -251,8 +317,9 @@ def cmd_run(a):
         raise
     except KeyboardInterrupt:
         pass
+    rec.finish()
     print(f'To\'xtatildi. Saqlangan snapshotlar: {rec.saved}, ombor yangilanishlari: {rec.storage_updates}, '
-          f'xarita chunk\'lari: {rec.map_chunks}')
+          f'xarita chunk\'lari: {rec.map_chunks}, bot qadamlari: {rec.bot_moves}')
 
 
 def cmd_pcap(a):
@@ -388,17 +455,17 @@ def cmd_sync(a):
     pending = len(site_sync.pending_ids(db))
     storages = len(site_sync.pending_storages(db))
     print(f'{cfg["url"]} ga yuborilmagan snapshotlar: {pending}, omborlar: {storages}')
-    if not pending and not storages:
-        return
     try:
         sent, rejected = site_sync.sync_pending(db, cfg)
         sent_storages = site_sync.sync_storages(db, cfg)
+        chunks = site_sync.sync_map(db, cfg)
+        points = site_sync.sync_tracks(db, cfg)
     except site_sync.AuthError as e:
         sys.exit(f'Token qabul qilinmadi: {e}')
     except site_sync.RetryLater as e:
         sys.exit(f'Sayt bilan aloqa yo\'q: {e}. Keyinroq qayta urinib ko\'ring.')
     print(f'Yuborildi: {sent}, rad etildi: {rejected}, avval bor edi: {pending - sent - rejected}; '
-          f'omborlar: {sent_storages}')
+          f'omborlar: {sent_storages}; xarita: {chunks} chunk; botlar yo\'li: {points} nuqta')
 
 
 def read_frames(path: str):
@@ -413,20 +480,49 @@ def read_frames(path: str):
         p += n
 
 
+def _first_frame_ts(path: str) -> float:
+    with open(path, 'rb') as f:
+        head = f.read(8)
+    return struct.unpack('<d', head)[0] if len(head) == 8 else 0.0
+
+
 def cmd_import_map(a):
     db = open_db(a.db)
     saved = 0
-    for path in a.files:
+    tracks = bot_tracks.TrackBuilder()
+    own: dict[str, float] = {}
+    name_frames: list[tuple[float, bytes]] = []
+    points = 0
+    # yo'l vaqt bo'yicha yig'iladi — fayllar qaysi tartibda berilmasin, eskisidan boshlanadi
+    for path in sorted(a.files, key=_first_frame_ts):
         n = 0
         for ts, frame in read_frames(path):
             for c in find_map_chunks(frame):
                 n += market_db.save_map_chunk(db, x=c['x'], y=c['y'], terrain=c['terrain'],
                                               visible=c['visible'], unix=ts)
+            if not frame:
+                continue
+            for bot in own_bot_ids(frame):
+                own.setdefault(bot, ts)
+            if frame[0] in BOT_NAME_FRAME_TYPES:
+                name_frames.append((ts, frame))
+            pts = [p for m in find_bot_moves(frame) for p in tracks.add(m[0], ts, *m[1:])]
+            pts += [p for b, x, y in find_bot_positions(frame) for p in tracks.observe(b, ts, x, y)]
+            points += market_db.save_track_points(db, pts) if pts else 0
         db.commit()
         print(f'{path}: {n} chunk yozildi')
         saved += n
+    points += market_db.save_track_points(db, tracks.flush(final=True))
+    for bot, ts in own.items():
+        market_db.mark_own_bot(db, bot, ts)
+    for ts, frame in name_frames:
+        for bot, name in find_bot_names(frame, list(own)).items():
+            market_db.set_bot_name(db, bot, name, ts)
+    db.commit()
     st = market_db.map_stats(db)
     print(f'Jami: {saved}; bazada {st["chunks"]} chunk, yuborilmagan: {st["pending"]}')
+    print(f'Botlar yo\'li: {points} nuqta; o\'z botlari: '
+          + (', '.join(n or b[:8] for b, n in market_db.own_bots(db).items()) or 'aniqlanmadi'))
 
 
 def cmd_map(a):
@@ -438,6 +534,10 @@ def cmd_map(a):
     x0, y0, x1, y1 = st['bounds']
     print(f'Chunk\'lar: {st["chunks"]} (yuborilmagan: {st["pending"]}), '
           f'hudud: x {x0 * 32}..{x1 * 32 + 31}, y {y0 * 32}..{y1 * 32 + 31} (hujayra)')
+    for b in market_db.track_stats(db):
+        last = _stamp(b['last_unix']) if b['last_unix'] else '—'
+        print(f'  {b["name"] or b["id"][:8]}: yo\'l nuqtalari {b["points"]} (yuborilmagan {b["pending"]}), '
+              f'oxirgi: {last}')
 
 
 def cmd_storage(a):
@@ -499,7 +599,7 @@ def main():
     sub.add_parser('sync', help='yuborilmaganlarini saytga yuborish').set_defaults(fn=cmd_sync)
     sub.add_parser('storage', help='baza omborlari (o\'yin trafigidan)').set_defaults(fn=cmd_storage)
     sub.add_parser('map', help='xarita chunk\'lari holati').set_defaults(fn=cmd_map)
-    sp = sub.add_parser('import-map', help='xom freym faylidan xarita chunk\'larini olish')
+    sp = sub.add_parser('import-map', help='xom freym faylidan xarita chunk\'lari va botlar yo\'lini olish')
     sp.add_argument('files', nargs='+')
     sp.set_defaults(fn=cmd_import_map)
     a = p.parse_args()
