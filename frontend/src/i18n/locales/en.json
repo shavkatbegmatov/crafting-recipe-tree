@@ -1226,6 +1226,28 @@
     "here": "here",
     "storageLink": "Where is it pricier?"
   },
+  "cargo": {
+    "title": "Cargo run: what to load",
+    "subtitle": "The most profitable cargo for one run between hubs within your hold and budget: buy from the cheapest sellers and sell to the highest buyers while it pays. The from/to filters below are applied too.",
+    "capacity": "Hold",
+    "budget": "Budget",
+    "noLimit": "no limit",
+    "badCapacity": "Enter the hold capacity — a positive number in kg.",
+    "noPlan": "No profitable run — nothing sells for more than it costs.",
+    "profit": "profit {{value}} ₣",
+    "invest": "invest {{value}} ₣",
+    "load": "load {{qty}} of {{capacity}} kg",
+    "limitCapacity": "hold is full",
+    "limitBudget": "budget is used up",
+    "limitMarket": "no more profitable orders",
+    "colQty": "Cargo",
+    "colBuy": "Buy, ₣/kg",
+    "colSell": "Sell, ₣/kg",
+    "colCost": "Invest",
+    "colProfit": "Profit",
+    "others": "Other routes:",
+    "footnote": "Based on the latest order books. Items counted in pieces are excluded — their weight is unknown. Travel time, fuel and risk are not included; orders may change while you travel."
+  },
   "itemMarket": {
     "title": "Prices by hub",
     "subtitle": "From the latest in-game market order books: the highest buyer and the lowest seller at each hub.",

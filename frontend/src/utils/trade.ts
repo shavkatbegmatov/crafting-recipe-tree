@@ -146,6 +146,42 @@ export function matchBooks(asks: MarketOrder[], bids: MarketOrder[]): BookMatch 
   }
 }
 
+/** Arbitraj bo'lagi: shu miqdor bitta narxda olinadi va bitta narxda sotiladi. */
+export interface MatchSegment {
+  qty: number
+  buy: number
+  sell: number
+}
+
+/**
+ * {@link matchBooks} bilan bir xil yurish, lekin har bo'lak alohida: arzon sotuvchidan qimmat
+ * xaridorga, toki olish narxi sotishdan past ekan. Bo'laklar foydasi (sell − buy) kamayib boradi.
+ */
+export function matchSegments(asks: MarketOrder[], bids: MarketOrder[]): MatchSegment[] {
+  const a = sortedAsks(asks)
+  const b = sortedBids(bids)
+  const out: MatchSegment[] = []
+  let i = 0
+  let j = 0
+  let remA = a.length > 0 ? amountOf(a[0]) : 0
+  let remB = b.length > 0 ? amountOf(b[0]) : 0
+  while (i < a.length && j < b.length && a[i].price < b[j].price) {
+    const q = Math.min(remA, remB)
+    if (q > EPS) out.push({ qty: q, buy: a[i].price, sell: b[j].price })
+    remA -= q
+    remB -= q
+    if (remA <= EPS) {
+      i++
+      remA = i < a.length ? amountOf(a[i]) : 0
+    }
+    if (remB <= EPS) {
+      j++
+      remB = j < b.length ? amountOf(b[j]) : 0
+    }
+  }
+  return out
+}
+
 /** `amount` miqdorni xaridorlarga sotish (qimmatidan boshlab); xaridor bo'lmasa null. */
 export function sellInto(bids: MarketOrder[], amount: number): Sale | null {
   let left = amount

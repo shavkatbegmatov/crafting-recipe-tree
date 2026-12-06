@@ -11,6 +11,7 @@ import { useGoBack } from '../hooks/useGoBack'
 import { useLocalizedField } from '../hooks/useLanguage'
 import { useMarketHubs } from '../hooks/useMarket'
 import { normCode } from '../utils/craftProfit'
+import CargoPlanner from '../components/trade/CargoPlanner'
 import Chip from '../components/ui/Chip'
 import ItemImageIcon from '../components/ui/ItemImageIcon'
 import SortHeader from '../components/ui/SortHeader'
@@ -206,16 +207,32 @@ export default function TradePage() {
           {loading ? (
             <div className="flex justify-center py-16"><Spinner /></div>
           ) : mode === 'routes' ? (
-            <RoutesTable
-              rows={visibleRoutes}
-              hubById={hubById}
-              nameOf={nameOf}
-              sort={routeSort}
-              onSort={(key) => setRouteSort((s) => (s.key === key ? { key, desc: !s.desc } : { key, desc: true }))}
-              open={open}
-              setOpen={setOpen}
-              locale={locale}
-            />
+            <>
+              <CargoPlanner
+                hubs={hubs}
+                from={from}
+                to={to}
+                nameOf={nameOf}
+                onPick={(f, d) => {
+                  const next = new URLSearchParams(params)
+                  next.set('from', f)
+                  next.set('to', d)
+                  setParams(next, { replace: true })
+                  setOpen(null)
+                }}
+                locale={locale}
+              />
+              <RoutesTable
+                rows={visibleRoutes}
+                hubById={hubById}
+                nameOf={nameOf}
+                sort={routeSort}
+                onSort={(key) => setRouteSort((s) => (s.key === key ? { key, desc: !s.desc } : { key, desc: true }))}
+                open={open}
+                setOpen={setOpen}
+                locale={locale}
+              />
+            </>
           ) : (storages.data?.length ?? 0) === 0 ? (
             <div className="panel py-12 text-center text-sm text-skin-dark">{t('trade.noStorage')}</div>
           ) : (
