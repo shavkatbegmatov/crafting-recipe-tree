@@ -84,7 +84,8 @@ export function sidePrice(quote: MarketQuote | null, side: PriceSide): number | 
   return v != null && Number.isFinite(v) && v > 0 ? v : null
 }
 
-const normCode = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
+/** O'yin kodini solishtirish uchun: katta-kichik harf va belgilarsiz ("Meteoric Iron" ≡ "MeteoricIron"). */
+export const normCode = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
 
 /**
  * Saytdagi itemlar, retseptlar va market narxlarini bitta ro'yxatga yig'adi. Narx item o'yin

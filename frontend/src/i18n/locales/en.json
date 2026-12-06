@@ -488,7 +488,14 @@
       "notInCatalog": "This game code isn't in the site catalog",
       "kg": "kg",
       "pcs": "pcs",
-      "unknownHint": "{{count}} materials are not in the catalog — once an admin adds the game code to the item, it reaches the inventory too."
+      "unknownHint": "{{count}} materials are not in the catalog — once an admin adds the game code to the item, it reaches the inventory too.",
+      "value": "Market value",
+      "valueHint": "Storage contents at the selected hub's market prices. Sell now — at the highest buy price (bid); by order — at the lowest sell price (ask). Items without a price are not counted.",
+      "priceHub": "Prices",
+      "sideBid": "Sell now",
+      "sideAsk": "By order",
+      "unpriced": "no price: {{count}}",
+      "noPrice": "No price on this side at this hub"
     }
   },
   "market": {
