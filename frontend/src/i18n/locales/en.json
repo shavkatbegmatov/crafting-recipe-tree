@@ -809,7 +809,8 @@
   "errorBoundary": {
     "title": "Something went wrong",
     "message": "An unexpected error occurred. Try reloading the page.",
-    "reload": "Reload page"
+    "reload": "Reload page",
+    "updating": "The site was updated — reloading the page…"
   },
   "time": {
     "seconds": "{{count}}s",

@@ -7,6 +7,7 @@ import ErrorBoundary from './components/ErrorBoundary'
 import ToastContainer from './components/ui/ToastContainer'
 import { toast } from './utils/toast'
 import { getErrorMessage } from './utils/errorMessage'
+import { installStaleChunkReload } from './utils/staleChunk'
 import './i18n'
 import './index.css'
 
@@ -26,6 +27,9 @@ const queryClient = new QueryClient({
     onError: (error) => toast.error(getErrorMessage(error)),
   }),
 })
+
+// Deploy'dan keyin ochiq qolgan tabda eski build fayli topilmasa — sahifani bir marta qayta yuklash
+installStaleChunkReload()
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
