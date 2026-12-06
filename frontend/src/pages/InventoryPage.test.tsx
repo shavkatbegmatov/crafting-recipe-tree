@@ -44,7 +44,17 @@ vi.mock('../hooks/useCraftable', () => ({
       {
         ...result(14, 'Laser', 0), fullyCraftable: false, completeness: 0.5, missingCount: 1,
         missing: [{ itemId: 21, name: 'Diamond', nameUz: 'Diamond', nameEn: 'Diamond', nameUzCyr: 'Diamond', required: 5, have: 0 }],
-        chainCraftable: 0, intermediates: [],
+        chainCraftable: 0, intermediates: [], rawShortfall: [step(21, 'Diamond', 5)],
+      },
+      // Radar: retseptda Impactor yetmaydi, aslida esa 2 kg Coltan
+      {
+        ...result(15, 'Radar', 0), fullyCraftable: false, completeness: 0.5, missingCount: 2,
+        missing: [{ itemId: 30, name: 'Impactor', nameUz: 'Impactor', nameEn: 'Impactor', nameUzCyr: 'Impactor', required: 1, have: 0 }],
+        chainCraftable: 0, intermediates: [], rawShortfall: [{ ...step(22, 'Coltan', 2), pieces: false }],
+      },
+      {
+        ...result(16, 'Pack', 0), fullyCraftable: false, completeness: 0.5, missingCount: 1,
+        missing: [], chainCraftable: 0, intermediates: [], rawShortfall: [step(23, 'Wolframite', 1)],
       },
     ],
     isLoading: false,
@@ -64,8 +74,8 @@ vi.mock('../hooks/useRecipeBook', () => ({
 }))
 
 const order = (price: number, amountKg: number) => ({ price, amountKg, owner: null, npc: true })
-const book = (itemId: number, bids: ReturnType<typeof order>[], pieces = false) =>
-  ({ code: `I${itemId}`, itemId, asks: [], bids, pieces })
+const book = (itemId: number, bids: ReturnType<typeof order>[], pieces = false, asks: ReturnType<typeof order>[] = []) =>
+  ({ code: `I${itemId}`, itemId, asks, bids, pieces })
 const hubs = { value: [] as { id: string; name: string; capturedAt: string; items: ReturnType<typeof book>[] }[] }
 vi.mock('../hooks/useMarket', () => ({
   useMarketHubs: (enabled: boolean) => ({ hubs: enabled ? hubs.value : [], loading: false, someFailed: false }),
@@ -76,15 +86,22 @@ let host: HTMLDivElement
 
 beforeEach(async () => {
   await i18n.changeLanguage('en')
-  // Марекс (yangi): blokning 2 tasini 120 dan oladi, alumit 10 dan; Диа (eski): yoqilg'i 15 dan, kvars 10 dan
+  // Марекс (yangi): blokning 2 tasini 120 dan oladi, alumit 10 dan, olmos 200 dan sotiladi;
+  // Диа (eski): yoqilg'i 15 dan, kvars 10 dan oladi, olmos 190 dan (atigi 3 ta), coltan 50 dan sotiladi
   hubs.value = [
     {
       id: 'mareks', name: 'Mareks', capturedAt: new Date().toISOString(),
-      items: [book(10, [order(120, 2)], true), book(1, [order(10, 1000)]), book(12, [])],
+      items: [
+        book(10, [order(120, 2)], true), book(1, [order(10, 1000)]), book(12, []),
+        book(21, [], true, [order(200, 10)]),
+      ],
     },
     {
       id: 'dia', name: 'Dia', capturedAt: new Date(Date.now() - 10 * 3600_000).toISOString(),
-      items: [book(11, [order(15, 100)], true), book(2, [order(10, 1000)])],
+      items: [
+        book(11, [order(15, 100)], true), book(2, [order(10, 1000)]),
+        book(21, [], true, [order(190, 3)]), book(22, [], false, [order(50, 10)]),
+      ],
     },
   ]
   host = document.createElement('div')
@@ -174,6 +191,39 @@ describe('InventoryPage — oraliq itemlar orqali yasash', () => {
     const almost = sectionOf('Almost')
     expect(almost.textContent).toContain('Laser')
     expect(almost.textContent).not.toContain('Hyper Cap')
-    expect(almost.querySelector('h3')!.textContent).toContain('(1)')
+    expect(almost.querySelector('h3')!.textContent).toContain('(3)')
+  })
+})
+
+describe('InventoryPage — yetmaydigan xomashyoni bozordan olish', () => {
+  const partialCards = () =>
+    [...sectionOf('Almost').querySelectorAll('.panel')].map((c) => ({
+      name: c.querySelector('.flex-1')?.textContent,
+      text: c.textContent!.replace(/\s+/g, ' '),
+      el: c,
+    }))
+
+  it('aslida yetmaydigan xomashyo va uning bozordagi narxi', () => {
+    render()
+    const [laser, radar, pack] = partialCards()
+    // Olmos: Diada arzon, lekin atigi 3 ta — to'liq olinadigan Mareks: 5 × 200
+    expect(laser.text).toContain('Missing materials (per 1 pcs):')
+    expect(laser.text).toContain('Diamond— 5 pcs')
+    expect(laser.text).toContain(`Buy on the market(Mareks)≈ ${p(1000)} ₣`)
+    // Radar: retseptdagi Impactor emas, aslida yetmaydigan Coltan ko'rsatiladi; 2 kg × 50, Dia eski
+    expect(radar.text).toContain('Coltan— 2 kg')
+    expect(radar.text).not.toContain('Impactor')
+    expect(radar.text).toContain('1 more')
+    expect(radar.text).toContain(`Buy on the market(Dia)≈ ${p(100)} ₣`)
+    expect(radar.el.querySelector('[aria-label^="Prices older than 6 hours"]')).not.toBeNull()
+    expect(pack.text).toContain('No hub sells the missing materials')
+  })
+
+  it('"Arzoni birinchi" — narxi bo\'yicha, sotuvda yo\'qlar oxirida', () => {
+    render()
+    expect(partialCards().map((c) => c.name)).toEqual(['Laser', 'Radar', 'Pack'])
+    const sort = [...host.querySelectorAll('button')].find((b) => b.textContent?.includes('Cheapest first'))!
+    act(() => sort.click())
+    expect(partialCards().map((c) => c.name)).toEqual(['Radar', 'Laser', 'Pack'])
   })
 })

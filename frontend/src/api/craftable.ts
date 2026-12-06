@@ -42,10 +42,15 @@ export interface CraftableItem {
    */
   chainCraftable?: number
   /** 1 birlik uchun avval yasaladigan oraliq itemlar — avval yasalishi kerakligi birinchi. */
-  intermediates?: ChainStep[]
+  intermediates?: ItemAmount[]
+  /**
+   * Oraliqlar orqali ham yasab bo'lmasa: 1 birlik uchun aslida yetmaydigan xomashyo (oraliq
+   * itemlar yasab olinadi deb). Bevosita yoki oraliqlar orqali yasaladigan itemda bo'sh.
+   */
+  rawShortfall?: ItemAmount[]
 }
 
-export interface ChainStep {
+export interface ItemAmount {
   itemId: number
   name: string
   nameUz: string
@@ -55,6 +60,9 @@ export interface ChainStep {
   /** Dona bilan sanaladimi (aks holda kg); null — noma'lum. */
   pieces?: boolean | null
 }
+
+/** Nechta xil narsa yetmaydi: aslida yetmaydigan xomashyo (bo'lsa), aks holda retseptdagi ingredientlar. */
+export const shortCount = (c: CraftableItem) => (c.rawShortfall?.length ? c.rawShortfall.length : c.missingCount)
 
 /** Bevosita yasab bo'lmaydi, lekin oraliq itemlarni ham yasab — bo'ladi. */
 export const isChainCraftable = (c: CraftableItem) => !c.fullyCraftable && (c.chainCraftable ?? 0) > 0

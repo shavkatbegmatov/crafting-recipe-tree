@@ -1,7 +1,7 @@
 package com.crafttree.service;
 
 import com.crafttree.dto.CraftableItemDto;
-import com.crafttree.dto.CraftableItemDto.ChainStep;
+import com.crafttree.dto.CraftableItemDto.ItemAmount;
 import com.crafttree.dto.CraftableItemDto.MissingMaterial;
 import com.crafttree.dto.CraftableSearchRequest.MaterialEntry;
 import com.crafttree.entity.CraftItem;
@@ -104,7 +104,8 @@ public class CraftableSearchService {
             // Bevosita yetmasa — oraliq itemlarni ham yasab bo'ladimi
             CraftItem target = recipe.getResultItem();
             int chain = 0;
-            List<ChainStep> intermediates = List.of();
+            List<ItemAmount> intermediates = List.of();
+            List<ItemAmount> shortfall = List.of();
             if (max < 1) {
                 RecipeTreeService.CraftResolution one = recipeTreeService.resolveCraft(target, BigDecimal.ONE, have, recipeOf);
                 intermediates = intermediates(one, target);
@@ -112,6 +113,10 @@ public class CraftableSearchService {
                     chain = maxChain(target, have, recipeOf);
                 } else {
                     intermediates = List.of();
+                    // Oraliqlar ham yasab olinadi deb — aslida qaysi xomashyo yetmaydi
+                    shortfall = one.shortfall.entrySet().stream()
+                            .map(e -> ItemAmount.from(one.lookup.get(e.getKey()), BigDecimal.valueOf(e.getValue())))
+                            .toList();
                 }
             }
 
@@ -122,7 +127,7 @@ public class CraftableSearchService {
                         ? completenessSum.divide(BigDecimal.valueOf(total), 4, RoundingMode.HALF_UP).doubleValue()
                         : 0.0;
                 result.add(CraftableItemDto.from(target, max, max >= 1, completeness, total, missing,
-                        chain, intermediates));
+                        chain, intermediates, shortfall));
             }
         }
 
@@ -140,11 +145,11 @@ public class CraftableSearchService {
     }
 
     /** Yechimdagi oraliq itemlar (maqsadning o'zisiz): chuqurrog'i — avval yasaladigani — birinchi. */
-    private static List<ChainStep> intermediates(RecipeTreeService.CraftResolution res, CraftItem target) {
+    private static List<ItemAmount> intermediates(RecipeTreeService.CraftResolution res, CraftItem target) {
         return res.toCraft.values().stream()
                 .filter(s -> !s.item.getId().equals(target.getId()))
                 .sorted(Comparator.comparingInt((RecipeTreeService.ResolvedStep s) -> s.maxDepth).reversed())
-                .map(s -> ChainStep.from(s.item, s.quantity))
+                .map(s -> ItemAmount.from(s.item, s.quantity))
                 .toList();
     }
 

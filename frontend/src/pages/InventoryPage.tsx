@@ -2,11 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import {
-  Boxes, CheckCircle2, AlertCircle, Check, Loader2, LogIn, ArrowLeft, ArrowDownWideNarrow, Filter, History,
+  Boxes, CheckCircle2, AlertCircle, Check, Loader2, LogIn, ArrowLeft, ArrowDownWideNarrow, ArrowUpNarrowWide, Filter,
+  History,
 } from 'lucide-react'
 import { useCategories } from '../hooks/useItems'
 import { useCraftable } from '../hooks/useCraftable'
-import { isChainCraftable } from '../api/craftable'
+import { isChainCraftable, shortCount } from '../api/craftable'
 import { useCraftHistory } from '../hooks/useCraft'
 import { useContentWidth } from '../hooks/useContentWidth'
 import { useGoBack } from '../hooks/useGoBack'
@@ -19,12 +20,14 @@ import MaterialPicker, { type PickedItem } from '../components/items/MaterialPic
 import CraftableResultCard from '../components/items/CraftableResultCard'
 import ChainCraftableSection from '../components/items/ChainCraftableSection'
 import CraftOrSellLine from '../components/items/CraftOrSellLine'
+import BuyMissingLine from '../components/items/BuyMissingLine'
 import ItemImageIcon from '../components/ui/ItemImageIcon'
 import Spinner from '../components/ui/Spinner'
 import { useMarketHubs } from '../hooks/useMarket'
 import { useRecipeBook } from '../hooks/useRecipeBook'
 import { DEFAULT_CATEGORY_COLOR } from '../utils/constants'
 import { craftOrSellAll } from '../utils/craftOrSell'
+import { shoppingCost, type ShoppingCost } from '../utils/shoppingCost'
 import { intlLocale } from '../utils/market'
 import { sortByKey } from '../utils/trade'
 
@@ -45,6 +48,7 @@ export default function InventoryPage() {
   const [selected, setSelected] = useState<PickedItem[]>([])
   const [almostOnly, setAlmostOnly] = useState(false)
   const [gainFirst, setGainFirst] = useState(false)
+  const [cheapFirst, setCheapFirst] = useState(false)
   const loadedRef = useRef(false)
 
   // Saqlangan inventarni bir marta local holatga ko'chiramiz.
@@ -85,11 +89,13 @@ export default function InventoryPage() {
   // Oraliq itemlarni ham yasab yasaladiganlar — alohida bo'lim; "deyarli"da qolmaydi
   const chainItems = data?.filter(isChainCraftable) ?? []
   const partialAll = data?.filter((c) => !c.fullyCraftable && !isChainCraftable(c)) ?? []
-  const partial = almostOnly ? partialAll.filter((c) => c.missingCount <= 2) : partialAll
+  const partial = almostOnly ? partialAll.filter((c) => shortCount(c) <= 2) : partialAll
 
   // Yasab sotish yoki xomashyoni sotish — faqat to'liq yasaladiganlar uchun, barcha hablar narxida
   const wantValue = !!user && fully.length > 0
-  const market = useMarketHubs(wantValue)
+  // "Deyarli"larda — yetmaydigan xomashyoni bozordan olish narxi
+  const wantBuy = !!user && partialAll.some((c) => (c.rawShortfall?.length ?? 0) > 0)
+  const market = useMarketHubs(wantValue || wantBuy)
   const recipes = useRecipeBook(wantValue)
   const values = useMemo(
     () => craftOrSellAll(fully, recipes.data ?? [], market.hubs),
@@ -99,6 +105,22 @@ export default function InventoryPage() {
   const fullyShown = gainFirst
     ? sortByKey(fully, (c) => values.get(c.resultItemId)?.gain ?? null, true)
     : fully
+  const buyCosts = useMemo(() => {
+    const out = new Map<number, ShoppingCost>()
+    if (market.hubs.length === 0) return out
+    for (const c of data ?? []) {
+      if (c.fullyCraftable || isChainCraftable(c) || !c.rawShortfall?.length) continue
+      out.set(c.resultItemId, shoppingCost(c.rawShortfall.map((s) => ({ itemId: s.itemId, qty: s.quantity })), market.hubs))
+    }
+    return out
+  }, [data, market.hubs])
+  // Hammasi sotuvda bo'lsa — narxi; to'liq olib bo'lmaydiganlar oxirida
+  const partialShown = cheapFirst
+    ? sortByKey(partial, (c) => {
+      const m = buyCosts.get(c.resultItemId)?.mixed
+      return m && m.complete ? m.cost : null
+    }, false)
+    : partial
 
   if (!user) {
     return (
@@ -211,26 +233,52 @@ export default function InventoryPage() {
                       <AlertCircle size={15} className="text-amber-400" />
                       {t('craftable.almost')} <span className="text-skin-muted">({partial.length})</span>
                     </h3>
-                    <button
-                      type="button"
-                      onClick={() => setAlmostOnly((v) => !v)}
-                      aria-pressed={almostOnly}
-                      className={`flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full border transition-colors ${
-                        almostOnly
-                          ? 'bg-dark-gold/20 text-dark-gold border-dark-gold/40'
-                          : 'text-skin-muted border-dark-border hover:text-skin-base hover:border-dark-border-hover'
-                      }`}
-                    >
-                      <Filter size={11} /> {t('craftable.almostOnly')}
-                    </button>
+                    <div className="flex flex-wrap justify-end gap-1.5">
+                      {buyCosts.size > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setCheapFirst((v) => !v)}
+                          aria-pressed={cheapFirst}
+                          title={t('inventory.buyMissing.sortCheapHint')}
+                          className={`flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full border transition-colors ${
+                            cheapFirst
+                              ? 'bg-dark-gold/20 text-dark-gold border-dark-gold/40'
+                              : 'text-skin-muted border-dark-border hover:text-skin-base hover:border-dark-border-hover'
+                          }`}
+                        >
+                          <ArrowUpNarrowWide size={11} /> {t('inventory.buyMissing.sortCheap')}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setAlmostOnly((v) => !v)}
+                        aria-pressed={almostOnly}
+                        className={`flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full border transition-colors ${
+                          almostOnly
+                            ? 'bg-dark-gold/20 text-dark-gold border-dark-gold/40'
+                            : 'text-skin-muted border-dark-border hover:text-skin-base hover:border-dark-border-hover'
+                        }`}
+                      >
+                        <Filter size={11} /> {t('craftable.almostOnly')}
+                      </button>
+                    </div>
                   </div>
                   {partial.length === 0 ? (
                     <p className="text-xs text-skin-dark py-3 text-center">{t('craftable.almostNone')}</p>
                   ) : (
                     <div className="space-y-2.5">
-                      {partial.map((c) => (
-                        <CraftableResultCard key={c.resultItemId} item={c} categoryColor={colorOf(c.categoryCode)} />
-                      ))}
+                      {partialShown.map((c) => {
+                        const cost = buyCosts.get(c.resultItemId)
+                        const nameOf = (id: number) => {
+                          const s = c.rawShortfall?.find((x) => x.itemId === id)
+                          return s ? getField(s, 'name') : `#${id}`
+                        }
+                        return (
+                          <CraftableResultCard key={c.resultItemId} item={c} categoryColor={colorOf(c.categoryCode)}>
+                            {cost && <BuyMissingLine cost={cost} nameOf={nameOf} hubById={hubById} locale={locale} />}
+                          </CraftableResultCard>
+                        )
+                      })}
                     </div>
                   )}
                 </div>

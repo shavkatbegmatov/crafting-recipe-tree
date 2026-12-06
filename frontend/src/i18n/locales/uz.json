@@ -472,7 +472,9 @@
     "needHave": "{{need}} kerak, {{have}} bor",
     "chainTitle": "Oraliq itemlar orqali yasash mumkin",
     "chainHint": "Oraliq itemlar yetmaydi, lekin ularni avval materiallaringizdan yasab olish mumkin. Item sahifasidagi yasash ham xuddi shunday hisoblaydi.",
-    "chainFirst": "Avval yasash kerak (1 {{unit}} uchun):"
+    "chainFirst": "Avval yasash kerak (1 {{unit}} uchun):",
+    "shortTitle": "Yetmaydigan xomashyo (1 {{unit}} uchun):",
+    "shortHint": "Oraliq itemlar materiallaringizdan yasab olinadi deb hisoblangan — bu yerda faqat oxir-oqibat yetmaydigani"
   },
   "favorites": {
     "title": "Sevimlilar",
@@ -529,6 +531,13 @@
       "noBuyers": "Bu itemni hech bir hab sotib olmaydi",
       "sortGain": "Foydalisi birinchi",
       "sortGainHint": "Yasab sotish xomashyoni sotishdan qanchalik ko'p berishi bo'yicha"
+    },
+    "buyMissing": {
+      "title": "Bozordan sotib olish",
+      "hint": "Yetmaydigan xomashyo sotuv buyurtmalaridan: har biri eng arzon habda, arzonidan boshlab",
+      "noSellers": "Yetmaydigan xomashyo hech bir habda sotilmaydi",
+      "sortCheap": "Arzoni birinchi",
+      "sortCheapHint": "Yetmaydigan xomashyoning bozordagi narxi bo'yicha"
     }
   },
   "market": {

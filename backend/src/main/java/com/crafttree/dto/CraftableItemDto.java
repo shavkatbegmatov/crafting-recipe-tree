@@ -46,11 +46,18 @@ public record CraftableItemDto(
          */
         int chainCraftable,
         /** 1 birlik yasash uchun avval yasaladigan oraliq itemlar (avval yasalishi kerakligi birinchi). */
-        List<ChainStep> intermediates
+        List<ItemAmount> intermediates,
+        /**
+         * Oraliqlar orqali ham yasab bo'lmasa: 1 birlik uchun aslida yetishmaydigan xomashyo (oraliq
+         * itemlar yasab olinadi deb hisoblangan; bulk craft yechimi bilan bir xil, butun songa
+         * yuqoriga yaxlitlangan). Bevosita yoki oraliqlar orqali yasaladigan itemda bo'sh.
+         */
+        List<ItemAmount> rawShortfall
 ) {
     public static CraftableItemDto from(CraftItem item, int maxCraftable, boolean fully,
                                         double completeness, int totalIngredients, List<MissingMaterial> missing,
-                                        int chainCraftable, List<ChainStep> intermediates) {
+                                        int chainCraftable, List<ItemAmount> intermediates,
+                                        List<ItemAmount> rawShortfall) {
         return CraftableItemDto.builder()
                 .resultItemId(item.getId())
                 .resultItemName(item.getName())
@@ -69,12 +76,13 @@ public record CraftableItemDto(
                 .missing(missing)
                 .chainCraftable(chainCraftable)
                 .intermediates(intermediates)
+                .rawShortfall(rawShortfall)
                 .build();
     }
 
-    /** Avval yasaladigan oraliq item va uning miqdori (birligi: {@code pieces} — dona, aks holda kg). */
+    /** Item va miqdor — oraliq qadam yoki yetishmaydigan xomashyo (birligi: {@code pieces} — dona, aks holda kg). */
     @Builder
-    public record ChainStep(
+    public record ItemAmount(
             Long itemId,
             String name,
             String nameUz,
@@ -83,8 +91,8 @@ public record CraftableItemDto(
             BigDecimal quantity,
             Boolean pieces
     ) {
-        public static ChainStep from(CraftItem item, BigDecimal quantity) {
-            return ChainStep.builder()
+        public static ItemAmount from(CraftItem item, BigDecimal quantity) {
+            return ItemAmount.builder()
                     .itemId(item.getId())
                     .name(item.getName())
                     .nameUz(item.getNameUz())

@@ -8,7 +8,7 @@ import { useGoBack } from '../hooks/useGoBack'
 import MaterialPicker, { type PickedItem } from '../components/items/MaterialPicker'
 import CraftableResultCard from '../components/items/CraftableResultCard'
 import ChainCraftableSection from '../components/items/ChainCraftableSection'
-import { isChainCraftable } from '../api/craftable'
+import { isChainCraftable, shortCount } from '../api/craftable'
 import Spinner from '../components/ui/Spinner'
 import { DEFAULT_CATEGORY_COLOR } from '../utils/constants'
 
@@ -29,7 +29,7 @@ export default function CraftableSearchPage() {
   const chainItems = data?.filter(isChainCraftable) ?? []
   const partialAll = data?.filter((c) => !c.fullyCraftable && !isChainCraftable(c)) ?? []
   // "Deyarli" filtri: faqat 1-2 ta resurs yetishmayotganlar (backend completeness bo'yicha saralangan)
-  const partial = almostOnly ? partialAll.filter((c) => c.missingCount <= 2) : partialAll
+  const partial = almostOnly ? partialAll.filter((c) => shortCount(c) <= 2) : partialAll
 
   return (
     <div className={`space-y-5 ${contentWidth}`}>
