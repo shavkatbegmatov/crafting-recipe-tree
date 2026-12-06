@@ -1,5 +1,7 @@
-import { describe, it, expect } from 'vitest'
-import { humanizeCode, niceTicks, percentChange, valueDomain, nearestIndex, formatPrice } from './market'
+import { describe, it, expect, vi } from 'vitest'
+import {
+  humanizeCode, niceTicks, percentChange, valueDomain, nearestIndex, formatPrice, intlLocale, relativeTime,
+} from './market'
 
 describe('humanizeCode', () => {
   it('CamelCase va raqamni ajratadi', () => {
@@ -60,5 +62,40 @@ describe('formatPrice', () => {
     expect(formatPrice(0.38, 'en-US')).toBe('0.38')
     expect(formatPrice(3000, 'en-US')).toBe('3,000')
     expect(formatPrice(null, 'en-US')).toBe('—')
+  })
+})
+
+describe('relativeTime', () => {
+  const now = Date.parse('2026-12-06T08:00:00Z')
+  const ago = (sec: number) => new Date(now - sec * 1000).toISOString()
+
+  it("o'zbekcha (lotin) — brauzer ICU'siga bog'liq emas", () => {
+    // Chrome o'zbekcha ma'lumot bermaydi: Intl "-57 min" qaytaradi — natija baribir to'g'ri bo'lsin
+    const spy = vi.spyOn(Intl, 'RelativeTimeFormat').mockImplementation(function () {
+      return { format: () => '-57 min' } as unknown as Intl.RelativeTimeFormat
+    })
+    const uz = intlLocale('uz')
+    expect(relativeTime(ago(57 * 60), uz, now)).toBe('57 daqiqa oldin')
+    expect(relativeTime(ago(20), uz, now)).toBe('20 soniya oldin')
+    expect(relativeTime(ago(0), uz, now)).toBe('hozir')
+    expect(relativeTime(ago(3 * 3600), uz, now)).toBe('3 soat oldin')
+    expect(relativeTime(ago(86400), uz, now)).toBe('kecha')
+    expect(relativeTime(ago(4 * 86400), uz, now)).toBe('4 kun oldin')
+    expect(relativeTime(ago(-3 * 3600), uz, now)).toBe('3 soatdan keyin')
+    expect(relativeTime(ago(-86400), uz, now)).toBe('ertaga')
+    expect(relativeTime(ago(60), intlLocale('uz-cyr'), now)).toBe('1 дақиқа олдин')
+    spy.mockRestore()
+  })
+
+  it("o'zbekcha (kirill)", () => {
+    const cyr = intlLocale('uz-cyr')
+    expect(relativeTime(ago(57 * 60), cyr, now)).toBe('57 дақиқа олдин')
+    expect(relativeTime(ago(86400), cyr, now)).toBe('кеча')
+    expect(relativeTime(ago(-3 * 3600), cyr, now)).toBe('3 соатдан сўнг')
+  })
+
+  it("boshqa tillar — Intl orqali, manfiy son ko'rinmaydi", () => {
+    expect(relativeTime(ago(57 * 60), intlLocale('en'), now)).toBe('57 minutes ago')
+    expect(relativeTime(ago(57 * 60), intlLocale('ru'), now)).not.toMatch(/-/)
   })
 })

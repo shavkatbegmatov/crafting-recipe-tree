@@ -98,13 +98,41 @@ export function nearestIndex(xs: number[], x: number): number {
   return Math.abs(xs[lo] - x) <= Math.abs(xs[hi] - x) ? lo : hi
 }
 
-/** "5 daqiqa oldin" — Intl.RelativeTimeFormat bilan, eng mos birlikda. */
+type RelUnit = 'second' | 'minute' | 'hour' | 'day'
+
+/**
+ * O'zbekcha nisbiy vaqt (CLDR shakllari). Brauzerlar (Chrome) o'zbek tili uchun
+ * `Intl.RelativeTimeFormat` ma'lumotini bermaydi va "-57 min" qaytaradi — shuning uchun o'zimiz.
+ */
+const UZ_RELATIVE = {
+  latn: {
+    second: 'soniya', minute: 'daqiqa', hour: 'soat', day: 'kun',
+    ago: 'oldin', after: 'dan keyin', now: 'hozir', yesterday: 'kecha', tomorrow: 'ertaga',
+  },
+  cyrl: {
+    second: 'сония', minute: 'дақиқа', hour: 'соат', day: 'кун',
+    ago: 'олдин', after: 'дан сўнг', now: 'ҳозир', yesterday: 'кеча', tomorrow: 'эртага',
+  },
+} as const
+
+function formatRelative(value: number, unit: RelUnit, locale: string): string {
+  if (!/^uz\b/i.test(locale)) {
+    return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(value, unit)
+  }
+  const w = /cyrl/i.test(locale) ? UZ_RELATIVE.cyrl : UZ_RELATIVE.latn
+  if (value === 0) return w.now
+  if (unit === 'day' && value === -1) return w.yesterday
+  if (unit === 'day' && value === 1) return w.tomorrow
+  const n = Math.abs(value)
+  return value < 0 ? `${n} ${w[unit]} ${w.ago}` : `${n} ${w[unit]}${w.after}`
+}
+
+/** "5 daqiqa oldin" — eng mos birlikda (o'zbekchasi brauzerga bog'liq emas). */
 export function relativeTime(iso: string, locale: string, now = Date.now()): string {
   const diffSec = Math.round((Date.parse(iso) - now) / 1000)
   const abs = Math.abs(diffSec)
-  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
-  if (abs < 60) return rtf.format(diffSec, 'second')
-  if (abs < 3600) return rtf.format(Math.round(diffSec / 60), 'minute')
-  if (abs < 86400) return rtf.format(Math.round(diffSec / 3600), 'hour')
-  return rtf.format(Math.round(diffSec / 86400), 'day')
+  if (abs < 60) return formatRelative(diffSec, 'second', locale)
+  if (abs < 3600) return formatRelative(Math.round(diffSec / 60), 'minute', locale)
+  if (abs < 86400) return formatRelative(Math.round(diffSec / 3600), 'hour', locale)
+  return formatRelative(Math.round(diffSec / 86400), 'day', locale)
 }
