@@ -312,7 +312,25 @@ class Recorder:
                   f'Qo\'lda: python recorder.py name-base {base_id} "Хаб ..."')
 
 
+_RUN_MUTEX = None
+
+
+def single_instance():
+    """Bir vaqtda faqat bitta jonli yozish: ikkinchisi bir xil paketlarni ikki marta yozardi
+    (masalan, Task Scheduler xizmati ishlab turganda start-recorder.bat ham ochilsa)."""
+    global _RUN_MUTEX
+    if os.name != 'nt':
+        return
+    import ctypes
+    k = ctypes.WinDLL('kernel32', use_last_error=True)
+    k.CreateMutexW.restype = ctypes.c_void_p
+    _RUN_MUTEX = k.CreateMutexW(None, False, 'Global\\ERZMarketRecorderRun')
+    if ctypes.get_last_error() == 183:  # ERROR_ALREADY_EXISTS
+        sys.exit('Recorder allaqachon ishlayapti (boshqa oynada yoki Task Scheduler xizmati orqali).')
+
+
 def cmd_run(a):
+    single_instance()
     db = open_db(a.db)
     cfg = None if a.no_push else site_sync.load_config(SITE_FILE)
     pusher = site_sync.Pusher(a.db, cfg, base_names=load_bases) if cfg else None

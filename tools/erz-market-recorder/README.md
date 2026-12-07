@@ -18,6 +18,24 @@ har o'zgarish alohida snapshot bo'lib saqlanadi, o'zgarmaganlari tashlab yuboril
 [2026-12-05 01:09:05] Хаб «Диа»: 43 item, 331 order saqlandi
 ```
 
+### Avtomatik ishga tushirish (Task Scheduler)
+
+Recorder Windows'ga kirganda o'zi, oynasiz va administrator huquqi bilan ishga tushishi uchun
+administrator PowerShell'da bir marta:
+
+```
+powershell -ExecutionPolicy Bypass -File install-autostart.ps1
+```
+
+"ERZ Market Recorder" vazifasi `recorder-service.pyw` ni ishga tushiradi. U recorder'ni kuzatib
+turadi: recorder yiqilsa (masalan, tizimga kirganda tarmoq hali tayyor emas) qayta yoqadi, chiqishini
+`data/logs/recorder.log` ga yozadi (5 MB dan keyin `recorder.1.log`). Vazifa to'xtatilsa
+(`Stop-ScheduledTask -TaskName 'ERZ Market Recorder'`), recorder ham birga to'xtaydi. Olib tashlash:
+`install-autostart.ps1 -Uninstall`.
+
+Bir vaqtda faqat bitta `run` ishlaydi: xizmat yoqiq turganda `start-recorder.bat` ochilsa, u
+"Recorder allaqachon ishlayapti" deb chiqib ketadi.
+
 Hab nomlari o'yindan **o'zi olinadi**: server kirishda (va keyin ham vaqti-vaqti bilan) o'yinchiga
 ma'lum hablar ro'yxatini nomlari bilan yuboradi — recorder ruscha nomni (bo'lmasa inglizchasini)
 `bases.json` ga yozadi:
