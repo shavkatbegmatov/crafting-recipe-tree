@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import {
   humanizeCode, niceTicks, percentChange, valueDomain, nearestIndex, formatPrice, intlLocale, relativeTime,
+  ageParts,
 } from './market'
 
 describe('humanizeCode', () => {
@@ -62,6 +63,22 @@ describe('formatPrice', () => {
     expect(formatPrice(0.38, 'en-US')).toBe('0.38')
     expect(formatPrice(3000, 'en-US')).toBe('3,000')
     expect(formatPrice(null, 'en-US')).toBe('—')
+  })
+})
+
+describe('ageParts', () => {
+  const now = Date.parse('2026-12-06T08:00:00Z')
+  const ago = (sec: number) => new Date(now - sec * 1000).toISOString()
+
+  it("relativeTime kabi yaxlitlanadi — yonma-yon '1 ч' va '2 часа назад' chiqmaydi", () => {
+    expect(ageParts(ago(30), now)).toEqual({ unit: 'now', n: 0 })
+    expect(ageParts(ago(12 * 60 + 40), now)).toEqual({ unit: 'min', n: 13 })
+    expect(ageParts(ago(110 * 60), now)).toEqual({ unit: 'hour', n: 2 })
+    expect(relativeTime(ago(110 * 60), 'en-US', now)).toBe('2 hours ago')
+    expect(ageParts(ago(80 * 60), now)).toEqual({ unit: 'hour', n: 1 })
+    expect(ageParts(ago(40 * 3600), now)).toEqual({ unit: 'day', n: 2 })
+    // kelajakdagi vaqt (soat farqi) — "hozirgina"
+    expect(ageParts(ago(-120), now)).toEqual({ unit: 'now', n: 0 })
   })
 })
 

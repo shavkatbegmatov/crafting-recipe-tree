@@ -152,6 +152,12 @@ export default function ProfitPage() {
   const snap = latest.data
   const priced = rows.filter((r) => r.profit != null).length
   const profitable = rows.filter((r) => r.profit != null && r.profit > 0).length
+  // Sanoqlar butun ro'yxat bo'yicha; "Без сомнительных" nechtasini yashirgani alohida aytiladi
+  const hiddenSuspicious = hideSuspicious
+    ? rows.filter((r) => r.spread != null && r.spread >= WIDE_SPREAD).length
+    : 0
+  const summary = t('profit.summary', { count: rows.length, priced, profitable })
+    + (hiddenSuspicious > 0 ? ` · ${t('profit.hiddenSuspicious', { count: hiddenSuspicious })}` : '')
   const freshHubs = market.hubs.filter((h) => !isStale(h.capturedAt)).length
   const newest = market.hubs.reduce<string | null>(
     (best, h) => (h.capturedAt && (!best || Date.parse(h.capturedAt) > Date.parse(best)) ? h.capturedAt : best),
@@ -271,7 +277,7 @@ export default function ProfitPage() {
                   </span>
                 )}
                 {' · '}
-                {t('profit.summary', { count: rows.length, priced, profitable })}
+                {summary}
                 {market.someFailed && <span className="text-red-400">{' · '}{t('trade.hubFailed')}</span>}
               </p>
             )
@@ -286,7 +292,7 @@ export default function ProfitPage() {
                 {isStale(snap.capturedAt) && <>{' · '}{t('profit.staleData', { hours: STALE_HOURS })}</>}
               </span>
               {' · '}
-              {t('profit.summary', { count: rows.length, priced, profitable })}
+              {summary}
             </p>
           )}
 

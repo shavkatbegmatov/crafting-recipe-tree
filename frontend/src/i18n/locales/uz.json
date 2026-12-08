@@ -1136,6 +1136,7 @@
     "onlyProfitable": "Faqat foydali",
     "allHubsHint": "Har item uchun eng katta foyda beradigan hab",
     "summary": "Retseptlar: {{count}} · narxi ma'lum: {{priced}} · foydali: {{profitable}}",
+    "hiddenSuspicious": "shubhalilar yashirildi: {{count}}",
     "colCost": "Tannarx",
     "colSell": "Sotish narxi",
     "colProfit": "Foyda",
