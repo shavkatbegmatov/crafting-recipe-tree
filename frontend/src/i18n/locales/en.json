@@ -1441,5 +1441,11 @@
   "notInGame": {
     "label": "Not in game yet",
     "hint": "Listed in the game rules (recipes) but not released yet: no icon, never seen on the market or in storages."
+  },
+  "appUpdate": {
+    "title": "A new version of the site is available",
+    "hint": "Reload the page to get the latest changes",
+    "reload": "Reload",
+    "later": "Remind me later"
   }
 }
