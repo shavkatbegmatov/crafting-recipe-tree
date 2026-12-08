@@ -4,11 +4,13 @@ Prod bazasi — Coolify'dagi `crafting-recipe-db` (konteyner `q363ti5ycm6lw4nl2t
 
 | Qatlam | Qachon | Qayerda | Saqlanadi |
 |---|---|---|---|
-| Coolify scheduled backup | har kuni 03:30 (Asia/Tashkent) | serverda: `/data/coolify/backups/databases/root-team-0/crafting-recipe-db-q363ti5ycm6lw4nl2t3y2s86/` | oxirgi 14 ta |
+| Coolify scheduled backup | har kuni 03:30 (Toshkent) — Coolify'da `30 22 * * *` (UTC) | serverda: `/data/coolify/backups/databases/root-team-0/crafting-recipe-db-q363ti5ycm6lw4nl2t3y2s86/` | oxirgi 14 ta |
 | Telegram'ga nusxa | har kuni 03:45 | bot orqali shaxsiy chatda, GPG (AES-256) bilan shifrlangan | chatda cheksiz |
 | Migratsiyadan oldin | Flyway migratsiyali har deploy'dan oldin, qo'lda | `/root/crafttree-backups/pre-*.dump` | o'chirilmaydi |
 
 Server nusxalari xato migratsiya yoki buzilgan ma'lumotdan himoya qiladi; Telegram'dagi nusxa — server yoki diskning o'zi yo'qolganda.
+
+> **Vaqt mintaqasi.** Coolify backup jadvalini instance sozlamasidagi mintaqa (Asia/Tashkent) bo'yicha emas, **server** sozlamasidagi mintaqa bo'yicha hisoblaydi — bu serverda u UTC. Shuning uchun Toshkent 03:30 Coolify'da `30 22 * * *` deb yoziladi. Server mintaqasini o'zgartirmang: u shu serverdagi boshqa loyihalarning jadvallariga ham ta'sir qiladi. `/etc/cron.d` dagi Telegram cron'i esa tizim vaqti (Asia/Tashkent) bo'yicha ishlaydi. Jadvalni o'zgartirsangiz, Telegram skripti eng yangi nusxa 6 soatdan eski bo'lmasligini kutishini unutmang.
 
 ## Telegram'ga yuborish
 
