@@ -153,6 +153,18 @@ export function relativeTime(iso: string, locale: string, now = Date.now()): str
   return formatRelative(Math.round(diffSec / 86400), 'day', locale)
 }
 
+/**
+ * Ma'lumot yoshi qisqa ko'rinishda: birlik va son ("12 мин", "3 ч" — matnni i18n beradi).
+ * 1 daqiqadan kam — `now`.
+ */
+export function ageParts(iso: string, now = Date.now()): { unit: 'now' | 'min' | 'hour' | 'day'; n: number } {
+  const sec = Math.max(0, (now - Date.parse(iso)) / 1000)
+  if (sec < 60) return { unit: 'now', n: 0 }
+  if (sec < 3600) return { unit: 'min', n: Math.floor(sec / 60) }
+  if (sec < 86400) return { unit: 'hour', n: Math.floor(sec / 3600) }
+  return { unit: 'day', n: Math.floor(sec / 86400) }
+}
+
 /** Musbat son yoki null (bo'sh / noto'g'ri kiritilgan). Bo'shliq va vergul ham qabul qilinadi. */
 export function parseAmount(s: string): number | null {
   const v = Number(s.replace(/\s/g, '').replace(',', '.'))

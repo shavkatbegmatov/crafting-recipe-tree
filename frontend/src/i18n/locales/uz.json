@@ -1136,7 +1136,6 @@
     "onlyProfitable": "Faqat foydali",
     "allHubsHint": "Har item uchun eng katta foyda beradigan hab",
     "summary": "Retseptlar: {{count}} · narxi ma'lum: {{priced}} · foydali: {{profitable}}",
-    "hubsSummary": "Hablar: {{hubs}} (eskirgani: {{stale}})",
     "colCost": "Tannarx",
     "colSell": "Sotish narxi",
     "colProfit": "Foyda",
@@ -1166,7 +1165,28 @@
     "openItem": "Item sahifasi",
     "openMarket": "Market'da ko'rish",
     "footnote": "Narxlar tanlangan habdagi oxirgi snapshotdan olinadi. Hisob order hajmini hisobga olmaydi: katta miqdorda narx boshqacha bo'lishi mumkin.",
-    "footnoteAll": "Har item uchun eng katta foyda beradigan hab tanlangan: ingredientlar bitta habda olinadi va mahsulot o'sha habda sotiladi, hablar orasida tashish hisobga olinmaydi (uni «Savdo yo'llari» ko'rsatadi). Hisob order hajmini hisobga olmaydi."
+    "footnoteAll": "Har item uchun eng katta foyda beradigan hab tanlangan: ingredientlar bitta habda olinadi va mahsulot o'sha habda sotiladi, hablar orasida tashish hisobga olinmaydi (uni «Savdo yo'llari» ko'rsatadi). Hisob order hajmini hisobga olmaydi.",
+    "age": {
+      "now": "hozirgina",
+      "min": "{{n}} daq",
+      "hour": "{{n}} soat",
+      "day": "{{n}} kun"
+    },
+    "hubChipHint": "Narxlar olingan: {{time}}",
+    "hubChipStale": "Narxlar olingan: {{time}} — {{hours}} soatdan eski, orderlar o'zgargan bo'lishi mumkin",
+    "freshOnly": "Faqat yangilari",
+    "freshOnlyHint": "Faqat narxlari so'nggi {{hours}} soat ichida olingan hablarni hisoblash",
+    "hideSuspicious": "Shubhalilarsiz",
+    "hideSuspiciousHint": "Sotish va xarid narxi {{ratio}} martadan ko'p farq qiladigan itemlarni yashirish: bunday narxni hech kim to'lamasligi mumkin",
+    "freshSummary": "Yangi ma'lumot ({{hours}} soatdan yosh): {{hubs}} ta habdan {{fresh}} tasi",
+    "newest": "oxirgi yangilanish {{ago}}",
+    "staleData": "ma'lumot {{hours}} soatdan eski, orderlar o'zgargan bo'lishi mumkin",
+    "colChange": "Sutkada",
+    "changeHint": "Sotish narxi taxminan 24 soatda qanchaga o'zgargani",
+    "volumeAskHint": "Boshqalar sotuvga qo'ygan miqdor (barcha orderlar) — buyurtma bilan sotishda raqobat",
+    "volumeBidHint": "Xaridorlar olmoqchi bo'lgan miqdor (barcha xarid orderlari) — shuncha darhol sotish mumkin",
+    "noFresh": "Narxi yangi ({{hours}} soatdan yosh) hab yo'q. Recorder ishlab turganda o'yinda marketni oching yoki «Faqat yangilari»ni o'chiring.",
+    "autoRefresh": "Sahifa yangi narxlarni har daqiqada o'zi oladi — ular recorder o'yindan market snapshotini yuborganda paydo bo'ladi."
   },
   "trade": {
     "menuLink": "Savdo",

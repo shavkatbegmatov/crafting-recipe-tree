@@ -12,6 +12,7 @@ import { useCategories, useItems } from '../hooks/useItems'
 import { useMarketBases, useMarketHubs, useMarketLatest } from '../hooks/useMarket'
 import { useRecipeBook } from '../hooks/useRecipeBook'
 import type { CraftItem } from '../api/types'
+import ChangeCell from '../components/market/ChangeCell'
 import Chip from '../components/ui/Chip'
 import ItemImageIcon from '../components/ui/ItemImageIcon'
 import NotInGameBadge from '../components/ui/NotInGameBadge'
@@ -19,8 +20,10 @@ import SortHeader from '../components/ui/SortHeader'
 import Spinner from '../components/ui/Spinner'
 import { DEFAULT_CATEGORY_COLOR } from '../utils/constants'
 import { formatTime } from '../utils/formatTime'
-import { formatKg, formatPrice, formatSigned, formatSignedPct, intlLocale, relativeTime } from '../utils/market'
-import { hubLabel, isStale } from '../utils/trade'
+import {
+  ageParts, formatKg, formatPrice, formatSigned, formatSignedPct, intlLocale, relativeTime,
+} from '../utils/market'
+import { hubLabel, isStale, STALE_HOURS } from '../utils/trade'
 import {
   bestHubRows, hubProfit, ingredientLines, sortRows, WIDE_SPREAD,
   type BestHubRow, type HubProfit, type ItemCost, type PriceSide, type ProfitItem, type ProfitRow, type SortKey,
@@ -59,6 +62,10 @@ export default function ProfitPage() {
   const baseId = allHubs ? null : baseParam
   const buySide = side(params.get('buy'), 'ask')
   const sellSide = side(params.get('sell'), 'ask')
+  /** Faqat yangi narxli hablar ("Все хабы"da eskirgan hablar hisobga olinmaydi) */
+  const freshOnly = params.get('fresh') === '1'
+  /** Sotish va xarid narxi juda farq qiladigan (shubhali) qatorlarni yashirish */
+  const hideSuspicious = params.get('sure') === '1'
   const latest = useMarketLatest(user && !allHubs ? baseId : null)
   const market = useMarketHubs(!!user && allHubs)
   const items = useItems()
@@ -69,6 +76,19 @@ export default function ProfitPage() {
     const next = new URLSearchParams(params)
     next.set(key, value)
     setParams(next, { replace: true })
+  }
+  const toggleParam = (key: string, on: boolean) => {
+    const next = new URLSearchParams(params)
+    if (on) next.set(key, '1')
+    else next.delete(key)
+    setParams(next, { replace: true })
+  }
+
+  /** Ma'lumot yoshi qisqa: "12 мин", "3 ч" */
+  const ageLabel = (iso: string | null) => {
+    if (!iso) return '—'
+    const a = ageParts(iso)
+    return a.unit === 'now' ? t('profit.age.now') : t(`profit.age.${a.unit}`, { n: a.n })
   }
 
   const itemById = useMemo(() => new Map((items.data ?? []).map((it) => [it.id, it])), [items.data])
@@ -83,9 +103,13 @@ export default function ProfitPage() {
   const calcs = useMemo<HubProfit[]>(() => {
     const its = items.data ?? []
     const recs = recipes.data ?? []
-    if (allHubs) return market.hubs.map((h) => hubProfit(h.id, its, recs, h.items, buySide, sellSide))
+    if (allHubs) {
+      return market.hubs
+        .filter((h) => !freshOnly || !isStale(h.capturedAt))
+        .map((h) => hubProfit(h.id, its, recs, h.items, buySide, sellSide))
+    }
     return baseId ? [hubProfit(baseId, its, recs, latest.data?.items ?? [], buySide, sellSide)] : []
-  }, [allHubs, market.hubs, baseId, latest.data, items.data, recipes.data, buySide, sellSide])
+  }, [allHubs, market.hubs, baseId, latest.data, items.data, recipes.data, buySide, sellSide, freshOnly])
   const calcByHub = useMemo(() => new Map(calcs.map((c) => [c.hubId, c])), [calcs])
   const rows = useMemo<Row[]>(() => (allHubs ? bestHubRows(calcs) : calcs[0]?.rows ?? []), [allHubs, calcs])
   const hubById = useMemo(() => new Map(market.hubs.map((h) => [h.id, h])), [market.hubs])
@@ -94,6 +118,7 @@ export default function ProfitPage() {
     const q = search.trim().toLowerCase()
     const filtered = rows.filter((r) => {
       if (onlyProfitable && !(r.profit != null && r.profit > 0)) return false
+      if (hideSuspicious && r.spread != null && r.spread >= WIDE_SPREAD) return false
       if (!q) return true
       const it = itemById.get(r.id)
       return nameOf(r.id).toLowerCase().includes(q) || (it?.gameCode ?? '').toLowerCase().includes(q)
@@ -101,7 +126,7 @@ export default function ProfitPage() {
     return sortRows(filtered, sort.key, sort.desc)
     // nameOf getField'ga bog'liq — til almashsa qayta hisoblanadi
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, search, onlyProfitable, sort, itemById, getField])
+  }, [rows, search, onlyProfitable, hideSuspicious, sort, itemById, getField])
 
   if (!user) {
     return (
@@ -127,8 +152,13 @@ export default function ProfitPage() {
   const snap = latest.data
   const priced = rows.filter((r) => r.profit != null).length
   const profitable = rows.filter((r) => r.profit != null && r.profit > 0).length
-  const staleHubs = market.hubs.filter((h) => isStale(h.capturedAt)).length
-  const cols = allHubs ? 7 : 6
+  const freshHubs = market.hubs.filter((h) => !isStale(h.capturedAt)).length
+  const newest = market.hubs.reduce<string | null>(
+    (best, h) => (h.capturedAt && (!best || Date.parse(h.capturedAt) > Date.parse(best)) ? h.capturedAt : best),
+    null,
+  )
+  const noFreshHubs = allHubs && freshOnly && market.hubs.length > 0 && freshHubs === 0
+  const cols = allHubs ? 9 : 8
 
   const toggleSort = (key: SortKey) =>
     setSort((s) => (s.key === key ? { key, desc: !s.desc } : { key, desc: key !== 'craft' }))
@@ -164,11 +194,27 @@ export default function ProfitPage() {
               <Chip active={allHubs} onClick={() => setParam('base', ALL_HUBS)} title={t('profit.allHubsHint')}>
                 {t('trade.allHubs')}
               </Chip>
-              {bases.data?.map((b) => (
-                <Chip key={b.id} active={b.id === baseId} onClick={() => setParam('base', b.id)} title={b.id}>
-                  {b.name || b.id.slice(0, 8)}
-                </Chip>
-              ))}
+              {bases.data?.map((b) => {
+                const stale = isStale(b.lastCapturedAt)
+                return (
+                  <Chip
+                    key={b.id}
+                    active={b.id === baseId}
+                    onClick={() => setParam('base', b.id)}
+                    title={b.lastCapturedAt
+                      ? t(stale ? 'profit.hubChipStale' : 'profit.hubChipHint', {
+                        time: new Date(b.lastCapturedAt).toLocaleString(locale), hours: STALE_HOURS,
+                      })
+                      : undefined}
+                  >
+                    {b.name || b.id.slice(0, 8)}
+                    <span className={`ml-1.5 text-[10px] inline-flex items-center gap-0.5 ${stale ? 'text-amber-400' : 'opacity-60'}`}>
+                      {stale && <Clock size={9} aria-hidden="true" />}
+                      {ageLabel(b.lastCapturedAt)}
+                    </span>
+                  </Chip>
+                )
+              })}
             </div>
             <div className="flex items-center gap-1.5" title={t('profit.buyHint')}>
               <span className="text-[11px] text-skin-muted mr-1">{t('profit.buySide')}</span>
@@ -180,9 +226,27 @@ export default function ProfitPage() {
               <Chip active={sellSide === 'ask'} onClick={() => setParam('sell', 'ask')}>{t('profit.byOrder')}</Chip>
               <Chip active={sellSide === 'bid'} onClick={() => setParam('sell', 'bid')}>{t('profit.instant')}</Chip>
             </div>
-            <Chip active={onlyProfitable} onClick={() => setOnlyProfitable((v) => !v)}>
-              {t('profit.onlyProfitable')}
-            </Chip>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Chip active={onlyProfitable} onClick={() => setOnlyProfitable((v) => !v)}>
+                {t('profit.onlyProfitable')}
+              </Chip>
+              {allHubs && (
+                <Chip
+                  active={freshOnly}
+                  onClick={() => toggleParam('fresh', !freshOnly)}
+                  title={t('profit.freshOnlyHint', { hours: STALE_HOURS })}
+                >
+                  {t('profit.freshOnly')}
+                </Chip>
+              )}
+              <Chip
+                active={hideSuspicious}
+                onClick={() => toggleParam('sure', !hideSuspicious)}
+                title={t('profit.hideSuspiciousHint', { ratio: WIDE_SPREAD })}
+              >
+                {t('profit.hideSuspicious')}
+              </Chip>
+            </div>
             <label className="relative ml-auto w-full sm:w-56">
               <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-skin-dark" />
               <input
@@ -198,7 +262,14 @@ export default function ProfitPage() {
           {allHubs ? (
             market.hubs.length > 0 && (
               <p className="text-[11px] text-skin-muted">
-                {t('profit.hubsSummary', { hubs: market.hubs.length, stale: staleHubs })}
+                <span className={freshHubs < market.hubs.length ? 'text-amber-400/90' : undefined}>
+                  {t('profit.freshSummary', { fresh: freshHubs, hubs: market.hubs.length, hours: STALE_HOURS })}
+                </span>
+                {newest && (
+                  <span title={new Date(newest).toLocaleString(locale)}>
+                    {' · '}{t('profit.newest', { ago: relativeTime(newest, locale) })}
+                  </span>
+                )}
                 {' · '}
                 {t('profit.summary', { count: rows.length, priced, profitable })}
                 {market.someFailed && <span className="text-red-400">{' · '}{t('trade.hubFailed')}</span>}
@@ -206,10 +277,14 @@ export default function ProfitPage() {
             )
           ) : snap?.capturedAt && (
             <p className="text-[11px] text-skin-muted">
-              {t('market.updated', {
-                ago: relativeTime(snap.capturedAt, locale),
-                time: new Date(snap.capturedAt).toLocaleString(locale),
-              })}
+              <span className={isStale(snap.capturedAt) ? 'text-amber-400' : undefined}>
+                {isStale(snap.capturedAt) && <Clock size={11} className="inline mr-1 -mt-0.5" aria-hidden="true" />}
+                {t('market.updated', {
+                  ago: relativeTime(snap.capturedAt, locale),
+                  time: new Date(snap.capturedAt).toLocaleString(locale),
+                })}
+                {isStale(snap.capturedAt) && <>{' · '}{t('profit.staleData', { hours: STALE_HOURS })}</>}
+              </span>
               {' · '}
               {t('profit.summary', { count: rows.length, priced, profitable })}
             </p>
@@ -231,6 +306,13 @@ export default function ProfitPage() {
                       )}
                       <SortHeader label={t('profit.colCost')} hint={t('profit.costHint')} active={sort.key === 'craft'} desc={sort.desc} onClick={() => toggleSort('craft')} />
                       <th className="text-right font-normal px-2 py-2" title={t('profit.sellHint')}>{t('profit.colSell')}</th>
+                      <th className="text-right font-normal px-2 py-2" title={t('profit.changeHint')}>{t('profit.colChange')}</th>
+                      <th
+                        className="text-right font-normal px-2 py-2"
+                        title={t(sellSide === 'ask' ? 'profit.volumeAskHint' : 'profit.volumeBidHint')}
+                      >
+                        {t(sellSide === 'ask' ? 'market.onSale' : 'market.wanted')}
+                      </th>
                       <SortHeader label={t('profit.colProfit')} hint={t('profit.profitHint')} active={sort.key === 'profit'} desc={sort.desc} onClick={() => toggleSort('profit')} />
                       <SortHeader label={t('profit.colMargin')} hint={t('profit.marginHint')} active={sort.key === 'margin'} desc={sort.desc} onClick={() => toggleSort('margin')} />
                       <SortHeader label={t('profit.colPerHour')} hint={t('profit.perHourHint')} active={sort.key === 'perHour'} desc={sort.desc} onClick={() => toggleSort('perHour')} />
@@ -283,6 +365,12 @@ export default function ProfitPage() {
                                       {isStale(hub.capturedAt) && <Clock size={11} aria-hidden="true" />}
                                       {hubLabel(hub)}
                                     </button>
+                                    <span
+                                      className={`text-[10px] ${isStale(hub.capturedAt) ? 'text-amber-400/80' : 'text-skin-dark'}`}
+                                      data-testid="hub-age"
+                                    >
+                                      {ageLabel(hub.capturedAt)}
+                                    </span>
                                     {(r.profitableHubs ?? 0) > 1 && (
                                       <span
                                         className="text-[10px] text-skin-dark"
@@ -314,6 +402,16 @@ export default function ProfitPage() {
                                 )}
                                 {formatPrice(r.sell, locale)}
                               </span>
+                            </td>
+                            <td className={`px-2 py-1.5 text-right tabular-nums whitespace-nowrap ${tone(r.sellChange)}`}>
+                              <ChangeCell value={r.sellChange} locale={locale} />
+                            </td>
+                            <td className="px-2 py-1.5 text-right tabular-nums text-skin-muted whitespace-nowrap">
+                              {r.sellVolume != null ? (
+                                <>{formatKg(r.sellVolume, locale)} <span className="text-[10px] text-skin-dark">{it?.pieces ? t('market.pcs') : t('market.kg')}</span></>
+                              ) : (
+                                <span className="text-skin-dark">—</span>
+                              )}
                             </td>
                             <td className={`px-2 py-1.5 text-right tabular-nums whitespace-nowrap ${tone(r.profit)}`}>
                               {formatSigned(r.profit, locale)}
@@ -347,14 +445,20 @@ export default function ProfitPage() {
                       )
                     })}
                     {visible.length === 0 && (
-                      <tr><td colSpan={cols} className="px-3 py-8 text-center text-skin-dark">{t('market.noMatch')}</td></tr>
+                      <tr>
+                        <td colSpan={cols} className="px-3 py-8 text-center text-skin-dark">
+                          {noFreshHubs ? t('profit.noFresh', { hours: STALE_HOURS }) : t('market.noMatch')}
+                        </td>
+                      </tr>
                     )}
                   </tbody>
                 </table>
               </div>
             </div>
           )}
-          <p className="text-[11px] text-skin-dark">{t(allHubs ? 'profit.footnoteAll' : 'profit.footnote')}</p>
+          <p className="text-[11px] text-skin-dark">
+            {t(allHubs ? 'profit.footnoteAll' : 'profit.footnote')} {t('profit.autoRefresh')}
+          </p>
         </>
       )}
     </div>
