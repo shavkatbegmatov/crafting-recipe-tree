@@ -14,7 +14,10 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
 
+import java.sql.ResultSet;
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
@@ -22,6 +25,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.*;
@@ -84,16 +88,100 @@ class GameMapServiceTest {
         assertThat(GameMapService.explored(fill(GameMapService.SPACE), v)).isZero();
     }
 
+    /** Bazada turgan chunk: {@code jdbc.query(... FOR UPDATE)} shu qatorni beradi. */
+    private void stored(int cx, int cy, byte[] terrain, byte[] visible, Instant at, Long by) {
+        doAnswer(inv -> {
+            RowCallbackHandler h = inv.getArgument(1);
+            ResultSet rs = mock(ResultSet.class);
+            when(rs.getInt(1)).thenReturn(cx);
+            when(rs.getInt(2)).thenReturn(cy);
+            when(rs.getBytes(3)).thenReturn(terrain);
+            when(rs.getBytes(4)).thenReturn(visible);
+            when(rs.getTimestamp(5)).thenReturn(Timestamp.from(at));
+            when(rs.getLong(6)).thenReturn(by == null ? 0L : by);
+            when(rs.wasNull()).thenReturn(by == null);
+            h.processRow(rs);
+            return null;
+        }).when(jdbc).query(startsWith("SELECT cx, cy, terrain, visible"), any(RowCallbackHandler.class), any(Object[].class));
+    }
+
+    /** Birinchi {@code n} hujayrasi ochilgan (jins 16), qolgani ochilmagan "visible" qatlami. */
+    private static byte[] opened(int from, int to) {
+        byte[] v = fill(GameMapService.UNEXPLORED);
+        Arrays.fill(v, from, to, (byte) 16);
+        return v;
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Object[]> written() {
+        ArgumentCaptor<List<Object[]>> rows = ArgumentCaptor.forClass(List.class);
+        verify(jdbc).batchUpdate(startsWith("INSERT INTO game_map_chunks"), rows.capture());
+        return rows.getValue();
+    }
+
     @Test
-    @DisplayName("ingest: chunk'lar upsert qilinadi, eskirganlari o'tkazib yuborilgan deb sanaladi")
+    @DisplayName("merge: asos ustun, faqat asos ko'rmagan hujayraga boshqasi ko'rgani qo'yiladi")
+    void merge() {
+        byte[] base = opened(0, 10);
+        byte[] other = opened(5, 20);
+        other[0] = 23;
+        byte[] out = GameMapService.merge(base, other);
+        assertThat(out[0]).isEqualTo((byte) 16);           // asosniki qoldi
+        assertThat(out[15]).isEqualTo((byte) 16);          // boshqasidan qo'shildi
+        assertThat(out[25]).isEqualTo((byte) GameMapService.UNEXPLORED);
+        assertThat(base[15]).isEqualTo((byte) GameMapService.UNEXPLORED);   // asl massiv o'zgarmaydi
+    }
+
+    @Test
+    @DisplayName("ingest: boshqa o'yinchining yangi chunki ochilgan joyni 'ochilmagan'ga qaytarmaydi")
+    void ingestNewerKeepsExplored() {
+        Instant old = Instant.now().minusSeconds(60);
+        stored(164, 558, fill(16), opened(0, 100), old, 2L);
+        var req = new MapChunksIngestRequest(Instant.now().minusSeconds(5), List.of(
+                new Chunk(164, 558, fill(16), opened(0, 10))));
+
+        assertThat(service.ingest(uploader, req)).isEqualTo(new MapIngestResultDto(1, 0));
+        Object[] row = written().get(0);
+        assertThat((byte[]) row[3]).isEqualTo(opened(0, 100));
+        assertThat(((Timestamp) row[7]).toInstant()).isEqualTo(req.capturedAt());
+        assertThat(row[8]).isEqualTo(1L);
+    }
+
+    @Test
+    @DisplayName("ingest: eskirgan chunk faqat yangi hujayra qo'shsa yoziladi, vaqt va muallif o'zgarmaydi")
+    void ingestOlderAddsCells() {
+        Instant newer = Instant.now().minusSeconds(5);
+        stored(164, 558, fill(16), opened(0, 100), newer, 2L);
+        var req = new MapChunksIngestRequest(Instant.now().minusSeconds(60), List.of(
+                new Chunk(164, 558, fill(16), opened(100, 200))));
+
+        assertThat(service.ingest(uploader, req)).isEqualTo(new MapIngestResultDto(1, 0));
+        Object[] row = written().get(0);
+        assertThat((byte[]) row[3]).isEqualTo(opened(0, 200));
+        assertThat(((Timestamp) row[7]).toInstant()).isEqualTo(newer);
+        assertThat(row[8]).isEqualTo(2L);
+    }
+
+    @Test
+    @DisplayName("ingest: hech narsa qo'shmaydigan eskirgan chunk o'tkazib yuboriladi")
+    void ingestOlderNothingNew() {
+        stored(164, 558, fill(16), opened(0, 100), Instant.now().minusSeconds(5), 2L);
+        var req = new MapChunksIngestRequest(Instant.now().minusSeconds(60), List.of(
+                new Chunk(164, 558, fill(16), opened(10, 50))));
+
+        assertThat(service.ingest(uploader, req)).isEqualTo(new MapIngestResultDto(0, 1));
+        verify(jdbc, never()).batchUpdate(anyString(), anyList());
+    }
+
+    @Test
+    @DisplayName("ingest: yangi chunk'lar yoziladi")
     void ingest() {
-        when(jdbc.batchUpdate(startsWith("INSERT INTO game_map_chunks"), anyList())).thenReturn(new int[]{1, 0});
         var req = new MapChunksIngestRequest(Instant.now().minusSeconds(5), List.of(
                 new Chunk(164, 558, fill(16), fill(1)), new Chunk(165, 558, fill(23), fill(23))));
 
         MapIngestResultDto res = service.ingest(uploader, req);
 
-        assertThat(res).isEqualTo(new MapIngestResultDto(1, 1));
+        assertThat(res).isEqualTo(new MapIngestResultDto(2, 0));
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<Object[]>> rows = ArgumentCaptor.forClass(List.class);
         verify(jdbc).batchUpdate(startsWith("INSERT INTO game_map_chunks"), rows.capture());

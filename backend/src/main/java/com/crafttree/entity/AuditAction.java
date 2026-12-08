@@ -12,6 +12,8 @@ public final class AuditAction {
     public static final String ROLE_CHANGE = "ROLE_CHANGE";
     public static final String STATUS_CHANGE = "STATUS_CHANGE";
     public static final String PASSWORD_RESET = "PASSWORD_RESET";
+    /** Alohida huquq berildi yoki olindi (masalan, market recorder). */
+    public static final String PERMISSION_CHANGE = "PERMISSION_CHANGE";
     public static final String APPROVE = "APPROVE";
     public static final String REJECT = "REJECT";
     public static final String SET_CURRENT = "SET_CURRENT";

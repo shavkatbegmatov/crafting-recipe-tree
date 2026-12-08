@@ -112,6 +112,15 @@ jobs:
           cache-from: type=gha,scope=backend
           cache-to: type=gha,mode=max,scope=backend
 
+      # Boshqa o'yinchilar recorder'ni saytdan yuklab olsin: faqat git'dagi fayllar (data/ — tokenlar
+      # va lokal baza — kirmaydi). Frontend image'iga public/downloads orqali qo'shiladi.
+      - name: Recorder ZIP
+        run: |
+          mkdir -p frontend/public/downloads
+          git ls-files tools/erz-market-recorder > /tmp/recorder-files
+          cd tools && sed 's#^tools/##' /tmp/recorder-files | zip -q -X ../frontend/public/downloads/erz-market-recorder.zip -@
+          cd .. && unzip -l frontend/public/downloads/erz-market-recorder.zip
+
       - name: Build & push frontend
         uses: docker/build-push-action@v6
         with:
@@ -172,6 +181,8 @@ jobs:
           backend=false; frontend=false
           echo "$files" | grep -q '^backend/'  && backend=true
           echo "$files" | grep -q '^frontend/' && frontend=true
+          # Recorder ZIP'i frontend image'ida — recorder o'zgarsa frontend qayta deploy qilinadi
+          echo "$files" | grep -q '^tools/erz-market-recorder/' && frontend=true
 
           # Faqat hujjat/infra o'zgargan bo'lsa hech qaysi image o'zgarmaydi -> deploy shart emas.
           echo "backend=$backend"   >> "$GITHUB_OUTPUT"

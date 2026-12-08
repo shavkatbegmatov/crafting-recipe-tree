@@ -278,7 +278,10 @@
       "block": "Bloklash",
       "unblock": "Faollashtirish",
       "resetPassword": "Parolni tiklash",
-      "delete": "O'chirish"
+      "delete": "O'chirish",
+      "recorderGrant": "Recorder'ga ruxsat berish: foydalanuvchi narx, xarita va omborni yubora oladi",
+      "recorderRevoke": "Recorder ruxsatini olish: foydalanuvchining tokenlari darhol ishlamay qoladi",
+      "recorderAdmin": "Adminlarda recorder huquqi doim bor"
     },
     "reset": {
       "title": "Parolni tiklash",
@@ -302,7 +305,8 @@
       "CANNOT_BLOCK_LAST_SUPER_ADMIN": "Oxirgi super-adminni bloklab bo'lmaydi",
       "CANNOT_DELETE_LAST_SUPER_ADMIN": "Oxirgi super-adminni o'chirib bo'lmaydi",
       "INVALID_ROLE": "Noto'g'ri rol qiymati"
-    }
+    },
+    "recorderBadge": "Recorder"
   },
   "accessRequest": {
     "title": "Admin huquqi",
@@ -622,10 +626,9 @@
     "noMatch": "Hech narsa topilmadi",
     "recorder": {
       "title": "Recorder ulanishi",
-      "hint": "Narxlar kompyuteringizdagi ERZ market recorder (tools/erz-market-recorder) orqali o'yin trafigidan olinadi va shu token bilan saytga yuboriladi. O'yindagi baza omboringiz ham shu yo'l bilan keladi — uy bazangiz ombori token egasining inventariga yoziladi.",
-      "step1": "Quyida token yarating — u faqat bir marta ko'rsatiladi.",
-      "step2": "Recorder papkasida buyruqni bajaring va so'ralganda tokenni joylang:",
-      "step3": "start-recorder.bat ni ishga tushiring va o'yinda marketni oching — narxlar avtomatik shu sahifaga tushadi. Oldin yig'ilganlarini yuborish: python recorder.py sync",
+      "hint": "Narxlar, baza omborlari va botlar yo'li kompyuteringizdagi ERZ market recorder dasturi orqali o'yin trafigidan olinadi. O'yin faqat market ochilgan habning narxini yuboradi — shuning uchun recorder'ni qancha ko'p o'yinchi ishlatsa, shuncha ko'p habda narx yangi bo'ladi. Narxlar, hab nomlari va xarita umumiy; ombor va botlar faqat sizga ko'rinadi.",
+      "step1": "Python 3.10+ ni o'rnating (python.org; o'rnatishda «Add python.exe to PATH» ni belgilang) va recorder'ni yuklab oling:",
+      "step2": "Pastda token yarating — u faqat bir marta ko'rsatiladi.",
       "namePlaceholder": "Token nomi (masalan: uy kompyuteri)",
       "create": "Token yaratish",
       "tokenOnce": "Tokenni hozir nusxalang — u qayta ko'rsatilmaydi.",
@@ -637,7 +640,26 @@
       "revoke": "Bekor qilish",
       "revokeConfirm": "\"{{name}}\" tokeni bekor qilinsinmi? U bilan ishlayotgan recorder narx yubora olmay qoladi.",
       "revoked": "bekor qilingan",
-      "limit": "Faol tokenlar soni chegarasiga yetdingiz — avval keraksizini bekor qiling."
+      "limit": "Faol tokenlar soni chegarasiga yetdingiz — avval keraksizini bekor qiling.",
+      "noAccess": "Ma'lumot yuborish uchun recorder huquqi kerak. Administratordan akkauntingiz ({{username}}) uchun yoqib berishni so'rang.",
+      "download": "Recorder'ni yuklab olish (ZIP)",
+      "step3": "Arxivni oching va setup.bat ni ikki marta bosing: u administrator huquqi va tokenni so'raydi hamda Windows'ga kirganda recorder o'zi ishga tushadigan qilib sozlaydi.",
+      "step4": "O'yinda istalgan habda marketni oching — narxlar bu yerda bir daqiqa ichida paydo bo'ladi.",
+      "manual": "Qo'lda sozlash (recorder papkasida)",
+      "forbidden": "Recorder huquqi yo'q — administratorga murojaat qiling.",
+      "recorders": {
+        "title": "Kim ma'lumot yuboradi (7 kun)",
+        "hint": "Huquq vilka tugmasi bilan beriladi:",
+        "usersLink": "«Foydalanuvchilar» sahifasi",
+        "empty": "Hali hech kim yubormagan",
+        "lastSent": "narxlar: {{ago}}",
+        "never": "hali narx yubormagan",
+        "snapshots": "snapshotlar: {{count}}",
+        "tokens": "tokenlar: {{count}}",
+        "admin": "admin",
+        "blocked": "bloklangan",
+        "noAccess": "huquq olingan"
+      }
     }
   },
   "movers": {

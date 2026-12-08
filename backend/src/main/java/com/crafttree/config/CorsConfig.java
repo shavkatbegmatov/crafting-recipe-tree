@@ -29,7 +29,9 @@ public class CorsConfig {
                 .filter(s -> !s.isEmpty())
                 .toList();
         config.setAllowedOrigins(origins);
-        config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        // PATCH ham kerak: admin — rol, bloklash, recorder huquqi; o'yin versiyasi. U ro'yxatda
+        // bo'lmaganda frontend (boshqa domendagi) bu so'rovlarni yubora olmasdi — preflight rad etilardi.
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setExposedHeaders(List.of("Authorization", "Content-Disposition"));
         config.setAllowCredentials(true);

@@ -56,8 +56,9 @@ python recorder.py name-base <base_id> "Хаб «Марекс», Карпо"
 
 Narxlar saytdagi **Market** sahifasida (`/market`, kirgan foydalanuvchilar uchun) ko'rinadi.
 
-1. Saytda admin akkaunt bilan Market sahifasini oching → **Recorder ulanishi** → token yarating
-   (token faqat bir marta ko'rsatiladi).
+1. Saytda Market sahifasini oching → **Recorder ulanishi** → token yarating (token faqat bir marta
+   ko'rsatiladi). Token yaratish huquqi adminlarda doim bor, boshqa foydalanuvchiga uni admin beradi
+   (pastda — "Boshqa o'yinchilar").
 2. Shu papkada:
 
    ```
@@ -70,6 +71,34 @@ Narxlar saytdagi **Market** sahifasida (`/market`, kirgan foydalanuvchilar uchun
    yuborilmaganlari navbatda qoladi va keyinroq yuboriladi; sayt bir snapshotni ikki marta yozmaydi.
 
 Yuborishni vaqtincha o'chirish: `python recorder.py run --no-push`.
+
+## Boshqa o'yinchilar (narxlarni birga yig'ish)
+
+O'yin server market narxini faqat shu habda market oynasini ochgan o'yinchiga yuboradi, oyna esa
+botlar habda turgandagina ochiladi. Shuning uchun bitta o'yinchi faqat o'z botlari turgan hablarni
+yangilab turadi. Recorder'ni bir nechta o'yinchi ishlatsa, har biri o'z botlari turgan hablarni
+qo'shadi — saytda ko'proq hab yangi bo'ladi.
+
+- **Narxlar, hab nomlari va xarita** umumiy: hamma ko'radi. Xarita katakma-katak birlashtiriladi —
+  birovning tumani boshqasi ochgan joyni yopib qo'ymaydi.
+- **Ombor va botlar yo'li** token egasiniki: boshqalar ko'rmaydi, uy bazasi o'z inventariga tushadi.
+- Har snapshotda kim yuborgani yoziladi; admin Market sahifasidagi "Recorder ulanishi" bo'limida
+  kim, qachon va qaysi hablarni yuborganini ko'radi. Huquq olinsa, tokenlar darhol ishlamay qoladi.
+
+**Admin:** Пользователи (`/admin/users`) sahifasida foydalanuvchi qatoridagi vilka tugmasi bilan
+"Recorder" huquqini bering.
+
+**O'yinchi (Windows, o'yin o'sha kompyuterda):**
+
+1. Python 3.10+ ni o'rnating (python.org, "Add python.exe to PATH" ni belgilang).
+2. Saytda Market → **Recorder ulanishi** → **Скачать рекордер** (ZIP) va papkaga oching.
+3. O'sha yerda token yarating va nusxalang.
+4. Papkadagi `setup.bat` ni ikki marta bosing: administrator huquqi so'raladi, token kiritiladi va
+   recorder Windows'ga kirganda o'zi ishga tushadigan qilib o'rnatiladi.
+5. O'yinda biror habda marketni oching — narxlar saytda bir daqiqa ichida ko'rinadi.
+
+ZIP'ni CI yig'adi (`git ls-files tools/erz-market-recorder`, `data/` kirmaydi) va frontend bilan
+birga `https://erz-online.uz/downloads/erz-market-recorder.zip` da beradi.
 
 ## Buyruqlar
 

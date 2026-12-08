@@ -4,6 +4,7 @@ import {
   fetchUserStats,
   updateUserRole,
   updateUserStatus,
+  updateUserMarketRecorder,
   resetUserPassword,
   deleteUser,
   type UserListParams,
@@ -48,6 +49,18 @@ export function useUpdateUserStatus() {
   return useMutation({
     mutationFn: ({ id, enabled }: { id: number; enabled: boolean }) => updateUserStatus(id, enabled),
     onSuccess: invalidate,
+  })
+}
+
+export function useUpdateUserMarketRecorder() {
+  const invalidate = useInvalidateUsers()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, enabled }: { id: number; enabled: boolean }) => updateUserMarketRecorder(id, enabled),
+    onSuccess: () => {
+      invalidate()
+      qc.invalidateQueries({ queryKey: ['market', 'recorders'] })
+    },
   })
 }
 

@@ -24,6 +24,8 @@ export interface AuthUser {
   referralCount?: number
   createdAt?: string
   layoutWidth?: LayoutWidth
+  /** Market recorder tokeni yaratib, ma'lumot yubora oladimi (admin yoki admin ruxsat bergan) */
+  marketRecorder?: boolean
 }
 
 export interface LoginResponse {

@@ -8,6 +8,8 @@ export interface AdminUser {
   displayName: string | null
   role: UserRole
   enabled: boolean
+  /** Market recorder huquqi admin tomonidan berilgan (adminlarda rol orqali doim bor) */
+  marketRecorder: boolean
   referralCode: string
   referralCount: number
   referredByUsername: string | null
@@ -64,6 +66,11 @@ export async function updateUserRole(id: number, role: UserRole): Promise<AdminU
 
 export async function updateUserStatus(id: number, enabled: boolean): Promise<AdminUser> {
   const { data } = await client.patch(`/admin/users/${id}/status`, { enabled })
+  return data
+}
+
+export async function updateUserMarketRecorder(id: number, enabled: boolean): Promise<AdminUser> {
+  const { data } = await client.patch(`/admin/users/${id}/market-recorder`, { enabled })
   return data
 }
 

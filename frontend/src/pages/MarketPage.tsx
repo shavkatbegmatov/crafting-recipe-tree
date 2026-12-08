@@ -34,6 +34,8 @@ export default function MarketPage() {
   const locale = intlLocale(i18n.language)
   const { getField } = useLocalizedField()
   const { user, isAdmin } = useAuth()
+  // Recorder tokeni: admin yoki admin ruxsat bergan foydalanuvchi (profil kelguncha — rol bo'yicha)
+  const canRecord = isAdmin || !!user?.marketRecorder
   const contentWidth = useContentWidth()
   const goBack = useGoBack('/')
   const [params, setParams] = useSearchParams()
@@ -124,7 +126,14 @@ export default function MarketPage() {
         </div>
       </div>
 
-      {isAdmin && <MarketRecorderPanel defaultOpen={noBases} />}
+      {user && (
+        <MarketRecorderPanel
+          defaultOpen={noBases && canRecord}
+          canRecord={canRecord}
+          isAdmin={isAdmin}
+          username={user.username}
+        />
+      )}
 
       {bases.isLoading ? (
         <div className="flex justify-center py-16"><Spinner /></div>

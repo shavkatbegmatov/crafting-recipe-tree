@@ -85,6 +85,7 @@ public class AuthService {
                 .referralCount((int) referralCount)
                 .createdAt(user.getCreatedAt())
                 .layoutWidth(user.getLayoutWidth())
+                .marketRecorder(MarketTokenService.canRecord(user))
                 .build();
     }
 
