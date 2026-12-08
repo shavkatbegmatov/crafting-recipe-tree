@@ -15,6 +15,8 @@ public record AdminUserDto(
         String displayName,
         String role,
         boolean enabled,
+        /** Market recorder huquqini admin bergan (adminlarda rol orqali doim bor). */
+        boolean marketRecorder,
         String referralCode,
         int referralCount,
         String referredByUsername,
@@ -27,6 +29,7 @@ public record AdminUserDto(
                 .displayName(user.getDisplayName())
                 .role(user.getRole())
                 .enabled(user.isEnabled())
+                .marketRecorder(user.isMarketRecorder())
                 .referralCode(user.getReferralCode())
                 .referralCount((int) referralCount)
                 .referredByUsername(user.getReferredBy() != null ? user.getReferredBy().getUsername() : null)

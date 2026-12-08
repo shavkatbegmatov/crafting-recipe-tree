@@ -109,6 +109,23 @@ public class UserAdminService {
         return toDto(target);
     }
 
+    /**
+     * Market recorder huquqi: token yaratib, narx/xarita/ombor ma'lumotini yuborish. Olinganda
+     * foydalanuvchining tokenlari darhol ishlamay qoladi (huquq har so'rovda tekshiriladi).
+     */
+    @Transactional
+    public AdminUserDto updateMarketRecorder(Long targetId, boolean enabled, User actor) {
+        User target = getUser(targetId);
+        requireCanManage(actor, target);
+        if (target.isMarketRecorder() != enabled) {
+            target.setMarketRecorder(enabled);
+            userRepository.save(target);
+            auditService.log(AuditAction.PERMISSION_CHANGE, "USER", target.getId(),
+                    target.getUsername() + (enabled ? ": market recorder huquqi berildi" : ": market recorder huquqi olindi"));
+        }
+        return toDto(target);
+    }
+
     /** Yangi parol o'rnatadi; bo'sh berilsa tasodifiy vaqtinchalik parol hosil qiladi va uni qaytaradi. */
     @Transactional
     public String resetPassword(Long targetId, String newPassword, User actor) {

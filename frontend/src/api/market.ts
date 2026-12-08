@@ -84,16 +84,43 @@ export async function fetchMarketHistory(base: string, item: string, days: numbe
 }
 
 export async function fetchMarketTokens(): Promise<MarketToken[]> {
-  const { data } = await client.get('/admin/market/tokens')
+  const { data } = await client.get('/market/tokens')
   return data
 }
 
-/** Yangi token — `token` qiymati faqat shu javobda bir marta keladi. */
+/** Yangi token — `token` qiymati faqat shu javobda bir marta keladi. Recorder huquqi bo'lmasa — 403. */
 export async function createMarketToken(name: string): Promise<{ meta: MarketToken; token: string }> {
-  const { data } = await client.post('/admin/market/tokens', { name })
+  const { data } = await client.post('/market/tokens', { name })
   return data
 }
 
 export async function revokeMarketToken(id: number): Promise<void> {
-  await client.delete(`/admin/market/tokens/${id}`)
+  await client.delete(`/market/tokens/${id}`)
 }
+
+/** Admin uchun: market ma'lumotini yuboradigan (yoki ruxsati bor) foydalanuvchi va faolligi. */
+export interface MarketRecorder {
+  userId: number
+  username: string
+  displayName: string | null
+  role: string
+  enabled: boolean
+  /** Admin bergan ruxsat (adminlarda rol orqali doim bor) */
+  marketRecorder: boolean
+  /** Hozir token yaratib, ma'lumot yubora oladimi */
+  canRecord: boolean
+  activeTokens: number
+  lastTokenUsedAt: string | null
+  /** Oxirgi `days` kundagi snapshotlar */
+  snapshots: number
+  lastSnapshotAt: string | null
+  hubs: string[]
+}
+
+export async function fetchMarketRecorders(days = 7): Promise<MarketRecorder[]> {
+  const { data } = await client.get('/admin/market/recorders', { params: { days } })
+  return data
+}
+
+/** Recorder papkasi ZIP'i — CI frontend image'iga qo'shadi (lokal dev'da bo'lmaydi). */
+export const RECORDER_ZIP_URL = '/downloads/erz-market-recorder.zip'

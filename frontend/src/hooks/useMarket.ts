@@ -7,6 +7,7 @@ import {
   fetchMarketHistory,
   fetchMarketLatest,
   fetchMarketTokens,
+  fetchMarketRecorders,
   revokeMarketToken,
 } from '../api/market'
 
@@ -92,6 +93,16 @@ export function useMarketTokens(enabled: boolean) {
     queryKey: ['market', 'tokens'],
     queryFn: fetchMarketTokens,
     enabled,
+  })
+}
+
+/** Admin: kim market ma'lumotini yuboradi (oxirgi 7 kun). */
+export function useMarketRecorders(enabled: boolean) {
+  return useQuery({
+    queryKey: ['market', 'recorders'],
+    queryFn: () => fetchMarketRecorders(7),
+    enabled,
+    staleTime: 30_000,
   })
 }
 

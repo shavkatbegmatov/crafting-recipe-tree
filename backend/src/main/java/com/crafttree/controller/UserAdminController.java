@@ -3,6 +3,7 @@ package com.crafttree.controller;
 import com.crafttree.dto.AdminResetPasswordRequest;
 import com.crafttree.dto.AdminUserDto;
 import com.crafttree.dto.PagedResponse;
+import com.crafttree.dto.UpdateMarketRecorderRequest;
 import com.crafttree.dto.UpdateUserRoleRequest;
 import com.crafttree.dto.UpdateUserStatusRequest;
 import com.crafttree.dto.UserStatsDto;
@@ -64,6 +65,14 @@ public class UserAdminController {
                                      @RequestBody UpdateUserStatusRequest request,
                                      @AuthenticationPrincipal User actor) {
         return userAdminService.updateStatus(id, request.enabled(), actor);
+    }
+
+    @PatchMapping("/{id}/market-recorder")
+    @Operation(summary = "Market recorder huquqini berish yoki olish")
+    public AdminUserDto updateMarketRecorder(@PathVariable Long id,
+                                             @RequestBody UpdateMarketRecorderRequest request,
+                                             @AuthenticationPrincipal User actor) {
+        return userAdminService.updateMarketRecorder(id, request.enabled(), actor);
     }
 
     @PostMapping("/{id}/reset-password")

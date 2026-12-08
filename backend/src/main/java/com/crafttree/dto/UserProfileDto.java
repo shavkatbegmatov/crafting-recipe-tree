@@ -19,4 +19,6 @@ public class UserProfileDto {
     private int referralCount;
     private LocalDateTime createdAt;
     private String layoutWidth;
+    /** Market recorder tokeni yaratib, ma'lumot yubora oladimi (admin yoki admin ruxsat bergan). */
+    private boolean marketRecorder;
 }

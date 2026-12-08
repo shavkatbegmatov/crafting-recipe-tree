@@ -17,13 +17,15 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 /**
- * Admin o'zining market recorder tokenlarini boshqaradi ({@code /api/admin/** → ADMIN}).
+ * Foydalanuvchi o'zining market recorder tokenlarini boshqaradi ({@code /api/market/** → kirgan
+ * foydalanuvchi}). Yangi token faqat recorder huquqi bo'lsa yaratiladi (admin yoki admin ruxsat
+ * bergan foydalanuvchi) — aks holda 403; ro'yxat va bekor qilish o'z tokenlari uchun doim ochiq.
  */
 @RestController
-@RequestMapping("/api/admin/market/tokens")
+@RequestMapping("/api/market/tokens")
 @RequiredArgsConstructor
-@Tag(name = "Market (admin)", description = "Market recorder API tokenlari")
-public class MarketTokenAdminController {
+@Tag(name = "Market recorder", description = "Market recorder API tokenlari")
+public class MarketTokenController {
 
     private final MarketTokenService tokenService;
 

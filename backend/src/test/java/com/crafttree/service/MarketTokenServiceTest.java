@@ -13,6 +13,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
@@ -63,6 +64,47 @@ class MarketTokenServiceTest {
     }
 
     @Test
+    @DisplayName("create: oddiy foydalanuvchi faqat admin ruxsat bersa token yaratadi")
+    void createNeedsRecorderAccess() {
+        User plain = user(7, Role.USER, true);
+        assertThatThrownBy(() -> service.create(plain, "pc"))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessage("MARKET_RECORDER_FORBIDDEN");
+        verifyNoInteractions(repository);
+
+        plain.setMarketRecorder(true);
+        when(repository.countByUserIdAndRevokedAtIsNull(7L)).thenReturn(0L);
+        when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        assertThat(service.create(plain, "pc").token()).startsWith("erzm_");
+    }
+
+    @Test
+    @DisplayName("canRecord: admin rol orqali, oddiy foydalanuvchi ruxsat bilan; bloklangan — hech qachon")
+    void canRecord() {
+        assertThat(MarketTokenService.canRecord(user(1, Role.ADMIN, true))).isTrue();
+        assertThat(MarketTokenService.canRecord(user(2, Role.SUPER_ADMIN, true))).isTrue();
+        User plain = user(3, Role.USER, true);
+        assertThat(MarketTokenService.canRecord(plain)).isFalse();
+        plain.setMarketRecorder(true);
+        assertThat(MarketTokenService.canRecord(plain)).isTrue();
+        plain.setEnabled(false);
+        assertThat(MarketTokenService.canRecord(plain)).isFalse();
+    }
+
+    @Test
+    @DisplayName("authenticate: ruxsat berilgan oddiy foydalanuvchining tokeni ishlaydi, ruxsat olinsa — 401")
+    void authenticateRecorderUser() {
+        String raw = "erzm_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG";
+        User plain = user(4, Role.USER, true);
+        plain.setMarketRecorder(true);
+        when(repository.findByTokenHash(MarketTokenService.hash(raw))).thenReturn(Optional.of(token(plain, raw)));
+
+        assertThat(service.authenticate(raw)).isSameAs(plain);
+        plain.setMarketRecorder(false);
+        assertUnauthorized(raw);
+    }
+
+    @Test
     @DisplayName("create: faol tokenlar limiti")
     void createLimit() {
         when(repository.countByUserIdAndRevokedAtIsNull(1L)).thenReturn((long) MarketTokenService.MAX_ACTIVE_TOKENS);
@@ -84,7 +126,7 @@ class MarketTokenServiceTest {
     }
 
     @Test
-    @DisplayName("authenticate: bekor qilingan, bloklangan yoki endi admin bo'lmagan egasi — 401")
+    @DisplayName("authenticate: bekor qilingan, bloklangan yoki recorder huquqi yo'q egasi — 401")
     void authenticateRejects() {
         String raw = "erzm_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG";
 

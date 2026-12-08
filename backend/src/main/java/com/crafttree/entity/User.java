@@ -52,6 +52,14 @@ public class User implements UserDetails {
     @JoinColumn(name = "referred_by")
     private User referredBy;
 
+    /**
+     * Market recorder'i bilan ma'lumot yuborishga admin bergan ruxsat. Admin va super-admin'da
+     * bu huquq rol orqali doim bor (qarang: {@code MarketTokenService#canRecord}).
+     */
+    @Column(name = "market_recorder", nullable = false)
+    @Builder.Default
+    private boolean marketRecorder = false;
+
     /** Chatda yozish taqiqlangan muddat. null yoki o'tmishdagi sana — yozishi mumkin. */
     @Column(name = "chat_muted_until")
     private LocalDateTime chatMutedUntil;

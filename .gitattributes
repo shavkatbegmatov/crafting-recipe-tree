@@ -5,3 +5,8 @@
 Dockerfile      text eol=lf
 *.template      text eol=lf
 mvnw            text eol=lf
+
+# Windows skriptlari doim CRLF: recorder ZIP'i Linux CI'da yig'iladi, LF'li .bat ba'zan
+# cmd.exe'da noto'g'ri ishlaydi.
+*.bat           text eol=crlf
+*.ps1           text eol=crlf

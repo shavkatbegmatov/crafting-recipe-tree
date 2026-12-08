@@ -8,6 +8,7 @@ import com.crafttree.entity.User;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,9 +17,13 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static com.crafttree.dto.MapChunksIngestRequest.CELLS;
 import static com.crafttree.dto.MapChunksIngestRequest.CHUNK_SIZE;
@@ -59,33 +64,101 @@ public class GameMapService {
             throw new IllegalArgumentException("capturedAt is out of range");
         }
         Set<Long> seen = new HashSet<>();
-        Timestamp at = Timestamp.from(req.capturedAt());
-        List<Object[]> rows = new ArrayList<>(req.chunks().size());
         for (MapChunksIngestRequest.Chunk c : req.chunks()) {
-            if (!seen.add(((long) c.x() << 32) | c.y())) {
+            if (!seen.add(key(c.x(), c.y()))) {
                 throw new IllegalArgumentException("Duplicate chunk: " + c.x() + "," + c.y());
             }
-            rows.add(new Object[]{c.x(), c.y(), c.terrain(), c.visible(), dominant(c.terrain(), c.visible()),
-                    explored(c.terrain(), c.visible()), rocks(c.terrain(), c.visible()), at, uploader.getId()});
         }
-        // Recorder eski holatni qayta yuborsa (uzilishdan keyin) — yangisini bosib ketmasin.
-        int[] res = jdbc.batchUpdate("""
-                INSERT INTO game_map_chunks (cx, cy, terrain, visible, dominant, explored, rocks, captured_at,
-                    uploaded_by)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT (cx, cy) DO UPDATE SET terrain = EXCLUDED.terrain, visible = EXCLUDED.visible,
-                    dominant = EXCLUDED.dominant, explored = EXCLUDED.explored, rocks = EXCLUDED.rocks,
-                    captured_at = EXCLUDED.captured_at,
-                    uploaded_by = EXCLUDED.uploaded_by, updated_at = now()
-                WHERE game_map_chunks.captured_at <= EXCLUDED.captured_at""", rows);
-        int saved = 0;
-        for (int r : res) {
-            if (r != 0) {
-                saved++;   // JDBC drayveri ba'zan SUCCESS_NO_INFO (-2) qaytaradi
+        Map<Long, Stored> stored = lockStored(req.chunks());
+        List<Object[]> rows = new ArrayList<>(req.chunks().size());
+        for (MapChunksIngestRequest.Chunk c : req.chunks()) {
+            Stored old = stored.get(key(c.x(), c.y()));
+            byte[] terrain = c.terrain();
+            byte[] visible = c.visible();
+            Instant at = req.capturedAt();
+            Long by = uploader.getId();
+            if (old != null) {
+                // Xaritani bir nechta o'yinchi yuboradi, har birining "visible" qatlami o'z tumani bilan:
+                // yangisi asos bo'ladi, lekin u ko'rmagan hujayraga boshqasi ko'rgani qoladi —
+                // ochilgan joy "ochilmagan"ga qaytmaydi. Eskirgan holat faqat yangi hujayra qo'shsa yoziladi.
+                boolean newer = !at.isBefore(old.capturedAt());
+                visible = merge(newer ? visible : old.visible(), newer ? old.visible() : visible);
+                if (!newer) {
+                    if (Arrays.equals(visible, old.visible())) {
+                        continue;
+                    }
+                    terrain = old.terrain();
+                    at = old.capturedAt();
+                    by = old.uploadedBy();
+                }
+            }
+            rows.add(new Object[]{c.x(), c.y(), terrain, visible, dominant(terrain, visible),
+                    explored(terrain, visible), rocks(terrain, visible), Timestamp.from(at), by});
+        }
+        if (!rows.isEmpty()) {
+            jdbc.batchUpdate("""
+                    INSERT INTO game_map_chunks (cx, cy, terrain, visible, dominant, explored, rocks, captured_at,
+                        uploaded_by)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT (cx, cy) DO UPDATE SET terrain = EXCLUDED.terrain, visible = EXCLUDED.visible,
+                        dominant = EXCLUDED.dominant, explored = EXCLUDED.explored, rocks = EXCLUDED.rocks,
+                        captured_at = EXCLUDED.captured_at,
+                        uploaded_by = EXCLUDED.uploaded_by, updated_at = now()""", rows);
+        }
+        int saved = rows.size();
+        int skipped = req.chunks().size() - saved;
+        log.info("Xarita: {} chunk yozildi, {} eskiroq ({})", saved, skipped, uploader.getUsername());
+        return new MapIngestResultDto(saved, skipped);
+    }
+
+    /** Bazadagi chunk: birlashtirish uchun kerakli qismi. */
+    record Stored(byte[] terrain, byte[] visible, Instant capturedAt, Long uploadedBy) {
+    }
+
+    private static long key(int x, int y) {
+        return ((long) x << 32) | (y & 0xFFFFFFFFL);
+    }
+
+    /**
+     * Shu chunk'larning bazadagi holati, qatorlar qulflanadi — bir vaqtda kelgan ikkinchi recorder
+     * birlashtirilgan natijani o'qiydi, ustidan yozib yubormaydi.
+     */
+    private Map<Long, Stored> lockStored(List<MapChunksIngestRequest.Chunk> chunks) {
+        String values = chunks.stream().map(c -> "(?, ?)").collect(Collectors.joining(", "));
+        Object[] args = new Object[chunks.size() * 2];
+        for (int i = 0; i < chunks.size(); i++) {
+            args[2 * i] = chunks.get(i).x();
+            args[2 * i + 1] = chunks.get(i).y();
+        }
+        Map<Long, Stored> out = new HashMap<>();
+        jdbc.query("SELECT cx, cy, terrain, visible, captured_at, uploaded_by FROM game_map_chunks "
+                        + "WHERE (cx, cy) IN (" + values + ") FOR UPDATE",
+                (RowCallbackHandler) rs -> {
+                    long by = rs.getLong(6);
+                    out.put(key(rs.getInt(1), rs.getInt(2)), new Stored(rs.getBytes(3), rs.getBytes(4),
+                            rs.getTimestamp(5).toInstant(), rs.wasNull() ? null : by));
+                },
+                args);
+        return out;
+    }
+
+    /**
+     * Ikki "visible" qatlamini birlashtiradi: {@code base} hujayralari ustun, faqat {@code base}
+     * ko'rmagan ({@value #UNEXPLORED}/{@value #HIDDEN_EMPTY}) hujayraga {@code other} ko'rgani qo'yiladi.
+     */
+    static byte[] merge(byte[] base, byte[] other) {
+        byte[] out = base.clone();
+        for (int i = 0; i < out.length && i < other.length; i++) {
+            if (!seen(out[i]) && seen(other[i])) {
+                out[i] = other[i];
             }
         }
-        log.info("Xarita: {} chunk yozildi, {} eskiroq ({})", saved, rows.size() - saved, uploader.getUsername());
-        return new MapIngestResultDto(saved, rows.size() - saved);
+        return out;
+    }
+
+    private static boolean seen(byte cell) {
+        int v = cell & 0xFF;
+        return v != UNEXPLORED && v != HIDDEN_EMPTY;
     }
 
     public MapOverviewDto overview() {

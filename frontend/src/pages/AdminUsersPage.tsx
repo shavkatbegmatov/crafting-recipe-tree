@@ -4,13 +4,13 @@ import { Navigate } from 'react-router-dom'
 import {
   ArrowLeft, Search, Users, Shield, Crown, User as UserIcon,
   Ban, CheckCircle2, Trash2, KeyRound, ChevronLeft, ChevronRight,
-  Loader2, X, Copy, Check,
+  Loader2, X, Copy, Check, Plug,
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useGoBack } from '../hooks/useGoBack'
 import {
   useAdminUsers, useUserStats, useUpdateUserRole,
-  useUpdateUserStatus, useResetUserPassword, useDeleteUser,
+  useUpdateUserStatus, useUpdateUserMarketRecorder, useResetUserPassword, useDeleteUser,
 } from '../hooks/useAdminUsers'
 import type { AdminUser, UserRole } from '../api/users'
 import Spinner from '../components/ui/Spinner'
@@ -96,6 +96,7 @@ export default function AdminUsersPage() {
 
   const roleMut = useUpdateUserRole()
   const statusMut = useUpdateUserStatus()
+  const recorderMut = useUpdateUserMarketRecorder()
   const resetMut = useResetUserPassword()
   const deleteMut = useDeleteUser()
 
@@ -122,6 +123,13 @@ export default function AdminUsersPage() {
   const toggleStatus = async (u: AdminUser) => {
     try {
       await statusMut.mutateAsync({ id: u.id, enabled: !u.enabled })
+    } catch (e) { alert(errMessage(e)) }
+  }
+
+  // Market recorder huquqi: faqat oddiy foydalanuvchiga (adminlarda rol orqali doim bor)
+  const toggleRecorder = async (u: AdminUser) => {
+    try {
+      await recorderMut.mutateAsync({ id: u.id, enabled: !u.marketRecorder })
     } catch (e) { alert(errMessage(e)) }
   }
 
@@ -292,6 +300,11 @@ export default function AdminUsersPage() {
                         <Ban className="w-3 h-3" /> {t('adminUsers.status.blocked')}
                       </span>
                     )}
+                    {u.role === 'USER' && u.marketRecorder && (
+                      <div className="mt-0.5 inline-flex items-center gap-1 text-[10px] text-dark-gold" data-testid="recorder-badge">
+                        <Plug className="w-3 h-3" /> {t('adminUsers.recorderBadge')}
+                      </div>
+                    )}
                   </td>
 
                   {/* Referral */}
@@ -309,6 +322,21 @@ export default function AdminUsersPage() {
                   {/* Amallar */}
                   <td className="py-2.5 px-3">
                     <div className="flex items-center justify-end gap-1">
+                      <button
+                        onClick={() => toggleRecorder(u)}
+                        disabled={!canManage(u) || u.role !== 'USER' || recorderMut.isPending}
+                        title={u.role !== 'USER'
+                          ? t('adminUsers.action.recorderAdmin')
+                          : u.marketRecorder ? t('adminUsers.action.recorderRevoke') : t('adminUsers.action.recorderGrant')}
+                        aria-pressed={u.marketRecorder}
+                        className={`p-1.5 rounded border transition-colors disabled:opacity-30 disabled:cursor-not-allowed ${
+                          u.marketRecorder
+                            ? 'border-dark-gold/40 text-dark-gold bg-dark-gold/10 enabled:hover:bg-dark-gold/20'
+                            : 'border-dark-border text-skin-muted enabled:hover:text-dark-gold enabled:hover:border-dark-gold/40'
+                        }`}
+                      >
+                        <Plug size={13} />
+                      </button>
                       <button
                         onClick={() => toggleStatus(u)}
                         disabled={!canManage(u) || statusMut.isPending}
