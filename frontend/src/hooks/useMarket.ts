@@ -8,6 +8,8 @@ import {
   fetchMarketBases,
   fetchMarketHistory,
   fetchMarketLatest,
+  fetchMarketSnapshot,
+  fetchMarketTimeline,
   fetchMarketTokens,
   fetchMarketRecorders,
   revokeMarketToken,
@@ -127,6 +129,7 @@ export function useMarketLiveHandler(): (update: MarketLiveUpdate) => void {
       timers.current.delete(u.baseId)
       qc.invalidateQueries({ queryKey: latestKey })
       qc.invalidateQueries({ queryKey: ['market', 'history', u.baseId] })
+      qc.invalidateQueries({ queryKey: ['market', 'timeline', u.baseId] })
       qc.invalidateQueries({ queryKey: ['market', 'bases'] })
     }, LIVE_REFETCH_DELAY_MS))
   }, [qc])
@@ -142,6 +145,47 @@ export function useMarketHistory(base: string | null, item: string | null, days:
     // Davr yoki item almashganda eski grafik xira holda turadi — sakrash yo'q
     placeholderData: keepPreviousData,
   })
+}
+
+/** Habning davrdagi snapshotlari — vaqt shkalasi; yangi snapshot kelganda jonli xabar yangilaydi. */
+export function useMarketTimeline(base: string | null, days: number) {
+  return useQuery({
+    queryKey: ['market', 'timeline', base, days],
+    queryFn: () => fetchMarketTimeline(base!, days),
+    enabled: !!base,
+    staleTime: 30_000,
+    refetchInterval: REFRESH_MS,
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** O'tgan snapshot o'zgarmaydi — bir marta olinadi va keshda turadi. */
+export function marketSnapshotQuery(id: number) {
+  return {
+    queryKey: ['market', 'snapshot', id] as const,
+    queryFn: () => fetchMarketSnapshot(id),
+    staleTime: Infinity,
+    gcTime: 10 * 60_000,
+  }
+}
+
+/** Tanlangan snapshot; boshqasiga o'tilganda eski narxlar yangisi kelguncha turadi (sakrash yo'q). */
+export function useMarketSnapshot(id: number | null) {
+  return useQuery({
+    ...marketSnapshotQuery(id ?? 0),
+    enabled: id != null,
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** Qo'shni snapshotlarni oldindan yuklaydi — oldinga/orqaga o'tish va ijro darhol bo'lsin. */
+export function usePrefetchSnapshots(ids: readonly (number | null | undefined)[]) {
+  const qc = useQueryClient()
+  const key = ids.filter((id): id is number => id != null).join(',')
+  useEffect(() => {
+    if (!key) return
+    for (const id of key.split(',').map(Number)) qc.prefetchQuery(marketSnapshotQuery(id))
+  }, [qc, key])
 }
 
 export function useMarketTokens(enabled: boolean) {

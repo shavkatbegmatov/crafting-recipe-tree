@@ -64,6 +64,20 @@ export interface MarketLatest {
   items: MarketItemPrice[]
 }
 
+/**
+ * Habning davrdagi snapshotlari (vaqt shkalasi). Har biri `[id, unix ms, items, changed, screenshot,
+ * volumes]`: `changed` — oldingi snapshotga nisbatan eng yaxshi narxi o'zgargan yoki yangi paydo
+ * bo'lgan itemlar soni, `screenshot` — 1: skrinshotdan, `volumes` — narxi o'sha, faqat order'lar
+ * hajmi o'zgargan itemlar soni. Vaqt bo'yicha o'sib boradi.
+ */
+export interface MarketTimeline {
+  baseId: string
+  from: string
+  /** Davrda bundan ko'p snapshot bor — eng yangilari berildi. */
+  truncated: boolean
+  snapshots: [number, number, number, number, number, number?][]
+}
+
 export interface MarketPricePoint {
   capturedAt: string
   source: 'capture' | 'screenshot'
@@ -89,6 +103,17 @@ export async function fetchMarketBases(): Promise<MarketBase[]> {
 
 export async function fetchMarketLatest(base: string): Promise<MarketLatest> {
   const { data } = await client.get('/market/latest', { params: { base } })
+  return data
+}
+
+export async function fetchMarketTimeline(base: string, days: number): Promise<MarketTimeline> {
+  const { data } = await client.get('/market/snapshots', { params: { base, days } })
+  return data
+}
+
+/** O'tgan snapshot — `/latest` bilan bir xil ko'rinishda (`seenAt` faqat eng oxirgisida). */
+export async function fetchMarketSnapshot(id: number): Promise<MarketLatest> {
+  const { data } = await client.get(`/market/snapshots/${id}`)
   return data
 }
 

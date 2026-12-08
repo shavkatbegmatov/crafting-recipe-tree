@@ -44,6 +44,8 @@ public class MarketService {
     static final Instant MIN_CAPTURED_AT = Instant.parse("2025-01-01T00:00:00Z");
     static final int MAX_HISTORY_DAYS = 365;
     static final int MAX_HISTORY_POINTS = 5000;
+    /** Vaqt shkalasidagi snapshotlar chegarasi (~kuniga 200 snapshotda 90 kundan ko'p). */
+    static final int MAX_TIMELINE = 20_000;
     /** O'zgarish qaysi davr bo'yicha hisoblanadi. */
     static final Duration CHANGE_WINDOW = Duration.ofHours(24);
 
@@ -284,8 +286,89 @@ public class MarketService {
         if (last.isEmpty()) {
             return new MarketLatestDto(baseDto, null, null, null, null, List.of());
         }
-        MarketSnapshot snap = last.get();
+        return view(baseDto, last.get(), seenAt);
+    }
 
+    /**
+     * Istalgan (o'tgan) snapshot — {@link #latest} bilan bir xil ko'rinishda: narxlar, order kitobi va
+     * shu snapshotga nisbatan 24 soatlik o'zgarish. {@code seenAt} faqat eng oxirgi snapshotda bor;
+     * o'tgan snapshot narxlari keyingi snapshotgacha amal qilgan (vaqt shkalasi buni biladi).
+     */
+    @Transactional(readOnly = true)
+    public MarketLatestDto snapshot(long snapshotId) {
+        MarketSnapshot snap = snapshotRepository.findById(snapshotId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "MARKET_SNAPSHOT_NOT_FOUND"));
+        MarketBase base = snap.getBase();
+        Optional<MarketSnapshot> last = snapshotRepository.findFirstByBaseIdOrderByCapturedAtDescIdDesc(base.getId());
+        Instant lastAt = last.map(MarketSnapshot::getCapturedAt).orElse(null);
+        MarketBaseDto baseDto = new MarketBaseDto(base.getId(), base.getName(),
+                snapshotRepository.countByBaseId(base.getId()), lastAt, later(base.getLastSeenAt(), lastAt));
+        boolean isLatest = last.isPresent() && last.get().getId().equals(snap.getId());
+        return view(baseDto, snap, isLatest ? later(base.getLastSeenAt(), snap.getCapturedAt()) : null);
+    }
+
+    /**
+     * Habning so'nggi {@code days} kundagi snapshotlari va har birida nechta item narxi o'zgargani —
+     * sahifadagi vaqt shkalasi. O'zgarish item bo'yicha oldingi yozuv bilan solishtiriladi; davr
+     * boshidagi snapshot ham to'g'ri hisoblansin deb davrdan oldingi bitta snapshot qo'shib o'qiladi.
+     */
+    @Transactional(readOnly = true)
+    public MarketTimelineDto timeline(String baseId, int days) {
+        if (!baseRepository.existsById(baseId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "MARKET_BASE_NOT_FOUND");
+        }
+        int d = Math.max(1, Math.min(days, MAX_HISTORY_DAYS));
+        OffsetDateTime from = OffsetDateTime.now(ZoneOffset.UTC).minusDays(d);
+        OffsetDateTime before = jdbc.queryForObject(
+                "SELECT max(captured_at) FROM market_snapshots WHERE base_id = ? AND captured_at < ?",
+                OffsetDateTime.class, baseId, from);
+        List<long[]> rows = new ArrayList<>(jdbc.query("""
+                WITH w AS (
+                    SELECT snapshot_id, item_code, best_ask, best_bid, ask_volume_kg, bid_volume_kg,
+                           lag(snapshot_id) OVER item_order AS prev_id,
+                           lag(best_ask) OVER item_order AS prev_ask,
+                           lag(best_bid) OVER item_order AS prev_bid,
+                           lag(ask_volume_kg) OVER item_order AS prev_ask_volume,
+                           lag(bid_volume_kg) OVER item_order AS prev_bid_volume
+                      FROM market_prices
+                     WHERE base_id = ? AND captured_at >= ?
+                    WINDOW item_order AS (PARTITION BY item_code ORDER BY captured_at, snapshot_id)
+                ), c AS (
+                    SELECT snapshot_id, item_code,
+                           prev_id IS NULL OR best_ask IS DISTINCT FROM prev_ask
+                               OR best_bid IS DISTINCT FROM prev_bid AS price_changed,
+                           ask_volume_kg IS DISTINCT FROM prev_ask_volume
+                               OR bid_volume_kg IS DISTINCT FROM prev_bid_volume AS volume_changed
+                      FROM w
+                )
+                SELECT s.id, s.captured_at, s.source, count(c.item_code) AS items,
+                       count(c.item_code) FILTER (WHERE c.price_changed) AS changed,
+                       count(c.item_code) FILTER (WHERE NOT c.price_changed AND c.volume_changed) AS volumes
+                  FROM market_snapshots s
+                  LEFT JOIN c ON c.snapshot_id = s.id
+                 WHERE s.base_id = ? AND s.captured_at >= ?
+                 GROUP BY s.id, s.captured_at, s.source
+                 ORDER BY s.captured_at DESC, s.id DESC
+                 LIMIT ?
+                """, (rs, i) -> new long[]{
+                rs.getLong("id"),
+                rs.getObject("captured_at", OffsetDateTime.class).toInstant().toEpochMilli(),
+                rs.getLong("items"),
+                rs.getLong("changed"),
+                MarketSnapshot.SOURCE_SCREENSHOT.equals(rs.getString("source")) ? 1 : 0,
+                rs.getLong("volumes")},
+                baseId, before != null ? before : from, baseId, from, MAX_TIMELINE + 1));
+        boolean truncated = rows.size() > MAX_TIMELINE;
+        if (truncated) {
+            rows.remove(rows.size() - 1);
+        }
+        Collections.reverse(rows);
+        return new MarketTimelineDto(baseId, from.toInstant(), truncated, rows);
+    }
+
+    /** Snapshot narxlari va order kitobi; {@code seenAt} — chaqiruvchi hisoblagani. */
+    private MarketLatestDto view(MarketBaseDto baseDto, MarketSnapshot snap, Instant seenAt) {
+        String baseId = baseDto.id();
         Map<String, List<MarketOrderDto>> asks = new HashMap<>();
         Map<String, List<MarketOrderDto>> bids = new HashMap<>();
         jdbc.query("SELECT item_code, side, price, amount_kg, owner, npc FROM market_orders "

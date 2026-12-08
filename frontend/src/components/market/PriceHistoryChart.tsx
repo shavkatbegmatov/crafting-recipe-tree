@@ -34,6 +34,10 @@ interface Props {
   ariaLabel: string
   dimmed?: boolean
   height?: number
+  /** Ko'rilayotgan snapshot vaqti (unix ms) — vertikal chiziq bilan belgilanadi. */
+  marker?: number | null
+  /** Grafikni bosish — shu nuqtadagi snapshotni ochish (unix ms). */
+  onPick?: (t: number) => void
 }
 
 /**
@@ -42,7 +46,7 @@ interface Props {
  * ikkala seriya qiymati tooltipda ko'rsatiladi.
  */
 export default function PriceHistoryChart({
-  points, locale, askLabel, bidLabel, screenshotLabel, clippedNote, ariaLabel, dimmed, height = 240,
+  points, locale, askLabel, bidLabel, screenshotLabel, clippedNote, ariaLabel, dimmed, height = 240, marker, onPick,
 }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
@@ -126,8 +130,13 @@ export default function PriceHistoryChart({
       prevDay = day
     }
 
-    return { x, y, xs, yTicks, paths, xTicks, clipped: dom.clipped, compact: yMax >= 10_000 }
+    return { x, y, xs, times, tMin, tMax, yTicks, paths, xTicks, clipped: dom.clipped, compact: yMax >= 10_000 }
   }, [points, plotW, plotH, locale])
+
+  const markerX = geo && marker != null && marker >= geo.tMin && marker <= geo.tMax ? geo.x(marker) : null
+  const pick = () => {
+    if (onPick && geo && hover != null) onPick(geo.times[hover])
+  }
 
   const hovered = hover != null && geo ? points[hover] : null
   const dateTimeFmt = useMemo(
@@ -149,6 +158,9 @@ export default function PriceHistoryChart({
       setHover(Math.max(0, Math.min(points.length - 1, cur + (e.key === 'ArrowLeft' ? -1 : 1))))
     } else if (e.key === 'Escape') {
       setHover(null)
+    } else if (e.key === 'Enter' && onPick) {
+      e.preventDefault()
+      pick()
     }
   }
 
@@ -186,7 +198,9 @@ export default function PriceHistoryChart({
             role="img"
             aria-label={ariaLabel}
             tabIndex={0}
-            className="block outline-none focus-visible:ring-1 focus-visible:ring-dark-gold/50 rounded"
+            className={`block outline-none focus-visible:ring-1 focus-visible:ring-dark-gold/50 rounded ${
+              onPick ? 'cursor-pointer' : ''}`}
+            onClick={onPick ? pick : undefined}
             onPointerMove={onPointerMove}
             onPointerLeave={() => setHover(null)}
             onFocus={() => setHover(points.length - 1)}
@@ -223,6 +237,20 @@ export default function PriceHistoryChart({
                 {label}
               </text>
             ))}
+
+            {/* Ko'rilayotgan snapshot */}
+            {markerX != null && (
+              <line
+                data-testid="chart-snapshot-marker"
+                x1={markerX}
+                x2={markerX}
+                y1={MARGIN.top}
+                y2={MARGIN.top + plotH}
+                stroke="#e8c474"
+                strokeWidth={1.5}
+                strokeDasharray="4 3"
+              />
+            )}
 
             {/* Seriyalar */}
             <g clipPath="url(#market-plot-clip)">
