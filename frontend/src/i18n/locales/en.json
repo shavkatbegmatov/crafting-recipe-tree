@@ -1136,7 +1136,6 @@
     "onlyProfitable": "Profitable only",
     "allHubsHint": "For each item — the hub with the highest profit",
     "summary": "Recipes: {{count}} · priced: {{priced}} · profitable: {{profitable}}",
-    "hubsSummary": "Hubs: {{hubs}} (stale: {{stale}})",
     "colCost": "Cost",
     "colSell": "Sell price",
     "colProfit": "Profit",
@@ -1166,7 +1165,28 @@
     "openItem": "Item page",
     "openMarket": "View on market",
     "footnote": "Prices come from the latest snapshot of the selected hub. Order volumes are not taken into account: larger amounts may trade at different prices.",
-    "footnoteAll": "For each item the most profitable hub is chosen: ingredients are bought and the product is sold in the same hub; transport between hubs is not counted (see Trade routes). Order volumes are not taken into account."
+    "footnoteAll": "For each item the most profitable hub is chosen: ingredients are bought and the product is sold in the same hub; transport between hubs is not counted (see Trade routes). Order volumes are not taken into account.",
+    "age": {
+      "now": "just now",
+      "min": "{{n}}m",
+      "hour": "{{n}}h",
+      "day": "{{n}}d"
+    },
+    "hubChipHint": "Prices captured: {{time}}",
+    "hubChipStale": "Prices captured: {{time}} — older than {{hours}}h, orders may have changed",
+    "freshOnly": "Fresh only",
+    "freshOnlyHint": "Count only hubs whose prices were captured within the last {{hours}}h",
+    "hideSuspicious": "Hide doubtful",
+    "hideSuspiciousHint": "Hide items whose sell and buy prices differ more than {{ratio}}×: hardly anyone will pay such a price",
+    "freshSummary": "Fresh data (under {{hours}}h): {{fresh}} of {{hubs}} hubs",
+    "newest": "last update {{ago}}",
+    "staleData": "data older than {{hours}}h, orders may have changed",
+    "colChange": "24h",
+    "changeHint": "How the sell price changed over roughly 24 hours",
+    "volumeAskHint": "How much others have listed for sale (all orders) — your competition when selling by order",
+    "volumeBidHint": "How much buyers want (all buy orders) — this much can be sold instantly",
+    "noFresh": "No hubs with fresh prices (under {{hours}}h). Open the market in the game with the recorder running, or turn off “Fresh only”.",
+    "autoRefresh": "The page pulls new prices every minute — they arrive when the recorder sends a market snapshot from the game."
   },
   "trade": {
     "menuLink": "Trade",

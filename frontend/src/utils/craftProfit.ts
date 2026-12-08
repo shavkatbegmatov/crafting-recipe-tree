@@ -18,6 +18,9 @@ export interface MarketQuote {
   bid: number | null
   askVolume: number | null
   bidVolume: number | null
+  /** ~24 soat oldingi narxlar (market bergan) — o'zgarishni ko'rsatish uchun */
+  prevAsk?: number | null
+  prevBid?: number | null
 }
 
 export interface ProfitItem {
@@ -51,6 +54,8 @@ export interface ProfitRow {
   sell: number | null
   /** Sotish tomonidagi hajm (ask — sotuvda, bid — xaridga) */
   sellVolume: number | null
+  /** Sotish narxining ~24 soatlik o'zgarishi, %; tarix bo'lmasa null */
+  sellChange: number | null
   profit: number | null
   /** Foyda tannarxga nisbatan, % */
   margin: number | null
@@ -108,7 +113,10 @@ export function buildProfitItems(
       craftTimeSeconds: r?.craftTimeSeconds ?? 0,
       ingredients: r?.ingredients ?? [],
       quote: m
-        ? { ask: m.bestAsk, bid: m.bestBid, askVolume: m.askVolumeKg, bidVolume: m.bidVolumeKg }
+        ? {
+          ask: m.bestAsk, bid: m.bestBid, askVolume: m.askVolumeKg, bidVolume: m.bidVolumeKg,
+          prevAsk: m.prevAsk, prevBid: m.prevBid,
+        }
         : null,
     }
   })
@@ -183,6 +191,8 @@ export function profitRows(items: ProfitItem[], costs: Map<number, ItemCost>, se
       const craft = c?.craft ?? null
       const sell = sidePrice(it.quote, sellSide)
       const sellVolume = it.quote ? (sellSide === 'ask' ? it.quote.askVolume : it.quote.bidVolume) : null
+      const prevSell = it.quote ? (sellSide === 'ask' ? it.quote.prevAsk : it.quote.prevBid) ?? null : null
+      const sellChange = sell != null && prevSell != null && prevSell > 0 ? ((sell - prevSell) / prevSell) * 100 : null
       const profit = craft != null && sell != null ? sell - craft : null
       const craftSeconds = c?.craftSeconds ?? 0
       const ask = sidePrice(it.quote, 'ask')
@@ -192,6 +202,7 @@ export function profitRows(items: ProfitItem[], costs: Map<number, ItemCost>, se
         craft,
         sell,
         sellVolume,
+        sellChange,
         profit,
         margin: profit != null && craft != null && craft > 0 ? (profit / craft) * 100 : null,
         perHour: profit != null && craftSeconds > 0 ? (profit / craftSeconds) * 3600 : null,

@@ -13,18 +13,20 @@ vi.mock('../contexts/AuthContext', () => ({
   useAuth: () => ({ user: { id: 1 }, layoutWidth: 'CENTERED' }),
 }))
 
-const price = (code: string, ask: number | null, bid: number | null) => ({
-  code, itemId: null, bestAsk: ask, bestBid: bid, askVolumeKg: 100, bidVolumeKg: 100,
+const price = (code: string, ask: number | null, bid: number | null, prevAsk: number | null = null) => ({
+  code, itemId: null, bestAsk: ask, bestBid: bid, askVolumeKg: 100, bidVolumeKg: 40, prevAsk, prevBid: null,
 })
 
 // Марекс — yangi narxlar; Korda — 10 soat oldingi (eskirgan), lekin blok u yerda qimmat
 const BOOKS: Record<string, ReturnType<typeof price>[]> = {
-  mareks: [price('Alumite', 2.5, 2), price('Block', 9, 7)],
+  mareks: [price('Alumite', 2.5, 2), price('Block', 9, 7, 10)],
   korda: [price('Alumite', 3, 2.5), price('Block', 20, 15)],
 }
+const NOW = new Date().toISOString()
+const OLD = new Date(Date.now() - 10 * 3600_000).toISOString()
 const HUBS = [
-  { id: 'mareks', name: 'Mareks', capturedAt: new Date().toISOString() },
-  { id: 'korda', name: 'Korda', capturedAt: new Date(Date.now() - 10 * 3600_000).toISOString() },
+  { id: 'mareks', name: 'Mareks', capturedAt: NOW, lastCapturedAt: NOW },
+  { id: 'korda', name: 'Korda', capturedAt: OLD, lastCapturedAt: OLD },
 ]
 
 // vi.mock yuqoriga ko'tariladi — HUBS/BOOKS faqat chaqiruv paytida o'qiladi
@@ -118,7 +120,10 @@ describe('ProfitPage — barcha hablar', () => {
     expect(hubCell.querySelector('button')!.className).toContain('text-amber-400')
     expect(block.textContent).toContain(p(6))
     expect(block.textContent).toContain(p(20))
-    expect(text()).toContain('Hubs: 2 (stale: 1)')
+    expect(text()).toContain('Fresh data (under 6h): 1 of 2 hubs')
+    expect(text()).toContain('last update')
+    // Hab yonida narxlar yoshi
+    expect(hubCell.querySelector('[data-testid="hub-age"]')!.textContent).toBe('10h')
     expect(text()).toContain('most profitable hub is chosen')
   })
 
@@ -138,7 +143,7 @@ describe('ProfitPage — barcha hablar', () => {
     act(() => hubButton.click())
     expect(headers()).not.toContain('Best hub')
     const active = [...host.querySelectorAll('button[aria-pressed="true"]')].map((b) => b.textContent)
-    expect(active).toContain('Korda')
+    expect(active.some((a) => a?.startsWith('Korda'))).toBe(true)
     expect(active).not.toContain('All hubs')
     expect(row('Block').textContent).toContain(p(20))
   })
@@ -149,6 +154,56 @@ describe('ProfitPage — barcha hablar', () => {
     expect(row('Block').textContent).toContain(p(5))
     expect(row('Block').textContent).toContain(p(9))
     expect(text()).toContain('latest snapshot of the selected hub')
+  })
+
+  it("hab tugmalarida narxlar yoshi: eskirgani sariq va izohli", () => {
+    render()
+    const chip = (name: string) =>
+      [...host.querySelectorAll('button[aria-pressed]')].find((b) => b.textContent?.startsWith(name))!
+    expect(chip('Mareks').textContent).toBe('Mareksjust now')
+    expect(chip('Korda').textContent).toBe('Korda10h')
+    expect(chip('Korda').querySelector('.text-amber-400')).not.toBeNull()
+    expect(chip('Korda').getAttribute('title')).toContain('older than 6h')
+  })
+
+  it("«Только свежие»: eskirgan hab hisobga olinmaydi; sutkalik o'zgarish va hajm ustunlari", () => {
+    render('/profit?fresh=1')
+    const block = row('Block')
+    const hubCell = block.querySelectorAll('td')[1]
+    expect(hubCell.textContent).toContain('Mareks')
+    expect(hubCell.textContent).not.toContain('+1')
+    // Марекс: 10 → 9 (−10%), sotuvda 100 kg
+    expect(headers()).toEqual(expect.arrayContaining(['24h', 'For sale']))
+    expect(block.textContent).toContain('-10%')
+    expect(block.textContent).toContain('100 kg')
+  })
+
+  it("hech bir hab yangi bo'lmasa — tushuntirish", () => {
+    const saved = HUBS[0].capturedAt
+    HUBS[0].capturedAt = OLD
+    try {
+      render('/profit?fresh=1')
+      expect(text()).toContain('No hubs with fresh prices (under 6h)')
+    } finally {
+      HUBS[0].capturedAt = saved
+    }
+  })
+
+  it("«Без сомнительных»: sotish va xarid narxi juda farq qiladigan qator yashiriladi", () => {
+    const saved = BOOKS.korda
+    BOOKS.korda = [price('Alumite', 3, 2.5), price('Block', 20, 1)] // 20 / 1 = ×20
+    try {
+      render()
+      expect(row('Block')).toBeDefined()
+      // MemoryRouter manzilni faqat mount paytida oladi — yangi root bilan
+      act(() => root.unmount())
+      root = createRoot(host)
+      render('/profit?sure=1')
+      // Kordadagi narx shubhali — eng foydali qator yashirildi
+      expect(row('Block')).toBeUndefined()
+    } finally {
+      BOOKS.korda = saved
+    }
   })
 
   it('o\'yinda hali chiqmagan item belgilanadi', () => {
