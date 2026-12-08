@@ -1136,6 +1136,7 @@
     "onlyProfitable": "Profitable only",
     "allHubsHint": "For each item — the hub with the highest profit",
     "summary": "Recipes: {{count}} · priced: {{priced}} · profitable: {{profitable}}",
+    "hiddenSuspicious": "doubtful hidden: {{count}}",
     "colCost": "Cost",
     "colSell": "Sell price",
     "colProfit": "Profit",

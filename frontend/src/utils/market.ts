@@ -158,11 +158,13 @@ export function relativeTime(iso: string, locale: string, now = Date.now()): str
  * 1 daqiqadan kam — `now`.
  */
 export function ageParts(iso: string, now = Date.now()): { unit: 'now' | 'min' | 'hour' | 'day'; n: number } {
-  const sec = Math.max(0, (now - Date.parse(iso)) / 1000)
+  // relativeTime bilan bir xil chegara va yaxlitlash — yonma-yon "2 ч" va "2 часа назад" chiqsin,
+  // "1 ч" va "2 часа назад" emas
+  const sec = Math.max(0, Math.round((now - Date.parse(iso)) / 1000))
   if (sec < 60) return { unit: 'now', n: 0 }
-  if (sec < 3600) return { unit: 'min', n: Math.floor(sec / 60) }
-  if (sec < 86400) return { unit: 'hour', n: Math.floor(sec / 3600) }
-  return { unit: 'day', n: Math.floor(sec / 86400) }
+  if (sec < 3600) return { unit: 'min', n: Math.round(sec / 60) }
+  if (sec < 86400) return { unit: 'hour', n: Math.round(sec / 3600) }
+  return { unit: 'day', n: Math.round(sec / 86400) }
 }
 
 /** Musbat son yoki null (bo'sh / noto'g'ri kiritilgan). Bo'shliq va vergul ham qabul qilinadi. */

@@ -1136,6 +1136,7 @@
     "onlyProfitable": "Фақат фойдали",
     "allHubsHint": "Ҳар предмет учун энг катта фойда берадиган хаб",
     "summary": "Рецептлар: {{count}} · нархи маълум: {{priced}} · фойдали: {{profitable}}",
+    "hiddenSuspicious": "шубҳалилар яширилди: {{count}}",
     "colCost": "Таннарх",
     "colSell": "Сотиш нархи",
     "colProfit": "Фойда",

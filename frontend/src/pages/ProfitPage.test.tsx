@@ -195,12 +195,15 @@ describe('ProfitPage — barcha hablar', () => {
     try {
       render()
       expect(row('Block')).toBeDefined()
+      expect(text()).not.toContain('doubtful hidden')
       // MemoryRouter manzilni faqat mount paytida oladi — yangi root bilan
       act(() => root.unmount())
       root = createRoot(host)
       render('/profit?sure=1')
       // Kordadagi narx shubhali — eng foydali qator yashirildi
       expect(row('Block')).toBeUndefined()
+      // Sanoqlar butun ro'yxat bo'yicha qoladi, nechtasi yashirilgani alohida aytiladi
+      expect(text()).toContain('doubtful hidden: 1')
     } finally {
       BOOKS.korda = saved
     }
