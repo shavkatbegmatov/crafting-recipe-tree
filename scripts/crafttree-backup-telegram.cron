@@ -1,0 +1,5 @@
+# Crafttree: Coolify 03:30 da bazaning backup'ini oladi, 03:45 da shifrlangan nusxasi
+# Telegram'ga yuboriladi. Server vaqti Asia/Tashkent. O'rnatish: docs/backups.md
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+45 3 * * * root /usr/local/bin/crafttree-backup-telegram >> /var/log/crafttree-backup-telegram.log 2>&1
