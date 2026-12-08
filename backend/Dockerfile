@@ -16,6 +16,11 @@ WORKDIR /app
 # BuildKit cache mount (--mount=type=cache) ATAYLAB ishlatilmaydi: mount ichidagi
 # fayllar qatlamga kirmaydi, GHA keshi esa faqat qatlamlarni saqlaydi — CI'da har
 # safar yangi builder ko'tariladi va mount bo'sh bo'lib qolardi.
+#
+# pom.xml o'zgarganda bu qatlam baribir noldan yuklanadi. Shunda 429 build'ni yiqitmasin
+# deb .mvn/maven.config Maven'ga uzoqroq kutib ko'proq qayta urinishni aytadi
+# (CI'dagi `mvn test` ham shu faylni o'qiydi).
+COPY .mvn ./.mvn
 COPY pom.xml .
 RUN mvn -B -q package -DskipTests -Dspring-boot.repackage.skip=true && rm -rf target
 

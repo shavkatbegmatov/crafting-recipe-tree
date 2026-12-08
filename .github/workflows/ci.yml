@@ -48,7 +48,17 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-          cache: maven
+      # Maven keshi restore-keys bilan: pom.xml o'zgarsa ham oldingi kesh tiklanadi va
+      # Central'dan faqat yangi bog'liqliklar yuklanadi. setup-java'ning `cache: maven`
+      # restore-keys'ni qo'llamaydi — pom har o'zgarganda (va setup-java versiyasi kesh
+      # kalitini o'zgartirganda) butun ~/.m2 qaytadan yuklanib, yuzlab so'rov Central'ning
+      # rate-limit'iga (HTTP 429) urilardi. Qayta urinish sozlamasi: backend/.mvn/maven.config
+      - uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ hashFiles('backend/pom.xml') }}
+          restore-keys: |
+            maven-${{ runner.os }}-
       - run: mvn clean test -q
 
   # ── CI: E2E smoke (Playwright) ──
