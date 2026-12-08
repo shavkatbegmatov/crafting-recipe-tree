@@ -7,6 +7,7 @@ import { useLocalizedField } from '../../hooks/useLanguage'
 import { useMarketHubs } from '../../hooks/useMarket'
 import { useDeletePriceAlert, usePriceAlerts } from '../../hooks/usePriceAlerts'
 import ItemImageIcon from '../ui/ItemImageIcon'
+import TelegramConnect from './TelegramConnect'
 import { formatPrice, humanizeCode, intlLocale, relativeTime } from '../../utils/market'
 import { alertKey, alertNow } from '../../utils/priceAlerts'
 import { hubLabel } from '../../utils/trade'
@@ -45,6 +46,7 @@ export default function MyPriceAlerts() {
           {t('priceAlerts.myTitle')}
         </h2>
         <p className="text-[11px] text-skin-muted mt-0.5">{t('priceAlerts.mySubtitle')}</p>
+        <TelegramConnect className="mt-2" />
       </div>
       <div className="overflow-x-auto px-4 pb-3">
         <table className="w-full text-xs">

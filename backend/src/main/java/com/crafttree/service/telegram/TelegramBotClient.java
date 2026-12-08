@@ -1,0 +1,185 @@
+package com.crafttree.service.telegram;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.time.Duration;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Telegram Bot API bilan HTTP aloqa ({@code @erz_online_uz_bot}).
+ * <p>
+ * Token bo'lmasa ({@code TELEGRAM_BOT_TOKEN} berilmagan — lokal dev) funksiya o'chiq:
+ * {@link #isEnabled()} false, hech qanday so'rov yuborilmaydi.
+ * <p>
+ * <b>Token logga tushmasligi shart:</b> u so'rov URL'ida bo'ladi, HTTP xatolari esa URL'ni
+ * matnga qo'shadi — shuning uchun barcha xatolar {@link #redact} orqali yoziladi.
+ */
+@Slf4j
+@Component
+public class TelegramBotClient {
+
+    /** Xabar yuborish natijasi. BLOCKED — foydalanuvchi botni bloklagan yoki chat yo'q (403/400). */
+    public enum SendResult { OK, BLOCKED, FAILED }
+
+    /** 429 da Telegram aytgan kutish shundan uzun bo'lsa — qayta urinmaymiz. */
+    static final int MAX_RETRY_AFTER_SECONDS = 30;
+
+    private final String token;
+    private final ObjectMapper json;
+    private final RestClient client;
+
+    public TelegramBotClient(@Value("${app.telegram.bot-token:}") String token,
+                             @Value("${app.telegram.api-url:https://api.telegram.org}") String apiUrl,
+                             ObjectMapper json) {
+        this.token = token == null ? "" : token.trim();
+        this.json = json;
+        if (this.token.isEmpty()) {
+            this.client = null;
+            return;
+        }
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(Duration.ofSeconds(5));
+        factory.setReadTimeout(Duration.ofSeconds(20));
+        this.client = RestClient.builder()
+                .baseUrl(apiUrl.replaceAll("/+$", "") + "/bot" + this.token)
+                .requestFactory(factory)
+                .build();
+    }
+
+    public boolean isEnabled() {
+        return client != null;
+    }
+
+    /**
+     * Webhook so'rovlari haqiqatan Telegram'dan kelganini tekshirish uchun maxfiy kalit
+     * ({@code X-Telegram-Bot-Api-Secret-Token}). Tokendan HMAC bilan hosil qilinadi — alohida
+     * env o'zgaruvchisi shart emas, token almashsa kalit ham almashadi.
+     */
+    public String webhookSecret() {
+        if (!isEnabled()) {
+            return null;
+        }
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(token.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            return HexFormat.of().formatHex(mac.doFinal("crafttree-telegram-webhook".getBytes(StandardCharsets.UTF_8)));
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Botning username'i ({@code getMe}) — ulash havolasi uchun. */
+    public Optional<String> getMeUsername() {
+        Response r = call("getMe", json.createObjectNode());
+        return r.ok() ? Optional.ofNullable(r.body().path("result").path("username").asText(null)) : Optional.empty();
+    }
+
+    /** Webhook'ni o'rnatadi: Telegram faqat shaxsiy xabarlarni (message) shu manzilga yuboradi. */
+    public boolean setWebhook(String url, String secret) {
+        ObjectNode body = json.createObjectNode();
+        body.put("url", url);
+        body.put("secret_token", secret);
+        body.set("allowed_updates", json.valueToTree(List.of("message")));
+        Response r = call("setWebhook", body);
+        if (!r.ok()) {
+            log.warn("Telegram setWebhook muvaffaqiyatsiz: {}", r.describe());
+        }
+        return r.ok();
+    }
+
+    /** HTML formatdagi xabar. 429 bo'lsa Telegram aytgan vaqtni kutib bir marta qayta uradi. */
+    public SendResult sendMessage(long chatId, String html) {
+        ObjectNode body = json.createObjectNode();
+        body.put("chat_id", chatId);
+        body.put("text", html);
+        body.put("parse_mode", "HTML");
+        body.set("link_preview_options", json.createObjectNode().put("is_disabled", true));
+
+        Response r = call("sendMessage", body);
+        if (r.status() == 429) {
+            int wait = r.body().path("parameters").path("retry_after").asInt(1);
+            if (wait <= MAX_RETRY_AFTER_SECONDS) {
+                sleep(Duration.ofSeconds(Math.max(wait, 1)));
+                r = call("sendMessage", body);
+            }
+        }
+        if (r.ok()) {
+            return SendResult.OK;
+        }
+        // 403: bot bloklangan / foydalanuvchi o'chirilgan; 400 "chat not found" — chat endi yo'q
+        if (r.status() == 403 || (r.status() == 400 && r.describe().contains("chat not found"))) {
+            return SendResult.BLOCKED;
+        }
+        log.warn("Telegram sendMessage muvaffaqiyatsiz: {}", r.describe());
+        return SendResult.FAILED;
+    }
+
+    // ------------------------------------------------------------------ ichki
+
+    /** Bot API javobi: HTTP holati va JSON tanasi (tarmoq xatosida status 0). */
+    record Response(int status, JsonNode body) {
+        boolean ok() {
+            return status == 200 && body.path("ok").asBoolean(false);
+        }
+
+        String describe() {
+            return status + " " + body.path("description").asText("");
+        }
+    }
+
+    Response call(String method, JsonNode body) {
+        if (!isEnabled()) {
+            return new Response(0, json.createObjectNode());
+        }
+        try {
+            // Baytlar bilan — Content-Length aniq bo'ladi (JsonNode'ni to'g'ridan-to'g'ri berilsa
+            // HttpURLConnection chunked yuboradi; ba'zi proksi/serverlar tanani o'qimaydi)
+            byte[] payload = json.writeValueAsBytes(body);
+            return client.post()
+                    .uri("/" + method)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .contentLength(payload.length)
+                    .body(payload)
+                    .exchange((req, res) -> {
+                        JsonNode parsed;
+                        try {
+                            parsed = json.readTree(res.getBody());
+                        } catch (Exception e) {
+                            parsed = json.createObjectNode();
+                        }
+                        return new Response(res.getStatusCode().value(), parsed == null ? json.createObjectNode() : parsed);
+                    });
+        } catch (RuntimeException | JsonProcessingException e) {
+            log.warn("Telegram {} so'rovi yiqildi: {}", method, redact(e.toString()));
+            return new Response(0, json.createObjectNode());
+        }
+    }
+
+    /** Matndan bot tokenini olib tashlaydi (xato xabarlarida URL bilan birga keladi). */
+    String redact(String text) {
+        return text == null || token.isEmpty() ? text : text.replace(token, "***");
+    }
+
+    private static void sleep(Duration d) {
+        try {
+            Thread.sleep(d.toMillis());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+}

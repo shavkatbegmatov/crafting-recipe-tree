@@ -1447,5 +1447,19 @@
     "hint": "So'nggi o'zgarishlarni ko'rish uchun sahifani yangilang",
     "reload": "Yangilash",
     "later": "Keyinroq eslatish"
+  },
+  "telegram": {
+    "connect": "Telegram'ni ulash",
+    "connectHint": "Narx bildirishnomalari Telegram'ga ham keladi.",
+    "waiting": "Telegram'da botni oching va «Start» tugmasini bosing. Havola 15 daqiqa amal qiladi.",
+    "openTelegram": "Telegram'ni ochish",
+    "linked": "Telegram ulangan",
+    "linkedToast": "Telegram ulandi — narx bildirishnomalari u yerga ham keladi",
+    "disconnect": "Uzish",
+    "disconnected": "Telegram uzildi",
+    "test": "Sinov xabari",
+    "testSent": "Xabar yuborildi — Telegram'ni tekshiring",
+    "error": "Telegram bilan bog'lanib bo'lmadi. Keyinroq urinib ko'ring.",
+    "blocked": "Bot Telegram'da bloklangan — qaytadan ulang"
   }
 }

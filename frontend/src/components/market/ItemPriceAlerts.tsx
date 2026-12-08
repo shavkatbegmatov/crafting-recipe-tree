@@ -8,6 +8,7 @@ import type { HubQuote } from '../../utils/itemMarket'
 import { formatPrice, parseAmount, relativeTime } from '../../utils/market'
 import { alertKey, alertNow, defaultDirection } from '../../utils/priceAlerts'
 import { hubLabel, type HubBook } from '../../utils/trade'
+import TelegramConnect from './TelegramConnect'
 
 const fieldCls =
   'bg-dark-bg border border-dark-border rounded px-2 py-1 text-xs text-skin-base focus:outline-none focus:border-dark-gold/50'
@@ -181,6 +182,9 @@ export default function ItemPriceAlerts({ code, quotes, hubs, priceUnit, locale 
           <p className="basis-full text-[10px] text-skin-dark">{t('priceAlerts.howItWorks')}</p>
         </form>
       )}
+
+      {/* Bildirishnoma Telegram'ga ham — shart bor yoki qo'shilayotgan bo'lsa */}
+      {(open || mine.length > 0) && <TelegramConnect compact className="mt-2" />}
     </div>
   )
 }

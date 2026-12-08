@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   create: vi.fn(),
   remove: vi.fn(),
 }))
+vi.mock('./TelegramConnect', () => ({ default: () => null }))
 vi.mock('../../hooks/usePriceAlerts', () => ({
   usePriceAlerts: () => ({ data: state.alerts }),
   useCreatePriceAlert: () => ({ mutate: state.create, reset: vi.fn(), isPending: false, isError: false, error: null }),

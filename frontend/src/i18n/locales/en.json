@@ -1447,5 +1447,19 @@
     "hint": "Reload the page to get the latest changes",
     "reload": "Reload",
     "later": "Remind me later"
+  },
+  "telegram": {
+    "connect": "Connect Telegram",
+    "connectHint": "Get price alerts in Telegram too.",
+    "waiting": "Open the bot in Telegram and press “Start”. The link is valid for 15 minutes.",
+    "openTelegram": "Open Telegram",
+    "linked": "Telegram connected",
+    "linkedToast": "Telegram connected — price alerts will be sent there too",
+    "disconnect": "Disconnect",
+    "disconnected": "Telegram disconnected",
+    "test": "Test message",
+    "testSent": "Sent — check Telegram",
+    "error": "Couldn't reach Telegram. Try again later.",
+    "blocked": "The bot is blocked in Telegram — connect again"
   }
 }

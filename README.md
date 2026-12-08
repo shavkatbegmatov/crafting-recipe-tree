@@ -236,6 +236,10 @@ pre-restore safety copy is kept.
 | `REMBG_TIMEOUT_SECONDS` | Read timeout for that service | `120` |
 | `BACKUP_DIR` | Where database backups are written. Must stay outside `uploads/` — that path is publicly served. | `backups` |
 | `PG_BIN_DIR` | Directory holding `pg_dump`/`pg_restore` when they are not on `PATH` (e.g. local Windows dev). | empty (use `PATH`) |
+| `TELEGRAM_BOT_TOKEN` | Bot token (@erz_online_uz_bot, from BotFather) for price-alert notifications in Telegram. Empty disables the feature — the "Connect Telegram" block is hidden. Never commit it. | empty |
+| `TELEGRAM_WEBHOOK_URL` | Public HTTPS URL Telegram posts updates to (`/start`, `/stop`). Set on startup via `setWebhook`; the secret header is derived from the token. Empty — no webhook (local dev). | empty (dev), `https://api.erz-online.uz/api/telegram/webhook` (prod) |
+| `TELEGRAM_API_URL` | Bot API base URL (tests point it at a mock). | `https://api.telegram.org` |
+| `APP_PUBLIC_URL` | Public site URL used for links inside Telegram messages. Empty — messages without a link. | empty (dev), `https://erz-online.uz` (prod) |
 
 ### Frontend (build-time)
 

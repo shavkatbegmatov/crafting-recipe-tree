@@ -7,6 +7,7 @@ import com.crafttree.entity.Role;
 import com.crafttree.entity.User;
 import com.crafttree.repository.NotificationRepository;
 import com.crafttree.repository.UserRepository;
+import com.crafttree.service.telegram.TelegramService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -31,6 +32,7 @@ public class NotificationService {
     private final NotificationRepository notificationRepository;
     private final UserRepository userRepository;
     private final SimpMessagingTemplate messaging;
+    private final TelegramService telegramService;
 
     // ── Yaratish / yetkazish ──
 
@@ -52,6 +54,8 @@ public class NotificationService {
                 .build();
         notificationRepository.save(n);
         messaging.convertAndSendToUser(recipient.getUsername(), USER_QUEUE, NotificationDto.from(n));
+        // Akkauntga Telegram ulangan bo'lsa — u yerga ham (commit'dan keyin, alohida oqimda)
+        telegramService.onNotification(recipient, n);
     }
 
     /** Barcha super-adminlarga bir xil bildirishnoma (masalan, yangi ariza keldi). */
