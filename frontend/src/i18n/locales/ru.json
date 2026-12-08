@@ -1447,5 +1447,19 @@
     "hint": "Обновите страницу, чтобы увидеть последние изменения",
     "reload": "Обновить",
     "later": "Напомнить позже"
+  },
+  "telegram": {
+    "connect": "Подключить Telegram",
+    "connectHint": "Уведомления о ценах будут приходить и в Telegram.",
+    "waiting": "Откройте бота в Telegram и нажмите «Start». Ссылка действует 15 минут.",
+    "openTelegram": "Открыть Telegram",
+    "linked": "Telegram подключён",
+    "linkedToast": "Telegram подключён — уведомления о ценах будут приходить и туда",
+    "disconnect": "Отключить",
+    "disconnected": "Telegram отключён",
+    "test": "Тестовое сообщение",
+    "testSent": "Сообщение отправлено — проверьте Telegram",
+    "error": "Не удалось связаться с Telegram. Попробуйте позже.",
+    "blocked": "Бот заблокирован в Telegram — подключите заново"
   }
 }

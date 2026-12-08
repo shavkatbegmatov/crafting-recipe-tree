@@ -1,0 +1,387 @@
+package com.crafttree.service.telegram;
+
+import com.crafttree.dto.TelegramLinkDto;
+import com.crafttree.dto.TelegramStatusDto;
+import com.crafttree.entity.Notification;
+import com.crafttree.entity.NotificationType;
+import com.crafttree.entity.TelegramLink;
+import com.crafttree.entity.TelegramLinkToken;
+import com.crafttree.entity.User;
+import com.crafttree.repository.TelegramLinkRepository;
+import com.crafttree.repository.TelegramLinkTokenRepository;
+import com.crafttree.repository.UserRepository;
+import com.fasterxml.jackson.databind.JsonNode;
+import jakarta.annotation.PreDestroy;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.Base64;
+import java.util.HexFormat;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
+
+import static com.crafttree.service.telegram.TelegramTexts.esc;
+import static com.crafttree.service.telegram.TelegramTexts.text;
+
+/**
+ * Telegram orqali bildirishnomalar: akkauntni chatga ulash, bot buyruqlari (webhook) va
+ * bildirishnomalarni chatga yuborish.
+ * <p>
+ * <b>Ulash:</b> saytda bir martalik havola ({@code t.me/<bot>?start=<token>}) olinadi, foydalanuvchi
+ * botda Start bosadi — Telegram {@code /start <token>} ni webhook'ga yuboradi va chat akkauntga
+ * bog'lanadi. Token 15 daqiqa amal qiladi va bir marta ishlatiladi.
+ * <p>
+ * <b>Yuborish:</b> Telegram'ga so'rovlar alohida oqimda, tranzaksiya commit bo'lgandan keyin
+ * ketadi — snapshot qabul qilish yoki webhook javobi Telegram'ni kutib qolmaydi. Foydalanuvchi
+ * botni bloklasa, bog'lanish o'zi o'chiriladi.
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class TelegramService {
+
+    static final Duration LINK_TTL = Duration.ofMinutes(15);
+    private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9_-]{16,64}");
+    private static final SecureRandom RANDOM = new SecureRandom();
+
+    private final TelegramBotClient bot;
+    private final TelegramLinkRepository links;
+    private final TelegramLinkTokenRepository tokens;
+    private final UserRepository users;
+
+    /** Telegram yangilanishlarni yuboradigan ochiq HTTPS manzil. Bo'sh — webhook o'rnatilmaydi. */
+    @Value("${app.telegram.webhook-url:}")
+    private String webhookUrl;
+
+    /** Saytning ochiq manzili — xabarlardagi havolalar uchun. Bo'sh — havolasiz. */
+    @Value("${app.public-url:}")
+    private String publicUrl;
+
+    private volatile String botUsername;
+    private Executor executor = newSender();
+
+    // ------------------------------------------------------------------ ishga tushish
+
+    @EventListener(ApplicationReadyEvent.class)
+    public void onReady() {
+        if (!bot.isEnabled()) {
+            log.info("TELEGRAM_BOT_TOKEN berilmagan — Telegram bildirishnomalari o'chiq");
+            return;
+        }
+        executor.execute(this::connect);
+    }
+
+    /** Bot nomini oladi va webhook'ni o'rnatadi (bir xil parametrlar bilan qayta chaqirish xavfsiz). */
+    void connect() {
+        botUsername = bot.getMeUsername().orElse(null);
+        if (botUsername == null) {
+            log.warn("Telegram getMe javob bermadi — bot nomi birinchi ulash so'rovida qayta so'raladi");
+        } else {
+            log.info("Telegram bot: @{}", botUsername);
+        }
+        if (webhookUrl == null || webhookUrl.isBlank()) {
+            log.info("app.telegram.webhook-url berilmagan — webhook o'rnatilmadi");
+        } else if (bot.setWebhook(webhookUrl, bot.webhookSecret())) {
+            log.info("Telegram webhook: {}", webhookUrl);
+        }
+    }
+
+    @PreDestroy
+    void shutdown() throws InterruptedException {
+        if (executor instanceof ExecutorService es) {
+            es.shutdown();
+            es.awaitTermination(10, TimeUnit.SECONDS);
+        }
+    }
+
+    // ------------------------------------------------------------------ sayt (foydalanuvchi)
+
+    @Transactional(readOnly = true)
+    public TelegramStatusDto status(User user) {
+        if (!bot.isEnabled()) {
+            return TelegramStatusDto.disabled();
+        }
+        return links.findById(user.getId())
+                .map(l -> new TelegramStatusDto(true, true, l.getUsername(), l.getFirstName(), l.getLang(), l.getLinkedAt()))
+                .orElseGet(TelegramStatusDto::notLinked);
+    }
+
+    /** Bir martalik ulash havolasi. Foydalanuvchining oldingi havolalari bekor qilinadi. */
+    @Transactional
+    public TelegramLinkDto createLink(User user, String lang) {
+        String username = botUsername();
+        LocalDateTime now = LocalDateTime.now();
+        tokens.deleteByUserIdOrExpired(user.getId(), now);
+        String token = randomToken();
+        LocalDateTime expiresAt = now.plus(LINK_TTL);
+        tokens.save(TelegramLinkToken.builder()
+                .tokenHash(sha256(token))
+                .userId(user.getId())
+                .lang(TelegramTexts.normalizeLang(lang))
+                .expiresAt(expiresAt)
+                .build());
+        return new TelegramLinkDto("https://t.me/" + username + "?start=" + token, expiresAt);
+    }
+
+    @Transactional
+    public TelegramStatusDto setLang(User user, String lang) {
+        TelegramLink link = links.findById(user.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Telegram is not linked"));
+        link.setLang(TelegramTexts.normalizeLang(lang));
+        return status(user);
+    }
+
+    @Transactional
+    public void unlink(User user) {
+        links.findById(user.getId()).ifPresent(l -> {
+            links.delete(l);
+            sendAfterCommit(null, l.getChatId(), text(l.getLang(), "unlinkedFromSite"));
+        });
+    }
+
+    /**
+     * Sinov xabari — sinxron, natija foydalanuvchiga ko'rsatiladi. Bot bloklangan bo'lsa
+     * bog'lanish o'chiriladi va 410 qaytadi.
+     */
+    public void sendTest(User user) {
+        TelegramLink link = links.findById(user.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Telegram is not linked"));
+        switch (bot.sendMessage(link.getChatId(), text(link.getLang(), "test"))) {
+            case OK -> { }
+            case BLOCKED -> {
+                links.deleteByUserIdAndChatId(link.getUserId(), link.getChatId());
+                throw new ResponseStatusException(HttpStatus.GONE, "Bot is blocked in Telegram");
+            }
+            case FAILED -> throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Telegram did not accept the message");
+        }
+    }
+
+    // ------------------------------------------------------------------ webhook (Telegram)
+
+    /** So'rov haqiqatan Telegram'dan: {@code X-Telegram-Bot-Api-Secret-Token} sarlavhasi. */
+    public boolean isValidWebhookSecret(String header) {
+        String expected = bot.webhookSecret();
+        return expected != null && header != null
+                && MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8), header.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Botga kelgan xabar: {@code /start <token>} — ulash, {@code /stop} — uzish, boshqasi — yordam. */
+    @Transactional
+    public void handleUpdate(JsonNode update) {
+        JsonNode msg = update.path("message");
+        JsonNode chat = msg.path("chat");
+        if (msg.isMissingNode() || !"private".equals(chat.path("type").asText()) || !chat.path("id").canConvertToLong()) {
+            return; // guruhlar va boshqa turdagi yangilanishlar e'tiborsiz
+        }
+        long chatId = chat.path("id").asLong();
+        JsonNode from = msg.path("from");
+        String[] parts = msg.path("text").asText("").trim().split("\\s+", 2);
+        String cmd = parts[0].toLowerCase(Locale.ROOT).replaceFirst("@.*$", "");
+        String arg = parts.length > 1 ? parts[1].trim() : "";
+
+        Optional<TelegramLink> current = links.findByChatId(chatId);
+        String lang = current.map(TelegramLink::getLang)
+                .orElseGet(() -> TelegramTexts.fromTelegram(from.path("language_code").asText(null)));
+
+        switch (cmd) {
+            case "/start" -> {
+                if (!arg.isEmpty()) {
+                    link(chatId, from, arg, lang);
+                } else if (current.isPresent()) {
+                    reply(chatId, text(lang, "alreadyLinked", "user", esc(displayName(current.get().getUserId()))));
+                } else {
+                    reply(chatId, text(lang, "welcome") + siteLine("/market"));
+                }
+            }
+            case "/stop" -> {
+                if (current.isEmpty()) {
+                    reply(chatId, text(lang, "stopNotLinked"));
+                } else {
+                    String who = displayName(current.get().getUserId());
+                    links.delete(current.get());
+                    reply(chatId, text(lang, "stopDone", "user", esc(who)));
+                }
+            }
+            default -> reply(chatId, text(lang, "help"));
+        }
+    }
+
+    private void link(long chatId, JsonNode from, String token, String lang) {
+        Optional<TelegramLinkToken> found = TOKEN.matcher(token).matches()
+                ? tokens.findById(sha256(token))
+                : Optional.empty();
+        found.ifPresent(tokens::delete); // bir martalik — muddati o'tgan bo'lsa ham
+        Optional<User> user = found
+                .filter(t -> t.getExpiresAt().isAfter(LocalDateTime.now()))
+                .flatMap(t -> users.findById(t.getUserId()));
+        if (user.isEmpty()) {
+            reply(chatId, text(lang, "linkInvalid"));
+            return;
+        }
+        Long userId = user.get().getId();
+        // Shu chat boshqa akkauntga ulangan bo'lsa — o'sha bog'lanish bekor. flush shart: aks holda
+        // Hibernate yangi qatorni eskisini o'chirishdan oldin yozadi va chat_id UNIQUE buziladi.
+        links.findByChatId(chatId).filter(l -> !l.getUserId().equals(userId)).ifPresent(old -> {
+            links.delete(old);
+            links.flush();
+        });
+        TelegramLink link = links.findById(userId).orElseGet(() -> TelegramLink.builder().userId(userId).build());
+        link.setChatId(chatId);
+        link.setUsername(truncate(from.path("username").asText(null), 64));
+        link.setFirstName(truncate(from.path("first_name").asText(null), 128));
+        link.setLang(found.get().getLang());
+        link.setLinkedAt(LocalDateTime.now());
+        links.save(link);
+        log.info("Telegram: user {} chatga ulandi", userId);
+        reply(chatId, text(link.getLang(), "linked", "user", esc(displayName(user.get()))));
+    }
+
+    // ------------------------------------------------------------------ bildirishnomalar
+
+    /**
+     * {@code NotificationService} har bir bildirishnomada chaqiradi. Hozircha faqat narx
+     * bildirishnomalari Telegram'ga ketadi; xato bildirishnomaning o'zini buzmaydi.
+     */
+    public void onNotification(User recipient, Notification n) {
+        if (!bot.isEnabled() || !NotificationType.PRICE_ALERT.equals(n.getType())) {
+            return;
+        }
+        try {
+            links.findById(recipient.getId()).ifPresent(link -> {
+                String html = TelegramTexts.priceAlert(link.getLang(), n.getParams(), siteUrl(n.getLink()));
+                if (html != null) {
+                    sendAfterCommit(link.getUserId(), link.getChatId(), html);
+                }
+            });
+        } catch (RuntimeException e) {
+            log.warn("Telegram bildirishnomasi tayyorlanmadi: {}", e.toString());
+        }
+    }
+
+    // ------------------------------------------------------------------ ichki
+
+    private void reply(long chatId, String html) {
+        sendAfterCommit(null, chatId, html);
+    }
+
+    /** Tranzaksiya commit bo'lgach (bo'lmasa — darhol) yuborish oqimiga qo'yadi. */
+    private void sendAfterCommit(Long userId, long chatId, String html) {
+        Runnable task = () -> {
+            try {
+                deliver(userId, chatId, html);
+            } catch (RuntimeException e) {
+                log.warn("Telegram yuborishda xato: {}", bot.redact(e.toString()));
+            }
+        };
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    executor.execute(task);
+                }
+            });
+        } else {
+            executor.execute(task);
+        }
+    }
+
+    /** Yuboradi; foydalanuvchi botni bloklagan bo'lsa uning bog'lanishini o'chiradi. */
+    void deliver(Long userId, long chatId, String html) {
+        if (bot.sendMessage(chatId, html) == TelegramBotClient.SendResult.BLOCKED && userId != null
+                && links.deleteByUserIdAndChatId(userId, chatId) > 0) {
+            log.info("Telegram: bot bloklangan — user {} bog'lanishi o'chirildi", userId);
+        }
+    }
+
+    private String botUsername() {
+        if (!bot.isEnabled()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Telegram is not configured");
+        }
+        String name = botUsername;
+        if (name == null) {
+            name = bot.getMeUsername()
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Telegram is unavailable"));
+            botUsername = name;
+        }
+        return name;
+    }
+
+    private String displayName(Long userId) {
+        return users.findById(userId).map(this::displayName).orElse("—");
+    }
+
+    private String displayName(User u) {
+        return u.getDisplayName() != null && !u.getDisplayName().isBlank() ? u.getDisplayName() : u.getUsername();
+    }
+
+    /** Sayt sahifasining to'liq manzili ({@code /market?...}) yoki null. */
+    String siteUrl(String path) {
+        if (path == null || publicUrl == null || publicUrl.isBlank()) {
+            return null;
+        }
+        return publicUrl.replaceAll("/+$", "") + path;
+    }
+
+    private String siteLine(String path) {
+        String url = siteUrl(path);
+        return url == null ? "" : "\n" + esc(url);
+    }
+
+    static String sha256(String s) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static String randomToken() {
+        byte[] b = new byte[24];
+        RANDOM.nextBytes(b);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(b); // 32 belgi: A-Z a-z 0-9 _ -
+    }
+
+    private static String truncate(String s, int max) {
+        return s == null || s.length() <= max ? s : s.substring(0, max);
+    }
+
+    private static Executor newSender() {
+        return new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(1000),
+                r -> {
+                    Thread t = new Thread(r, "telegram-sender");
+                    t.setDaemon(true);
+                    return t;
+                },
+                (r, ex) -> log.warn("Telegram yuborish navbati to'la — xabar tashlab yuborildi"));
+    }
+
+    /** Testlar uchun: yuborishni shu oqimda bajarish. */
+    void setExecutor(Executor executor) {
+        this.executor = executor;
+    }
+
+    void setPublicUrl(String publicUrl) {
+        this.publicUrl = publicUrl;
+    }
+}

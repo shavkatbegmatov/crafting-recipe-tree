@@ -55,6 +55,16 @@ app:
     expiration: 86400000
   cors:
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000}
+  telegram:
+    # @erz_online_uz_bot tokeni (BotFather). Bo'sh bo'lsa Telegram funksiyasi o'chiq — lokal dev
+    # uchun shart emas, saytda Telegram bloki ham ko'rinmaydi.
+    bot-token: ${TELEGRAM_BOT_TOKEN:}
+    api-url: ${TELEGRAM_API_URL:https://api.telegram.org}
+    # Telegram yangilanishlarni (Start, /stop) yuboradigan ochiq HTTPS manzil. Bo'sh — webhook
+    # o'rnatilmaydi (lokal dev'da Telegram localhost'ga yeta olmaydi).
+    webhook-url: ${TELEGRAM_WEBHOOK_URL:}
+  # Saytning ochiq manzili — Telegram xabarlaridagi havolalar uchun. Bo'sh — xabarlar havolasiz.
+  public-url: ${APP_PUBLIC_URL:}
 
 management:
   endpoints:
