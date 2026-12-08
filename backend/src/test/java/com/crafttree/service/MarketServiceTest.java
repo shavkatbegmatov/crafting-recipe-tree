@@ -5,6 +5,8 @@ import com.crafttree.dto.MarketIngestRequest;
 import com.crafttree.dto.MarketIngestRequest.Item;
 import com.crafttree.dto.MarketIngestRequest.Order;
 import com.crafttree.dto.MarketIngestResultDto;
+import com.crafttree.dto.MarketSeenRequest;
+import com.crafttree.dto.MarketSeenResultDto;
 import com.crafttree.entity.CraftItem;
 import com.crafttree.entity.GameVersion;
 import com.crafttree.entity.MarketBase;
@@ -112,6 +114,84 @@ class MarketServiceTest {
         // Narx bildirishnomalari uchun hodisa: hab nomi va eng yaxshi narxlar
         verify(events).publishEvent(new MarketSnapshotIngested(DIA, "Хаб «Диа»",
                 List.of(new MarketSnapshotIngested.Quote("Zircon", 65.0, 63.15))));
+        // Yangi hab — oxirgi kuzatuv shu snapshot; ochiq sahifalarga jonli xabar
+        assertThat(base.getValue().getLastSeenAt()).isEqualTo(at);
+        verify(events).publishEvent(new MarketLiveUpdate(DIA, MarketLiveUpdate.SNAPSHOT, at, at));
+    }
+
+    @Test
+    @DisplayName("ingest: eskiroq snapshot habning oxirgi kuzatuv vaqtini orqaga surmaydi")
+    void ingestOlderKeepsLastSeen() {
+        Instant seen = Instant.now().minusSeconds(10);
+        Instant at = seen.minusSeconds(600);
+        MarketBase existing = MarketBase.builder().id(DIA).name("Хаб «Диа»").lastSeenAt(seen).build();
+        when(snapshotRepository.findByBaseIdAndCapturedAtAndSource(DIA, at, "capture")).thenReturn(Optional.empty());
+        when(baseRepository.findById(DIA)).thenReturn(Optional.of(existing));
+        when(snapshotRepository.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        service.ingest(uploader, request(at, List.of(zircon())));
+
+        assertThat(existing.getLastSeenAt()).isEqualTo(seen);
+        verify(events).publishEvent(new MarketLiveUpdate(DIA, MarketLiveUpdate.SNAPSHOT, at, seen));
+    }
+
+    private void latestSnapshot(Instant at) {
+        when(snapshotRepository.findFirstByBaseIdOrderByCapturedAtDescIdDesc(DIA))
+                .thenReturn(Optional.of(MarketSnapshot.builder().id(5L).capturedAt(at).build()));
+    }
+
+    private static MarketSeenRequest seen(Instant snapshotAt, Instant seenAt) {
+        return new MarketSeenRequest(List.of(new MarketSeenRequest.Entry(DIA, snapshotAt, seenAt)));
+    }
+
+    @Test
+    @DisplayName("confirmSeen: saytdagi oxirgi snapshot tasdiqlansa — oxirgi kuzatuv vaqti yangilanadi")
+    void confirmSeenUpdates() {
+        Instant at = Instant.parse("2026-12-08T10:00:00.123Z");
+        Instant now = Instant.now().minusSeconds(1);
+        latestSnapshot(at);
+        when(jdbc.queryForObject(startsWith("UPDATE market_bases SET last_seen_at"),
+                any(org.springframework.jdbc.core.RowMapper.class), any(), any(), eq(DIA))).thenReturn(now);
+
+        MarketSeenResultDto res = service.confirmSeen(uploader, seen(at, now));
+
+        assertThat(res).isEqualTo(new MarketSeenResultDto(1, List.of(), List.of()));
+        verify(events).publishEvent(new MarketLiveUpdate(DIA, MarketLiveUpdate.SEEN, at, now));
+    }
+
+    @Test
+    @DisplayName("confirmSeen: saytda yangiroq (boshqa) snapshot bo'lsa — stale, hech narsa yozilmaydi")
+    void confirmSeenStale() {
+        Instant at = Instant.parse("2026-12-08T10:00:00Z");
+        latestSnapshot(at.plusSeconds(30));
+
+        MarketSeenResultDto res = service.confirmSeen(uploader, seen(at, Instant.now()));
+
+        assertThat(res).isEqualTo(new MarketSeenResultDto(0, List.of(DIA), List.of()));
+        verifyNoInteractions(jdbc);
+        verifyNoInteractions(events);
+    }
+
+    @Test
+    @DisplayName("confirmSeen: snapshot saytga hali yetmagan bo'lsa — pending")
+    void confirmSeenPending() {
+        Instant at = Instant.parse("2026-12-08T10:00:00Z");
+        latestSnapshot(at.minusSeconds(300));
+
+        assertThat(service.confirmSeen(uploader, seen(at, Instant.now())))
+                .isEqualTo(new MarketSeenResultDto(0, List.of(), List.of(DIA)));
+        when(snapshotRepository.findFirstByBaseIdOrderByCapturedAtDescIdDesc(DIA)).thenReturn(Optional.empty());
+        assertThat(service.confirmSeen(uploader, seen(at, Instant.now())))
+                .isEqualTo(new MarketSeenResultDto(0, List.of(), List.of(DIA)));
+        verifyNoInteractions(jdbc);
+    }
+
+    @Test
+    @DisplayName("confirmSeen: kelajakdagi vaqt rad etiladi")
+    void confirmSeenFuture() {
+        Instant at = Instant.parse("2026-12-08T10:00:00Z");
+        assertThatThrownBy(() -> service.confirmSeen(uploader, seen(at, Instant.now().plus(Duration.ofHours(1)))))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

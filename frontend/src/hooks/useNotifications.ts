@@ -1,7 +1,9 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Client } from '@stomp/stompjs'
 import { getWsUrl } from '../utils/wsUrl'
+import type { MarketLiveUpdate } from '../api/market'
+import { useMarketLiveHandler } from './useMarket'
 import {
   fetchNotifications,
   fetchUnreadCount,
@@ -56,16 +58,26 @@ export function useMarkAllNotificationsRead() {
 /**
  * Login bo'lganda foydalanuvchining shaxsiy STOMP kanaliga ({@code /user/queue/notifications})
  * ulanadi va yangi bildirishnoma kelganda bildirishnoma querylarini yangilaydi.
- * Chat ulanishidan mustaqil — login davomida doimo faol.
+ * Shu ulanish orqali market yangiliklari ({@code /topic/market}) ham keladi — narx o'zgarsa
+ * ochiq sahifalar darhol yangilanadi. Chat ulanishidan mustaqil — login davomida doimo faol.
  */
 export function useNotificationSocket(enabled: boolean) {
   const invalidate = useInvalidateNotifications()
+  const qc = useQueryClient()
+  const onMarket = useMarketLiveHandler()
+  // Ulanish qayta ochilmasin — eng so'nggi funksiya ref orqali chaqiriladi
+  const onMarketRef = useRef(onMarket)
+  useEffect(() => {
+    onMarketRef.current = onMarket
+  }, [onMarket])
+
   useEffect(() => {
     if (!enabled) return
     const token = localStorage.getItem('token')
     if (!token) return
 
     let cancelled = false
+    let connectedBefore = false
     const client = new Client({
       brokerURL: getWsUrl(),
       connectHeaders: { Authorization: `Bearer ${token}` },
@@ -75,6 +87,20 @@ export function useNotificationSocket(enabled: boolean) {
       onConnect: () => {
         if (cancelled) return
         client.subscribe('/user/queue/notifications', () => invalidate())
+        client.subscribe('/topic/market', (msg) => {
+          try {
+            onMarketRef.current(JSON.parse(msg.body) as MarketLiveUpdate)
+          } catch {
+            // buzilgan xabar — e'tiborsiz (davriy so'rov baribir yangilaydi)
+          }
+        })
+        // Uzilish paytida kelgan narxlar o'tkazib yuborilgan bo'lishi mumkin
+        if (connectedBefore) {
+          qc.invalidateQueries({
+            predicate: (q) => q.queryKey[0] === 'market' && ['bases', 'latest', 'history'].includes(String(q.queryKey[1])),
+          })
+        }
+        connectedBefore = true
       },
     })
     client.activate()

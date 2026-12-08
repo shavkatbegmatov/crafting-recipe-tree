@@ -24,6 +24,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 
 /**
@@ -68,9 +69,15 @@ public class MarketService {
         String baseName = blankToNull(req.baseName());
         MarketBase base = baseRepository.findById(req.baseId()).orElse(null);
         if (base == null) {
-            base = baseRepository.saveAndFlush(MarketBase.builder().id(req.baseId()).name(baseName).build());
-        } else if (baseName != null && !baseName.equals(base.getName())) {
-            base.setName(baseName);
+            base = baseRepository.saveAndFlush(MarketBase.builder().id(req.baseId()).name(baseName)
+                    .lastSeenAt(req.capturedAt()).build());
+        } else {
+            if (baseName != null && !baseName.equals(base.getName())) {
+                base.setName(baseName);
+            }
+            if (base.getLastSeenAt() == null || req.capturedAt().isAfter(base.getLastSeenAt())) {
+                base.setLastSeenAt(req.capturedAt());
+            }
         }
 
         MarketSnapshot snapshot = snapshotRepository.saveAndFlush(MarketSnapshot.builder()
@@ -110,7 +117,66 @@ public class MarketService {
                 req.items().size(), orderRows.size(), req.source(), uploader.getUsername());
         // Narx bildirishnomalari commit'dan keyin tekshiriladi (PriceAlertService)
         events.publishEvent(new MarketSnapshotIngested(req.baseId(), base.getName(), quotes));
+        // Ochiq sahifalar narxni darhol yangilasin (MarketLiveBroadcaster)
+        events.publishEvent(new MarketLiveUpdate(req.baseId(), MarketLiveUpdate.SNAPSHOT,
+                req.capturedAt(), base.getLastSeenAt()));
         return new MarketIngestResultDto("created", sid);
+    }
+
+    /**
+     * Recorder market ochiq turganini va narxlar o'zgarmaganini tasdiqlaydi. Tasdiq faqat recorder
+     * ko'rsatgan snapshot saytda hali ham eng oxirgisi bo'lsa qabul qilinadi; saytda boshqa
+     * (yangiroq) snapshot bo'lsa hab {@code stale} qaytadi — recorder o'zi ko'rgan narxlarni yangi
+     * snapshot sifatida yuboradi. Shunday qilib bir habda ikki o'yinchi bo'lsa ham saytdagi
+     * "hozirgi" narx doim eng so'nggi kuzatilgan narx bo'ladi.
+     */
+    @Transactional
+    public MarketSeenResultDto confirmSeen(User uploader, MarketSeenRequest req) {
+        Instant now = Instant.now();
+        int confirmed = 0;
+        List<String> stale = new ArrayList<>();
+        List<String> pending = new ArrayList<>();
+        Set<String> done = new HashSet<>();
+        for (MarketSeenRequest.Entry e : req.bases()) {
+            if (!done.add(e.baseId())) {
+                continue;
+            }
+            Instant seenAt = e.seenAt();
+            if (seenAt.isAfter(now.plus(MAX_CLOCK_SKEW)) || seenAt.isBefore(MIN_CAPTURED_AT)) {
+                throw new IllegalArgumentException("seenAt is out of range");
+            }
+            Optional<MarketSnapshot> last = snapshotRepository.findFirstByBaseIdOrderByCapturedAtDescIdDesc(e.baseId());
+            if (last.isEmpty()) {
+                pending.add(e.baseId());
+                continue;
+            }
+            Instant latestAt = last.get().getCapturedAt().truncatedTo(ChronoUnit.MICROS);
+            Instant claimed = e.snapshotAt().truncatedTo(ChronoUnit.MICROS);
+            if (latestAt.isAfter(claimed)) {
+                stale.add(e.baseId());
+                continue;
+            }
+            if (latestAt.isBefore(claimed)) {
+                pending.add(e.baseId());
+                continue;
+            }
+            if (!seenAt.isAfter(latestAt)) {
+                confirmed++;
+                continue;
+            }
+            Instant lastSeen = jdbc.queryForObject("""
+                    UPDATE market_bases SET last_seen_at = greatest(coalesce(last_seen_at, ?), ?)
+                     WHERE id = ? RETURNING last_seen_at
+                    """, (rs, i) -> instant(rs, "last_seen_at"),
+                    OffsetDateTime.ofInstant(seenAt, ZoneOffset.UTC),
+                    OffsetDateTime.ofInstant(seenAt, ZoneOffset.UTC), e.baseId());
+            confirmed++;
+            events.publishEvent(new MarketLiveUpdate(e.baseId(), MarketLiveUpdate.SEEN, latestAt, lastSeen));
+        }
+        if (!stale.isEmpty()) {
+            log.info("Market seen ({}): {} tasdiq, eskirgan: {}", uploader.getUsername(), confirmed, stale);
+        }
+        return new MarketSeenResultDto(confirmed, stale, pending);
     }
 
     void validate(MarketIngestRequest req) {
@@ -195,13 +261,15 @@ public class MarketService {
     @Transactional(readOnly = true)
     public List<MarketBaseDto> bases() {
         return jdbc.query("""
-                SELECT b.id, b.name, count(s.id) AS cnt, max(s.captured_at) AS last_at
+                SELECT b.id, b.name, count(s.id) AS cnt, max(s.captured_at) AS last_at,
+                       greatest(b.last_seen_at, max(s.captured_at)) AS seen_at
                   FROM market_bases b
                   LEFT JOIN market_snapshots s ON s.base_id = b.id
-                 GROUP BY b.id, b.name
+                 GROUP BY b.id, b.name, b.last_seen_at
                  ORDER BY max(s.captured_at) DESC NULLS LAST, b.id
                 """, (rs, i) -> new MarketBaseDto(
-                rs.getString("id"), rs.getString("name"), rs.getLong("cnt"), instant(rs, "last_at")));
+                rs.getString("id"), rs.getString("name"), rs.getLong("cnt"), instant(rs, "last_at"),
+                instant(rs, "seen_at")));
     }
 
     @Transactional(readOnly = true)
@@ -209,10 +277,12 @@ public class MarketService {
         MarketBase base = baseRepository.findById(baseId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "MARKET_BASE_NOT_FOUND"));
         Optional<MarketSnapshot> last = snapshotRepository.findFirstByBaseIdOrderByCapturedAtDescIdDesc(baseId);
+        Instant capturedAt = last.map(MarketSnapshot::getCapturedAt).orElse(null);
+        Instant seenAt = later(base.getLastSeenAt(), capturedAt);
         MarketBaseDto baseDto = new MarketBaseDto(base.getId(), base.getName(),
-                snapshotRepository.countByBaseId(baseId), last.map(MarketSnapshot::getCapturedAt).orElse(null));
+                snapshotRepository.countByBaseId(baseId), capturedAt, seenAt);
         if (last.isEmpty()) {
-            return new MarketLatestDto(baseDto, null, null, null, List.of());
+            return new MarketLatestDto(baseDto, null, null, null, null, List.of());
         }
         MarketSnapshot snap = last.get();
 
@@ -252,7 +322,14 @@ public class MarketService {
                     asks.getOrDefault(code, List.of()), bids.getOrDefault(code, List.of()));
         }, snap.getId());
 
-        return new MarketLatestDto(baseDto, snap.getId(), snap.getCapturedAt(), snap.getSource(), items);
+        return new MarketLatestDto(baseDto, snap.getId(), snap.getCapturedAt(), seenAt, snap.getSource(), items);
+    }
+
+    private static Instant later(Instant a, Instant b) {
+        if (a == null) {
+            return b;
+        }
+        return b == null || a.isAfter(b) ? a : b;
     }
 
     /**

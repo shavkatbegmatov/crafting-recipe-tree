@@ -9,6 +9,7 @@ import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.MessageHeaderAccessor;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
@@ -21,6 +22,8 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 public class WebSocketAuthInterceptor implements ChannelInterceptor {
+
+    private static final String MARKET_TOPIC = "/topic/market";
 
     private final JwtService jwtService;
     private final UserRepository userRepository;
@@ -48,6 +51,12 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
                     log.warn("WebSocket JWT validation failed: {}", e.getMessage());
                 }
             }
+        }
+        // Market narxlari REST'da faqat kirganlarga ochiq — jonli yangiliklari ham shunday
+        if (accessor != null && StompCommand.SUBSCRIBE.equals(accessor.getCommand())
+                && accessor.getDestination() != null && accessor.getDestination().startsWith(MARKET_TOPIC)
+                && accessor.getUser() == null) {
+            throw new AccessDeniedException("Market updates require login");
         }
         return message;
     }

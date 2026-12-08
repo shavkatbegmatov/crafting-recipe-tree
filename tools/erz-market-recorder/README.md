@@ -14,6 +14,11 @@ narxlarni vaqt bilan SQLite'ga saqlaydi. Skrinshot olish shart emas — market'n
 istalgan hab'da market'ni oching. Market ochiq turganda server ~30 soniyada yangilanish yuboradi —
 har o'zgarish alohida snapshot bo'lib saqlanadi, o'zgarmaganlari tashlab yuboriladi.
 
+Narx o'zgarmasa ham recorder saytga "market ochiq, narx hali shu" tasdig'ini yuboradi
+(`POST /api/market/bases/seen`). Sayt habni **«Онлайн»** deb ko'rsatadi va ochiq sahifalar yangi
+narxni WebSocket orqali ~1 soniyada oladi. Saytda shu habning boshqa o'yinchi yuborgan boshqa
+narxi turgan bo'lsa, recorder o'zi ko'rgan narxni yangi snapshot sifatida qayta yuboradi.
+
 ```
 [2026-12-05 01:09:05] Хаб «Диа»: 43 item, 331 order saqlandi
 ```

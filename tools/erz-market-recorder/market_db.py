@@ -110,6 +110,10 @@ CREATE TABLE IF NOT EXISTS meta (
 _LATER_COLUMNS = {
     'pushed_at': 'TEXT',    # saytga yuborilgan vaqt (NULL = hali yuborilmagan)
     'push_error': 'TEXT',   # sayt rad etgan bo'lsa — sababi (qayta yuborilmaydi)
+    # Market shu narxlar bilan oxirgi marta qachon ko'rilgani (narx o'zgarmasa yangi snapshot
+    # yozilmaydi, faqat shu vaqt suriladi) va bu tasdiq saytga qaysi vaqtgacha yuborilgani
+    'seen_unix': 'REAL',
+    'seen_pushed_unix': 'REAL',
 }
 
 
@@ -185,6 +189,30 @@ def save_snapshot(db: sqlite3.Connection, *, unix: float, base_id: str, base_nam
                 rows.append((sid, it['item_id'], it['item'], side[:-1], rank, o['price'], o.get('amount_kg'),
                              o.get('owner'), o.get('user_id'), o.get('order_id'), o.get('npc_company')))
     db.executemany('INSERT INTO orders VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', rows)
+    db.commit()
+    return sid
+
+
+def mark_seen(db: sqlite3.Connection, snapshot_id: int, unix: float):
+    """Market shu snapshotdagi narxlar bilan yana ko'rildi (narx o'zgarmagan)."""
+    db.execute('UPDATE snapshots SET seen_unix = ? WHERE id = ? AND (seen_unix IS NULL OR seen_unix < ?)',
+               (unix, snapshot_id, unix))
+    db.commit()
+
+
+def copy_snapshot(db: sqlite3.Connection, snapshot_id: int, unix: float) -> int:
+    """Snapshotni yangi vaqt bilan nusxalaydi (yangi, hali yuborilmagan snapshot).
+
+    Saytda shu habning boshqa (yangiroq) snapshoti turgan bo'lsa, recorder ko'rgan narxlar
+    hozirgi narx sifatida qayta yuborilishi uchun kerak.
+    """
+    cur = db.execute(
+        'INSERT INTO snapshots (captured_at, captured_unix, base_id, base_name, source, content_hash, note) '
+        'SELECT ?, ?, base_id, base_name, source, content_hash, note FROM snapshots WHERE id = ?',
+        (_iso_local(unix), unix, snapshot_id))
+    sid = cur.lastrowid
+    db.execute('INSERT INTO orders SELECT ?, item_id, item_code, side, rank, price, amount_kg, owner, user_id, '
+               'order_id, npc_company FROM orders WHERE snapshot_id = ?', (sid, snapshot_id))
     db.commit()
     return sid
 

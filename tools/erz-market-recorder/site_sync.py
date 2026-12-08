@@ -184,6 +184,51 @@ def sync_pending(db, cfg: dict, log=print) -> tuple[int, int]:
     return sent, rejected
 
 
+def pending_seen(db) -> list[tuple]:
+    """Har habning eng oxirgi (saytga yuborilgan) snapshoti — agar u yangidan ko'rilgan bo'lsa.
+
+    Qaytaradi: [(snapshot_id, base_id, captured_unix, seen_unix)].
+    """
+    return db.execute('''
+        SELECT s.id, s.base_id, s.captured_unix, s.seen_unix
+          FROM snapshots s
+         WHERE s.seen_unix IS NOT NULL
+           AND (s.seen_pushed_unix IS NULL OR s.seen_pushed_unix < s.seen_unix)
+           AND s.pushed_at IS NOT NULL AND s.push_error IS NULL
+           AND s.id = (SELECT t.id FROM snapshots t WHERE t.base_id = s.base_id
+                        ORDER BY t.captured_unix DESC, t.id DESC LIMIT 1)
+    ''').fetchall()
+
+
+def sync_seen(db, cfg: dict, log=print) -> int:
+    """"Market ochiq, narx o'zgarmagan" tasdiqlarini yuboradi; qaytaradi: tasdiqlangan hablar soni.
+
+    Saytda shu habning boshqa o'yinchi yuborgan yangiroq snapshoti bo'lsa (stale), biz ko'rgan
+    narxlar yangi snapshot sifatida qayta yoziladi va keyingi `sync_pending` bilan yuboriladi.
+    """
+    rows = pending_seen(db)
+    if not rows:
+        return 0
+    payload = {'bases': [{'baseId': base_id, 'snapshotAt': _iso_utc(captured), 'seenAt': _iso_utc(seen)}
+                         for _, base_id, captured, seen in rows]}
+    try:
+        res = push(cfg, payload, '/api/market/bases/seen')
+    except Rejected as e:
+        # Qayta yuborish foydasiz (masalan soat juda noto'g'ri) — shu tasdiqlarni o'tkazib yuboramiz
+        log(f'    [sayt] narx tasdig\'i rad etildi: {e}')
+        res = {}
+    stale = set(res.get('stale') or [])
+    for sid, base_id, _, seen in rows:
+        db.execute('UPDATE snapshots SET seen_pushed_unix = ? WHERE id = ?', (seen, sid))
+        if base_id in stale:
+            new_id = market_db.copy_snapshot(db, sid, seen)
+            log(f'    saytda {base_id} uchun boshqa narx turibdi — ko\'rilgan narx #{new_id} sifatida qayta yuboriladi')
+    db.commit()
+    if stale:
+        sync_pending(db, cfg, log)
+    return int(res.get('confirmed') or 0)
+
+
 def pending_storages(db) -> list[dict]:
     return [st for st in market_db.storages(db)
             if st['push_error'] is None and (st['pushed_unix'] is None or st['pushed_unix'] < st['captured_unix'])]
@@ -366,6 +411,8 @@ class Pusher(threading.Thread):
                 points = sync_tracks(db, self.cfg)
                 if points:
                     print(f"    botlar yo'li saytga yuborildi: {points} nuqta")
+                # Oxirida: tasdiq har ~30 s da keladi, qolganlarini to'sib qo'ymasin
+                sync_seen(db, self.cfg)
                 delay = 60.0
             except AuthError as e:
                 print(f'    [sayt] token qabul qilinmadi ({e}). Yuborish to\'xtatildi — '

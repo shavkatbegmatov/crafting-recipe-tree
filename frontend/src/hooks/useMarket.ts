@@ -1,6 +1,8 @@
-import { useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { HubBook } from '../utils/trade'
+import { laterIso } from '../utils/market'
+import type { MarketBase, MarketLatest, MarketLiveUpdate } from '../api/market'
 import {
   createMarketToken,
   fetchMarketBases,
@@ -11,8 +13,8 @@ import {
   revokeMarketToken,
 } from '../api/market'
 
-// Recorder market ochiq turganda ~30 soniyada yangi snapshot yuboradi —
-// sahifa ochiq tursa narxlar o'zi yangilanib tursin.
+// Narx o'zgarganda WebSocket (`/topic/market`, useMarketLiveHandler) darhol xabar beradi;
+// bu davriy so'rov — ulanish uzilgan paytlar uchun zaxira.
 const REFRESH_MS = 60_000
 
 export function useMarketBases(enabled = true) {
@@ -62,7 +64,9 @@ export function useMarketHubs(enabled: boolean) {
     () => (enabled ? bases.data ?? [] : []).map((b, i) => ({
       id: b.id,
       name: b.name,
-      capturedAt: latest[i]?.data?.capturedAt ?? b.lastCapturedAt,
+      // Yangilik — narx oxirgi marta tasdiqlangan vaqt (o'zgarmagan bo'lsa ham), snapshot vaqti emas
+      capturedAt: laterIso(latest[i]?.data?.seenAt, latest[i]?.data?.capturedAt)
+        ?? laterIso(b.lastSeenAt, b.lastCapturedAt),
       items: latest[i]?.data?.items ?? [],
     })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -74,6 +78,58 @@ export function useMarketHubs(enabled: boolean) {
     loading: bases.isLoading || latest.some((q) => q.isLoading),
     someFailed: latest.some((q) => q.isError),
   }
+}
+
+/** Yangi narx kelganda so'rovlar shuncha kutib birga yangilanadi (bir nechta xabar ketma-ket kelsa). */
+const LIVE_REFETCH_DELAY_MS = 1000
+
+/**
+ * `/topic/market` xabarini qayta ishlovchi funksiya. `seen` (narx o'zgarmagan) — keshdagi vaqt
+ * joyida yangilanadi, so'rov yuborilmaydi; `snapshot` (yangi narx) — shu habning so'rovlari
+ * qisqa kechikish bilan qayta olinadi.
+ */
+export function useMarketLiveHandler(): (update: MarketLiveUpdate) => void {
+  const qc = useQueryClient()
+  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
+
+  useEffect(() => {
+    const pending = timers.current
+    return () => {
+      pending.forEach((t) => clearTimeout(t))
+      pending.clear()
+    }
+  }, [])
+
+  return useCallback((u: MarketLiveUpdate) => {
+    if (!u?.baseId) return
+    qc.setQueryData<MarketBase[]>(['market', 'bases'], (list) => list?.map((b) => (b.id === u.baseId
+      ? {
+        ...b,
+        lastSeenAt: laterIso(b.lastSeenAt, u.seenAt),
+        lastCapturedAt: u.kind === 'snapshot' ? laterIso(b.lastCapturedAt, u.capturedAt) : b.lastCapturedAt,
+      }
+      : b)))
+
+    const latestKey = ['market', 'latest', u.baseId]
+    const cached = qc.getQueryData<MarketLatest>(latestKey)
+    const sameSnapshot = u.kind === 'seen' && cached?.capturedAt && u.capturedAt
+      && Date.parse(cached.capturedAt) === Date.parse(u.capturedAt)
+    if (sameSnapshot) {
+      qc.setQueryData<MarketLatest>(latestKey, (old) => old && { ...old, seenAt: laterIso(old.seenAt, u.seenAt) })
+      return
+    }
+    if (u.kind === 'seen' && !cached) return
+
+    // Yangi narx (yoki keshda boshqa snapshot) — shu hab qayta olinadi
+    const prev = timers.current.get(u.baseId)
+    if (prev) clearTimeout(prev)
+    timers.current.set(u.baseId, setTimeout(() => {
+      timers.current.delete(u.baseId)
+      qc.invalidateQueries({ queryKey: latestKey })
+      qc.invalidateQueries({ queryKey: ['market', 'history', u.baseId] })
+      qc.invalidateQueries({ queryKey: ['market', 'bases'] })
+    }, LIVE_REFETCH_DELAY_MS))
+  }, [qc])
 }
 
 export function useMarketHistory(base: string | null, item: string | null, days: number) {
