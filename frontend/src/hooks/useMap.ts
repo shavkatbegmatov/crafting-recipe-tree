@@ -63,14 +63,18 @@ export function useMapTiles(tiles: TileRequest[], version: string | null) {
   })
 }
 
-/** Xarita tarixi (vaqt shkalasi uchun); recorder yangi chunk yuborganda yangilanadi. */
+// Tarix shkalasi uchun — xaritaning o'zidan siyrakroq: javob katta (7 kunda yuzlab KB), shkala
+// ustunlariga daqiqalik yangilik shart emas, hozirgi xarita esa o'z so'rovi bilan yangilanadi.
+const HISTORY_REFRESH_MS = 5 * 60_000
+
+/** Xarita tarixi (vaqt shkalasi uchun). */
 export function useMapHistory(hours: number, enabled = true) {
   return useQuery({
     queryKey: ['map', 'history', hours],
     queryFn: () => fetchMapHistory(hours),
     enabled,
-    staleTime: 30_000,
-    refetchInterval: REFRESH_MS,
+    staleTime: 60_000,
+    refetchInterval: HISTORY_REFRESH_MS,
     placeholderData: keepPreviousData,
   })
 }
