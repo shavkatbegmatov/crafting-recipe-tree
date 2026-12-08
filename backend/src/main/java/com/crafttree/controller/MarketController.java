@@ -23,6 +23,7 @@ import java.util.List;
  *       token shu yerda tekshiriladi).</li>
  *   <li>{@code POST /storage} — recorder o'yindagi baza omborining holatini yuboradi (xuddi shu token).</li>
  *   <li>{@code POST /bases/names} — recorder bilgan hab nomlari (xuddi shu token).</li>
+ *   <li>{@code POST /bases/seen} — recorder: market ochiq, narxlar o'zgarmagan (xuddi shu token).</li>
  *   <li>Qolgan GET'lar — saytga kirgan foydalanuvchilar uchun.</li>
  * </ul>
  */
@@ -65,6 +66,15 @@ public class MarketController {
             @Valid @RequestBody MarketBaseNamesRequest request) {
         User uploader = tokenService.authenticate(token);
         return marketService.renameBases(uploader, request);
+    }
+
+    @PostMapping("/bases/seen")
+    @Operation(summary = "Recorder: market ochiq, narxlar o'zgarmagan — yangilik vaqtini tasdiqlash (X-Market-Token)")
+    public MarketSeenResultDto seen(
+            @RequestHeader(value = TOKEN_HEADER, required = false) String token,
+            @Valid @RequestBody MarketSeenRequest request) {
+        User uploader = tokenService.authenticate(token);
+        return marketService.confirmSeen(uploader, request);
     }
 
     @GetMapping("/bases")

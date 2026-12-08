@@ -5,7 +5,19 @@ export interface MarketBase {
   id: string
   name: string | null
   snapshotCount: number
+  /** Narx oxirgi marta o'zgargan (oxirgi snapshot) vaqti. */
   lastCapturedAt: string | null
+  /** Market oxirgi marta kuzatilgan vaqt — narx o'zgarmagan bo'lsa ham (eski backend'da yo'q). */
+  lastSeenAt?: string | null
+}
+
+/** `/topic/market` orqali keladigan jonli xabar (narxlarning o'zi kelmaydi). */
+export interface MarketLiveUpdate {
+  baseId: string
+  /** `snapshot` — yangi narxlar yozildi; `seen` — narx o'zgarmagan, market hali ochiq */
+  kind: 'snapshot' | 'seen'
+  capturedAt: string | null
+  seenAt: string | null
 }
 
 export interface MarketOrder {
@@ -46,6 +58,8 @@ export interface MarketLatest {
   base: MarketBase
   snapshotId: number | null
   capturedAt: string | null
+  /** Shu narxlar oxirgi marta tasdiqlangan vaqt (`capturedAt` yoki undan keyin). */
+  seenAt?: string | null
   source: 'capture' | 'screenshot' | null
   items: MarketItemPrice[]
 }

@@ -21,8 +21,9 @@ import Spinner from '../components/ui/Spinner'
 import { DEFAULT_CATEGORY_COLOR } from '../utils/constants'
 import { formatTime } from '../utils/formatTime'
 import {
-  ageParts, formatKg, formatPrice, formatSigned, formatSignedPct, intlLocale, relativeTime,
+  ageParts, formatKg, formatPrice, formatSigned, formatSignedPct, intlLocale, isLive, laterIso, relativeTime,
 } from '../utils/market'
+import { useNow } from '../hooks/useNow'
 import { hubLabel, isStale, STALE_HOURS } from '../utils/trade'
 import {
   bestHubRows, hubProfit, ingredientLines, sortRows, WIDE_SPREAD,
@@ -55,6 +56,8 @@ export default function ProfitPage() {
   const [onlyProfitable, setOnlyProfitable] = useState(false)
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'perHour', desc: true })
   const [open, setOpen] = useState<number | null>(null)
+  // Hab yoshi va "Онлайн" nuqtasi sahifa ochiq turganda ham to'g'ri qolsin
+  const now = useNow(10_000)
 
   const bases = useMarketBases(!!user)
   const baseParam = params.get('base')
@@ -150,6 +153,7 @@ export default function ProfitPage() {
   const failed = bases.isError || items.isError || recipes.isError || (!allHubs && latest.isError)
   const noBases = bases.isSuccess && bases.data.length === 0
   const snap = latest.data
+  const snapAt = laterIso(snap?.seenAt, snap?.capturedAt)
   const priced = rows.filter((r) => r.profit != null).length
   const profitable = rows.filter((r) => r.profit != null && r.profit > 0).length
   // Sanoqlar butun ro'yxat bo'yicha; "Без сомнительных" nechtasini yashirgani alohida aytiladi
@@ -201,22 +205,26 @@ export default function ProfitPage() {
                 {t('trade.allHubs')}
               </Chip>
               {bases.data?.map((b) => {
-                const stale = isStale(b.lastCapturedAt)
+                // Narx o'zgarmagan bo'lsa ham recorder tasdiqlagan vaqt — yangilik shundan
+                const seenAt = laterIso(b.lastSeenAt, b.lastCapturedAt)
+                const stale = isStale(seenAt)
+                const live = isLive(seenAt, now)
                 return (
                   <Chip
                     key={b.id}
                     active={b.id === baseId}
                     onClick={() => setParam('base', b.id)}
-                    title={b.lastCapturedAt
-                      ? t(stale ? 'profit.hubChipStale' : 'profit.hubChipHint', {
-                        time: new Date(b.lastCapturedAt).toLocaleString(locale), hours: STALE_HOURS,
+                    title={seenAt
+                      ? (live ? `${t('market.liveHint')} · ` : '') + t(stale ? 'profit.hubChipStale' : 'profit.hubChipHint', {
+                        time: new Date(seenAt).toLocaleString(locale), hours: STALE_HOURS,
                       })
                       : undefined}
                   >
+                    {live && <span className="inline-block w-1.5 h-1.5 mr-1.5 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />}
                     {b.name || b.id.slice(0, 8)}
                     <span className={`ml-1.5 text-[10px] inline-flex items-center gap-0.5 ${stale ? 'text-amber-400' : 'opacity-60'}`}>
                       {stale && <Clock size={9} aria-hidden="true" />}
-                      {ageLabel(b.lastCapturedAt)}
+                      {ageLabel(seenAt)}
                     </span>
                   </Chip>
                 )
@@ -281,15 +289,15 @@ export default function ProfitPage() {
                 {market.someFailed && <span className="text-red-400">{' · '}{t('trade.hubFailed')}</span>}
               </p>
             )
-          ) : snap?.capturedAt && (
+          ) : snapAt && (
             <p className="text-[11px] text-skin-muted">
-              <span className={isStale(snap.capturedAt) ? 'text-amber-400' : undefined}>
-                {isStale(snap.capturedAt) && <Clock size={11} className="inline mr-1 -mt-0.5" aria-hidden="true" />}
+              <span className={isStale(snapAt) ? 'text-amber-400' : undefined}>
+                {isStale(snapAt) && <Clock size={11} className="inline mr-1 -mt-0.5" aria-hidden="true" />}
                 {t('market.updated', {
-                  ago: relativeTime(snap.capturedAt, locale),
-                  time: new Date(snap.capturedAt).toLocaleString(locale),
+                  ago: relativeTime(snapAt, locale),
+                  time: new Date(snapAt).toLocaleString(locale),
                 })}
-                {isStale(snap.capturedAt) && <>{' · '}{t('profit.staleData', { hours: STALE_HOURS })}</>}
+                {isStale(snapAt) && <>{' · '}{t('profit.staleData', { hours: STALE_HOURS })}</>}
               </span>
               {' · '}
               {summary}

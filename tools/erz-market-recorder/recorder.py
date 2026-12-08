@@ -299,6 +299,11 @@ class Recorder:
         if last and last[2] == h:
             if self.verbose:
                 print(f'[{stamp}] {label}: o\'zgarish yo\'q')
+            # Narx o'zgarmagan bo'lsa ham saytga "hali shu narx" tasdig'i boradi — sayt habni
+            # jonli deb ko'rsatadi va yangilik vaqti eski snapshotda qotib qolmaydi
+            market_db.mark_seen(self.db, last[0], ts)
+            if self.pusher:
+                self.pusher.notify()
             return
         market_db.save_snapshot(self.db, unix=ts, base_id=base_id, base_name=name, items=items,
                                 source='capture')
@@ -495,12 +500,14 @@ def cmd_sync(a):
         sent_storages = site_sync.sync_storages(db, cfg)
         chunks = site_sync.sync_map(db, cfg)
         points = site_sync.sync_tracks(db, cfg)
+        confirmed = site_sync.sync_seen(db, cfg)
     except site_sync.AuthError as e:
         sys.exit(f'Token qabul qilinmadi: {e}')
     except site_sync.RetryLater as e:
         sys.exit(f'Sayt bilan aloqa yo\'q: {e}. Keyinroq qayta urinib ko\'ring.')
     print(f'Yuborildi: {sent}, rad etildi: {rejected}, avval bor edi: {pending - sent - rejected}; '
-          f'hab nomlari: {renamed}; omborlar: {sent_storages}; xarita: {chunks} chunk; botlar yo\'li: {points} nuqta')
+          f'hab nomlari: {renamed}; omborlar: {sent_storages}; xarita: {chunks} chunk; botlar yo\'li: {points} nuqta; '
+          f'narx tasdiqlari: {confirmed}')
 
 
 def read_frames(path: str):

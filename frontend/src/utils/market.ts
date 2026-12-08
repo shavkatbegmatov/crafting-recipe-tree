@@ -167,6 +167,25 @@ export function ageParts(iso: string, now = Date.now()): { unit: 'now' | 'min' |
   return { unit: 'day', n: Math.round(sec / 86400) }
 }
 
+/**
+ * Hab "jonli" — market hozir kimningdir o'yinida ochiq: o'yin narxni ~30 s da yuboradi,
+ * recorder o'zgarmagan narxni ham tasdiqlaydi. Shuncha vaqt ichida tasdiq kelmasa — jonli emas.
+ */
+export const LIVE_MS = 120_000
+
+export function isLive(seenAt: string | null | undefined, now = Date.now()): boolean {
+  if (!seenAt) return false
+  const age = now - Date.parse(seenAt)
+  return age >= -LIVE_MS && age <= LIVE_MS
+}
+
+/** Ikki vaqtdan keyingisi (ISO); biri yo'q bo'lsa — ikkinchisi. */
+export function laterIso(a: string | null | undefined, b: string | null | undefined): string | null {
+  if (!a) return b ?? null
+  if (!b) return a
+  return Date.parse(a) >= Date.parse(b) ? a : b
+}
+
 /** Musbat son yoki null (bo'sh / noto'g'ri kiritilgan). Bo'shliq va vergul ham qabul qilinadi. */
 export function parseAmount(s: string): number | null {
   const v = Number(s.replace(/\s/g, '').replace(',', '.'))

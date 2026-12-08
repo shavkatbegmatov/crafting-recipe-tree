@@ -1,8 +1,38 @@
 import { describe, it, expect, vi } from 'vitest'
 import {
   humanizeCode, niceTicks, percentChange, valueDomain, nearestIndex, formatPrice, intlLocale, relativeTime,
-  ageParts,
+  ageParts, isLive, laterIso, LIVE_MS,
 } from './market'
+
+describe('isLive', () => {
+  const now = Date.parse('2026-12-08T15:00:00Z')
+  const ago = (ms: number) => new Date(now - ms).toISOString()
+
+  it('oxirgi tasdiq LIVE_MS ichida bo\'lsa — jonli', () => {
+    expect(isLive(ago(30_000), now)).toBe(true)
+    expect(isLive(ago(LIVE_MS), now)).toBe(true)
+  })
+
+  it('eski yoki noma\'lum vaqt — jonli emas', () => {
+    expect(isLive(ago(LIVE_MS + 1000), now)).toBe(false)
+    expect(isLive(null, now)).toBe(false)
+    expect(isLive(undefined, now)).toBe(false)
+  })
+
+  it('recorder soati biroz oldinda bo\'lsa ham jonli', () => {
+    expect(isLive(ago(-20_000), now)).toBe(true)
+  })
+})
+
+describe('laterIso', () => {
+  it('keyingi vaqtni qaytaradi, null bo\'lsa ikkinchisini', () => {
+    expect(laterIso('2026-12-08T10:00:00Z', '2026-12-08T10:05:00Z')).toBe('2026-12-08T10:05:00Z')
+    expect(laterIso('2026-12-08T10:05:00.000Z', '2026-12-08T10:00:00Z')).toBe('2026-12-08T10:05:00.000Z')
+    expect(laterIso(null, '2026-12-08T10:00:00Z')).toBe('2026-12-08T10:00:00Z')
+    expect(laterIso('2026-12-08T10:00:00Z', undefined)).toBe('2026-12-08T10:00:00Z')
+    expect(laterIso(null, null)).toBeNull()
+  })
+})
 
 describe('humanizeCode', () => {
   it('CamelCase va raqamni ajratadi', () => {

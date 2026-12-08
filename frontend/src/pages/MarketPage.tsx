@@ -9,6 +9,7 @@ import { useContentWidth } from '../hooks/useContentWidth'
 import { useGoBack } from '../hooks/useGoBack'
 import { useLocalizedField } from '../hooks/useLanguage'
 import { useMarketBases, useMarketHistory, useMarketLatest } from '../hooks/useMarket'
+import { useNow } from '../hooks/useNow'
 import type { MarketItemPrice, MarketOrder } from '../api/market'
 import ChangeCell from '../components/market/ChangeCell'
 import PriceHistoryChart, { SERIES_COLORS } from '../components/market/PriceHistoryChart'
@@ -19,7 +20,7 @@ import ItemImageIcon from '../components/ui/ItemImageIcon'
 import Spinner from '../components/ui/Spinner'
 import { DEFAULT_CATEGORY_COLOR } from '../utils/constants'
 import {
-  formatKg, formatPrice, humanizeCode, intlLocale, percentChange, relativeTime,
+  formatKg, formatPrice, humanizeCode, intlLocale, isLive, laterIso, percentChange, relativeTime,
 } from '../utils/market'
 
 const PERIODS = [1, 7, 30, 90]
@@ -41,6 +42,8 @@ export default function MarketPage() {
   const [params, setParams] = useSearchParams()
   const [search, setSearch] = useState('')
   const [tableView, setTableView] = useState(false)
+  // "Онлайн" belgisi tasdiq kelmay qolsa o'zi o'chsin
+  const now = useNow(10_000)
 
   const bases = useMarketBases(!!user)
   const baseId = params.get('base') ?? bases.data?.[0]?.id ?? null
@@ -93,6 +96,8 @@ export default function MarketPage() {
 
   const noBases = bases.isSuccess && bases.data.length === 0
   const snap = latest.data
+  const snapSeenAt = laterIso(snap?.seenAt, snap?.capturedAt)
+  const snapLive = isLive(snapSeenAt, now)
 
   return (
     <div className={`space-y-4 ${contentWidth}`}>
@@ -147,21 +152,26 @@ export default function MarketPage() {
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[11px] text-skin-muted mr-1">{t('market.base')}</span>
-              {bases.data?.map((b) => (
-                <button
-                  key={b.id}
-                  type="button"
-                  onClick={() => setParam('base', b.id)}
-                  title={b.id}
-                  className={`text-xs px-2.5 py-1 rounded-md border transition-colors ${
-                    b.id === baseId
-                      ? 'bg-dark-gold/20 text-dark-gold border-dark-gold/40'
-                      : 'bg-dark-bg text-skin-muted hover:text-skin-base border-dark-border hover:border-dark-border-hover'
-                  }`}
-                >
-                  {b.name || b.id.slice(0, 8)}
-                </button>
-              ))}
+              {bases.data?.map((b) => {
+                const live = isLive(laterIso(b.lastSeenAt, b.lastCapturedAt), now)
+                return (
+                  <button
+                    key={b.id}
+                    type="button"
+                    onClick={() => setParam('base', b.id)}
+                    title={live ? `${t('market.liveHint')} · ${b.id}` : b.id}
+                    data-live={live || undefined}
+                    className={`inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-md border transition-colors ${
+                      b.id === baseId
+                        ? 'bg-dark-gold/20 text-dark-gold border-dark-gold/40'
+                        : 'bg-dark-bg text-skin-muted hover:text-skin-base border-dark-border hover:border-dark-border-hover'
+                    }`}
+                  >
+                    {live && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />}
+                    {b.name || b.id.slice(0, 8)}
+                  </button>
+                )
+              })}
             </div>
             <div className="flex items-center gap-1.5">
               <span className="text-[11px] text-skin-muted mr-1">{t('market.period')}</span>
@@ -193,11 +203,28 @@ export default function MarketPage() {
           </div>
 
           {snap?.capturedAt && (
-            <p className="text-[11px] text-skin-muted">
+            <p className="text-[11px] text-skin-muted" data-testid="market-updated">
+              {snapLive && (
+                <>
+                  <span className="inline-flex items-center gap-1 text-emerald-400 font-medium" title={t('market.liveHint')}>
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
+                    {t('market.live')}
+                  </span>
+                  {' · '}
+                </>
+              )}
               {t('market.updated', {
-                ago: relativeTime(snap.capturedAt, locale),
-                time: new Date(snap.capturedAt).toLocaleString(locale),
+                // Render paytidagi soat: `now` 10 s da bir yangilanadi va yangi narxdan orqada qolib,
+                // "через 3 секунды" chiqarardi
+                ago: relativeTime(snapSeenAt ?? snap.capturedAt, locale),
+                time: new Date(snapSeenAt ?? snap.capturedAt).toLocaleString(locale),
               })}
+              {snapSeenAt && Date.parse(snapSeenAt) - Date.parse(snap.capturedAt) >= 60_000 && (
+                <>
+                  {' · '}
+                  {t('market.unchangedSince', { time: new Date(snap.capturedAt).toLocaleString(locale) })}
+                </>
+              )}
               {' · '}
               {snap.source === 'screenshot' ? t('market.sourceScreenshot') : t('market.sourceCapture')}
               {' · '}
