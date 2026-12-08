@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider, QueryCache, MutationCache } from '@ta
 import App from './App'
 import ErrorBoundary from './components/ErrorBoundary'
 import ToastContainer from './components/ui/ToastContainer'
+import AppUpdateNotice from './components/ui/AppUpdateNotice'
 import { toast } from './utils/toast'
 import { getErrorMessage } from './utils/errorMessage'
 import { installStaleChunkReload } from './utils/staleChunk'
@@ -39,6 +40,8 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <App />
         </BrowserRouter>
         <ToastContainer />
+        {/* Ochiq tab eski build'da qolib ketmasin: serverda yangi versiya chiqsa — yangilashni taklif qiladi */}
+        <AppUpdateNotice />
       </QueryClientProvider>
     </ErrorBoundary>
   </React.StrictMode>,

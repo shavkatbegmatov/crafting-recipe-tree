@@ -1441,5 +1441,11 @@
   "notInGame": {
     "label": "Hali o'yinda yo'q",
     "hint": "O'yin qoidalarida (retseptlarda) bor, lekin o'yinda hali chiqmagan: ikonkasi yo'q, marketda va omborlarda uchramaydi."
+  },
+  "appUpdate": {
+    "title": "Saytning yangi versiyasi chiqdi",
+    "hint": "So'nggi o'zgarishlarni ko'rish uchun sahifani yangilang",
+    "reload": "Yangilash",
+    "later": "Keyinroq eslatish"
   }
 }
