@@ -89,6 +89,19 @@ public class MarketController {
         return marketService.latest(base);
     }
 
+    @GetMapping("/snapshots")
+    @Operation(summary = "Habning so'nggi `days` kundagi snapshotlari va har birida o'zgargan itemlar soni (vaqt shkalasi)")
+    public MarketTimelineDto snapshots(@RequestParam String base,
+                                       @RequestParam(defaultValue = "7") int days) {
+        return marketService.timeline(base, days);
+    }
+
+    @GetMapping("/snapshots/{id}")
+    @Operation(summary = "O'tgan snapshot: o'sha paytdagi narxlar va order kitobi")
+    public MarketLatestDto snapshot(@PathVariable long id) {
+        return marketService.snapshot(id);
+    }
+
     @GetMapping("/history")
     @Operation(summary = "Item narx tarixi (eng yaxshi ask/bid)")
     public List<MarketPricePointDto> history(@RequestParam String base,

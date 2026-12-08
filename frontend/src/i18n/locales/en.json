@@ -663,6 +663,48 @@
         "blocked": "blocked",
         "noAccess": "access revoked"
       }
+    },
+    "timeline": {
+      "aria": "Market snapshot timeline",
+      "keysHint": "← → — adjacent snapshot · Shift — by 10 · Home — first · End/Esc — current prices · Space — play",
+      "first": "First snapshot of the period",
+      "prev": "Previous snapshot",
+      "next": "Next snapshot",
+      "play": "Play snapshots in order",
+      "pause": "Pause",
+      "space": "Space",
+      "speed": "Playback speed",
+      "live": "Now",
+      "liveHint": "Back to current prices",
+      "backToLive": "Back to current prices",
+      "position": "{{n}} / {{total}}",
+      "changed": "{{count}} prices changed",
+      "noChanges": "no changes",
+      "validFor": "prices held for {{dur}}",
+      "validNow": "current prices",
+      "empty": "No snapshots in this period",
+      "outOfRange": "The open snapshot is outside the selected period",
+      "truncated": "Showing the latest {{count}} snapshots of the period",
+      "notFound": "Snapshot not found",
+      "banner": "History: prices as of {{time}}",
+      "onlyChanged": "Changed ({{count}})",
+      "onlyChangedHint": "Show only items whose price changed since the previous snapshot ({{time}})",
+      "was": "was {{price}}",
+      "newItem": "new",
+      "newItemHint": "The item was not in the previous snapshot",
+      "removedItems": "Gone from the market since the previous snapshot: {{list}}",
+      "orderNew": "new",
+      "orderNewHint": "The order appeared in this snapshot",
+      "orderChangedHint": "Amount changed, was {{amount}}",
+      "ordersRemoved": "Orders gone: {{count}}",
+      "dur": {
+        "sec": "{{n}} s",
+        "min": "{{n}} min",
+        "hour": "{{n}} h",
+        "day": "{{n}} d"
+      },
+      "volumes": "{{count}} volumes changed",
+      "volumeChangedHint": "Same price, order volumes changed"
     }
   },
   "movers": {

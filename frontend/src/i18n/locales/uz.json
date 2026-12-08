@@ -663,6 +663,48 @@
         "blocked": "bloklangan",
         "noAccess": "huquq olingan"
       }
+    },
+    "timeline": {
+      "aria": "Market snapshotlari lentasi",
+      "keysHint": "← → — qo'shni snapshot · Shift — 10 tadan · Home — birinchisi · End/Esc — joriy narxlar · Probel — ijro",
+      "first": "Davrning birinchi snapshoti",
+      "prev": "Oldingi snapshot",
+      "next": "Keyingi snapshot",
+      "play": "Snapshotlarni ketma-ket ko'rsatish",
+      "pause": "To'xtatish",
+      "space": "Probel",
+      "speed": "Ijro tezligi",
+      "live": "Hozir",
+      "liveHint": "Joriy narxlarga qaytish",
+      "backToLive": "Joriy narxlarga",
+      "position": "{{n}} / {{total}}",
+      "changed": "{{count}} ta narx o'zgargan",
+      "noChanges": "o'zgarishsiz",
+      "validFor": "{{dur}} amal qilgan",
+      "validNow": "joriy narxlar",
+      "empty": "Bu davrda snapshot yo'q",
+      "outOfRange": "Ochilgan snapshot tanlangan davrdan tashqarida",
+      "truncated": "Davrning oxirgi {{count}} ta snapshoti ko'rsatilgan",
+      "notFound": "Snapshot topilmadi",
+      "banner": "Tarix: {{time}} holatidagi narxlar",
+      "onlyChanged": "O'zgarganlar ({{count}})",
+      "onlyChangedHint": "Faqat oldingi snapshotga ({{time}}) nisbatan narxi o'zgargan tovarlarni ko'rsatish",
+      "was": "avval {{price}} edi",
+      "newItem": "yangi",
+      "newItemHint": "Bu tovar oldingi snapshotda yo'q edi",
+      "removedItems": "Oldingi snapshotga nisbatan marketdan yo'qolganlar: {{list}}",
+      "orderNew": "yangi",
+      "orderNewHint": "Order shu snapshotda paydo bo'lgan",
+      "orderChangedHint": "Miqdor o'zgargan, avval {{amount}} edi",
+      "ordersRemoved": "Yo'qolgan orderlar: {{count}}",
+      "dur": {
+        "sec": "{{n}} s",
+        "min": "{{n}} daq",
+        "hour": "{{n}} soat",
+        "day": "{{n}} kun"
+      },
+      "volumes": "{{count}} ta hajm o'zgargan",
+      "volumeChangedHint": "Narx o'sha, orderlar hajmi o'zgargan"
     }
   },
   "movers": {

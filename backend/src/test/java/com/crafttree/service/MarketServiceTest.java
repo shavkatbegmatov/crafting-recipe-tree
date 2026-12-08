@@ -5,8 +5,10 @@ import com.crafttree.dto.MarketIngestRequest;
 import com.crafttree.dto.MarketIngestRequest.Item;
 import com.crafttree.dto.MarketIngestRequest.Order;
 import com.crafttree.dto.MarketIngestResultDto;
+import com.crafttree.dto.MarketLatestDto;
 import com.crafttree.dto.MarketSeenRequest;
 import com.crafttree.dto.MarketSeenResultDto;
+import com.crafttree.dto.MarketTimelineDto;
 import com.crafttree.entity.CraftItem;
 import com.crafttree.entity.GameVersion;
 import com.crafttree.entity.MarketBase;
@@ -19,14 +21,19 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.ArgumentMatchers;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
@@ -331,5 +338,105 @@ class MarketServiceTest {
         assertThat(catalog.get(MarketService.normalize("Drill"))).isSameAs(byCode);
         assertThat(catalog.get(MarketService.normalize("Zircon"))).isSameAs(plain);
         assertThat(catalog.get(MarketService.normalize("DrillMk1"))).isSameAs(byCode);
+    }
+
+    private void timelineRows(List<long[]> rows) {
+        when(jdbc.query(startsWith("WITH w AS"), ArgumentMatchers.<RowMapper<long[]>>any(),
+                any(), any(), any(), any(), any())).thenReturn(rows);
+    }
+
+    @Test
+    @DisplayName("timeline: snapshotlar vaqt bo'yicha o'sib boradi; o'zgarish davrdan oldingi snapshotdan hisoblanadi")
+    void timelineOrdersAndLooksBack() {
+        OffsetDateTime before = OffsetDateTime.now(ZoneOffset.UTC).minusDays(9);
+        when(baseRepository.existsById(DIA)).thenReturn(true);
+        when(jdbc.queryForObject(startsWith("SELECT max(captured_at)"), eq(OffsetDateTime.class), any(), any()))
+                .thenReturn(before);
+        // so'rov eng yangisidan boshlab qaytaradi
+        timelineRows(List.of(new long[]{3, 3_000, 40, 2, 0}, new long[]{2, 2_000, 41, 0, 1}));
+
+        MarketTimelineDto res = service.timeline(DIA, 7);
+
+        assertThat(res.baseId()).isEqualTo(DIA);
+        assertThat(res.truncated()).isFalse();
+        assertThat(res.snapshots()).extracting(s -> s[0]).containsExactly(2L, 3L);
+        assertThat(res.from()).isBetween(Instant.now().minus(Duration.ofDays(7)).minusSeconds(5),
+                Instant.now().minus(Duration.ofDays(7)));
+        // narxlar oynasi davrdan oldingi snapshotdan boshlanadi, snapshotlar esa — davr boshidan
+        verify(jdbc).query(startsWith("WITH w AS"), ArgumentMatchers.<RowMapper<long[]>>any(),
+                eq(DIA), eq(before), eq(DIA), any(OffsetDateTime.class), eq(MarketService.MAX_TIMELINE + 1));
+    }
+
+    @Test
+    @DisplayName("timeline: chegaradan ko'p bo'lsa eng yangilari qoladi va truncated belgilanadi")
+    void timelineTruncates() {
+        when(baseRepository.existsById(DIA)).thenReturn(true);
+        List<long[]> rows = new java.util.ArrayList<>();
+        for (int i = MarketService.MAX_TIMELINE + 1; i >= 1; i--) {
+            rows.add(new long[]{i, i * 1000L, 10, 1, 0});
+        }
+        timelineRows(rows);
+
+        MarketTimelineDto res = service.timeline(DIA, 90);
+
+        assertThat(res.truncated()).isTrue();
+        assertThat(res.snapshots()).hasSize(MarketService.MAX_TIMELINE);
+        assertThat(res.snapshots().get(0)[0]).isEqualTo(2L);
+        assertThat(res.snapshots().get(res.snapshots().size() - 1)[0]).isEqualTo(MarketService.MAX_TIMELINE + 1L);
+    }
+
+    @Test
+    @DisplayName("timeline: noma'lum hab — 404")
+    void timelineUnknownBase() {
+        when(baseRepository.existsById(DIA)).thenReturn(false);
+        assertThatThrownBy(() -> service.timeline(DIA, 7))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("MARKET_BASE_NOT_FOUND");
+    }
+
+    private MarketSnapshot snapshotWithLatest(long id, Instant at, long latestId, Instant latestAt, Instant lastSeen) {
+        MarketBase base = MarketBase.builder().id(DIA).name("Хаб «Диа»").lastSeenAt(lastSeen).build();
+        MarketSnapshot snap = MarketSnapshot.builder().id(id).base(base).capturedAt(at).source("capture").build();
+        when(snapshotRepository.findById(id)).thenReturn(Optional.of(snap));
+        when(snapshotRepository.findFirstByBaseIdOrderByCapturedAtDescIdDesc(DIA)).thenReturn(Optional.of(
+                id == latestId ? snap : MarketSnapshot.builder().id(latestId).base(base).capturedAt(latestAt).build()));
+        when(gameVersionService.getCurrent()).thenThrow(new IllegalStateException("no version"));
+        return snap;
+    }
+
+    @Test
+    @DisplayName("snapshot: o'tgan snapshot — o'sha narxlar, seenAt yo'q; hab ma'lumoti hozirgi holat bo'yicha")
+    void snapshotPast() {
+        Instant at = Instant.now().minus(Duration.ofHours(5));
+        Instant latestAt = Instant.now().minusSeconds(60);
+        Instant lastSeen = Instant.now().minusSeconds(5);
+        snapshotWithLatest(7L, at, 9L, latestAt, lastSeen);
+
+        MarketLatestDto res = service.snapshot(7L);
+
+        assertThat(res.snapshotId()).isEqualTo(7L);
+        assertThat(res.capturedAt()).isEqualTo(at);
+        assertThat(res.seenAt()).isNull();
+        assertThat(res.base().lastCapturedAt()).isEqualTo(latestAt);
+        assertThat(res.base().lastSeenAt()).isEqualTo(lastSeen);
+    }
+
+    @Test
+    @DisplayName("snapshot: eng oxirgisi so'ralsa — seenAt /latest'dagidek")
+    void snapshotLatest() {
+        Instant at = Instant.now().minusSeconds(60);
+        Instant lastSeen = Instant.now().minusSeconds(5);
+        snapshotWithLatest(9L, at, 9L, at, lastSeen);
+
+        assertThat(service.snapshot(9L).seenAt()).isEqualTo(lastSeen);
+    }
+
+    @Test
+    @DisplayName("snapshot: noma'lum id — 404")
+    void snapshotUnknown() {
+        when(snapshotRepository.findById(1L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.snapshot(1L))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("MARKET_SNAPSHOT_NOT_FOUND");
     }
 }
