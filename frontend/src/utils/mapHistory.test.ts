@@ -10,6 +10,7 @@ const iso = (ms: number) => new Date(ms).toISOString()
 
 // chunk (1,1) va (2,1) — tile (0,0); chunk (20,1) — tile (1,0)
 const history: MapHistory = {
+  since: iso(FROM + 500),
   from: iso(FROM),
   to: iso(FROM + 10_000),
   truncated: false,
@@ -31,6 +32,7 @@ describe('buildHistoryIndex', () => {
   it('davr chegaralari va tile versiyalari (o\'sib boradi, takrorsiz)', () => {
     expect(index.from).toBe(FROM)
     expect(index.to).toBe(FROM + 10_000)
+    expect(index.since).toBe(FROM + 500)
     expect(index.tileTimes.get('0,0')).toEqual([FROM - 5_000, FROM + 1_000, FROM + 2_000, FROM + 6_000])
     expect(index.tileTimes.get('1,0')).toEqual([FROM - 9_000])
   })

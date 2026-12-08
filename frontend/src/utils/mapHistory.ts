@@ -9,6 +9,8 @@ import { TILE, tileKey } from './mapView'
 type OverviewChunk = MapOverview['chunks'][number]
 
 export interface HistoryIndex {
+  /** Tarix yozila boshlagan payt — undan oldin xarita eng erta ma'lum holatida (o'zgarishlar yo'q). */
+  since: number
   from: number
   to: number
   /** O'zgarishlar juda ko'p edi — davr boshi kechroqqa surilgan. */
@@ -39,7 +41,8 @@ export function buildHistoryIndex(h: MapHistory): HistoryIndex {
     list.length = n
   }
   return {
-    from: Date.parse(h.from), to: Date.parse(h.to), truncated: h.truncated, base: h.base, changes: h.changes, tileTimes,
+    since: Date.parse(h.since), from: Date.parse(h.from), to: Date.parse(h.to), truncated: h.truncated,
+    base: h.base, changes: h.changes, tileTimes,
   }
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronLeft, ChevronRight, History, Pause, Play, Radio, SkipBack } from 'lucide-react'
@@ -87,6 +87,10 @@ export default function MapTimeline({
   const total = index?.changes.length ?? 0
   const done = index ? (live ? total : changesUntil(index, shownT)) : 0
   const selX = !live && index ? x(shownT) : null
+  // tarix yozila boshlagunga qadar — chiziqcha bilan: u yerda xarita eng erta ma'lum holatida
+  const sinceX = index && index.since > t0 ? Math.min(width, x(index.since)) : 0
+  const beforeSince = !!index && !live && shownT < index.since
+  const hatchId = useId()
 
   const localX = (clientX: number) => {
     const r = wrapRef.current?.getBoundingClientRect()
@@ -258,6 +262,18 @@ export default function MapTimeline({
       >
         {width > 0 && (
           <svg width={width} height={svgH} className="block" aria-hidden="true">
+            {sinceX > 0 && (
+              <>
+                <defs>
+                  <pattern id={hatchId} width={6} height={6} patternUnits="userSpaceOnUse"
+                    patternTransform="rotate(45)">
+                    <line x1={0} y1={0} x2={0} y2={6} stroke="#3a3228" strokeWidth={2} />
+                  </pattern>
+                </defs>
+                <rect data-testid="map-timeline-before" x={0} y={0} width={sinceX} height={BARS_H - 1}
+                  fill={`url(#${hatchId})`} />
+              </>
+            )}
             <line x1={0} x2={width} y1={BARS_H - 0.5} y2={BARS_H - 0.5} stroke="#3a3228" strokeWidth={1} />
             {bins.map((b) => {
               const h = Math.max(3, (0.25 + 0.75 * Math.sqrt(b.count / Math.max(1, maxCount))) * (BARS_H - 5))
@@ -296,6 +312,9 @@ export default function MapTimeline({
             {hoverBin && (
               <div className="text-skin-muted">{t('map.timeline.binChanges', { count: hoverBin.count })}</div>
             )}
+            {index && hoverT < index.since && (
+              <div className="text-skin-dark">{t('map.timeline.notRecorded')}</div>
+            )}
           </div>
         )}
       </div>
@@ -306,6 +325,11 @@ export default function MapTimeline({
         ))}
       </div>
 
+      {beforeSince && index && (
+        <p className="text-[10px] text-amber-200/80" data-testid="map-timeline-before-note">
+          {t('map.timeline.beforeSince', { time: shortFmt.format(index.since) })}
+        </p>
+      )}
       {(index?.truncated || lanes.length < bots.length) && (
         <p className="text-[10px] text-skin-dark">
           {index?.truncated && t('map.timeline.truncated')}

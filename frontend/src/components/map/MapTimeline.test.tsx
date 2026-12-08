@@ -12,6 +12,7 @@ import type { MapVersion } from '../../api/map'
 const T0 = Date.UTC(2026, 11, 7, 10)
 const SPAN = 1_000_000
 const index = buildHistoryIndex({
+  since: new Date(T0 - 1).toISOString(),
   from: new Date(T0).toISOString(),
   to: new Date(T0 + SPAN).toISOString(),
   truncated: false,
@@ -141,6 +142,18 @@ describe('MapTimeline', () => {
       slider().dispatchEvent(new MouseEvent('pointermove', { clientX: 700, bubbles: true }))
     })
     expect(p.onTime).toHaveBeenCalledTimes(2)
+  })
+
+  it('tarix yozila boshlagunga qadar — chiziqcha va izoh (faqat o\'sha paytda)', () => {
+    const late = { ...index, since: T0 + 300_000 }
+    render({ index: late, time: T0 + 100_000 })
+    expect(host.querySelector('[data-testid="map-timeline-before"]')?.getAttribute('width')).toBe('300')
+    expect(host.querySelector('[data-testid="map-timeline-before-note"]')?.textContent)
+      .toContain('Map history is recorded since')
+    render({ index: late, time: T0 + 500_000 })
+    expect(host.querySelector('[data-testid="map-timeline-before-note"]')).toBeNull()
+    render({ index, time: T0 + 100_000 })
+    expect(host.querySelector('[data-testid="map-timeline-before"]')).toBeNull()
   })
 
   it('tarix hali yuklanmagan — tugmalar o\'chiq', () => {

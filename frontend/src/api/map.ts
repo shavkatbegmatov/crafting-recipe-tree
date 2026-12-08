@@ -45,6 +45,8 @@ export type MapVersion = [number, number, number, number, number, number]
  * `changes` — davr ichidagi o'zgarishlar, vaqt bo'yicha o'sib boradi.
  */
 export interface MapHistory {
+  /** Tarix yozila boshlagan payt: undan oldin xarita eng erta ma'lum holatida. */
+  since: string
   from: string
   to: string
   /** O'zgarishlar juda ko'p — eng yangilari qolgan, `from` kechroqqa surilgan. */

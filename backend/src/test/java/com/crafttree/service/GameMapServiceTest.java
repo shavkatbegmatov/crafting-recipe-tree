@@ -299,6 +299,9 @@ class GameMapServiceTest {
         historyRows(
                 List.of(new long[]{3_000, 1, 1, 16, 50, 4}, new long[]{2_000, 1, 2, 23, 10, 0}),
                 List.of(new long[]{1_000, 1, 1, 16, 20, 4}));
+        Instant first = Instant.parse("2026-12-08T10:00:00Z");
+        when(jdbc.queryForObject(startsWith("SELECT min(captured_at)"), eq(Timestamp.class), any(Object[].class)))
+                .thenReturn(Timestamp.from(first));
 
         MapHistoryDto res = service.history(24);
 
@@ -306,6 +309,18 @@ class GameMapServiceTest {
         assertThat(res.changes()).extracting(c -> c[0]).containsExactly(2_000L, 3_000L);
         assertThat(res.base()).hasSize(1);
         assertThat(Duration.between(res.from(), res.to())).isEqualTo(Duration.ofHours(24));
+        // tarix boshi — shartli boshlang'ich holatdan keyingi birinchi haqiqiy versiya
+        assertThat(res.since()).isEqualTo(first);
+    }
+
+    @Test
+    @DisplayName("tarix: hali haqiqiy versiya yo'q — tarix boshi hozir")
+    void historySinceNow() {
+        historyRows(List.of(), List.of(new long[]{946_684_800_000L, 1, 1, 16, 20, 4}));
+
+        MapHistoryDto res = service.history(24);
+
+        assertThat(res.since()).isEqualTo(res.to());
     }
 
     @Test

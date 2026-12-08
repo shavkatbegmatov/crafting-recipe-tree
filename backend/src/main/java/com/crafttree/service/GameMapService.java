@@ -69,6 +69,11 @@ public class GameMapService {
     static final Duration HISTORY_RETENTION = GameBotTrackService.RETENTION;
     /** Siyraklashtirish ingest paytida, ko'pi bilan shuncha vaqtda bir marta bajariladi. */
     static final Duration THIN_EVERY = Duration.ofHours(1);
+    /**
+     * Tarix yozila boshlaganda (V40) mavjud chunk'lar shu shartli vaqt bilan yozilgan — "eng erta ma'lum
+     * holat". Tarix boshi — undan keyingi birinchi haqiqiy versiya.
+     */
+    static final Instant HISTORY_SEED = Instant.parse("2000-01-01T00:00:00Z");
 
     private final JdbcTemplate jdbc;
     private final AtomicReference<Instant> lastThin = new AtomicReference<>(Instant.EPOCH);
@@ -271,7 +276,10 @@ public class GameMapService {
                          WHERE captured_at <= ?
                          ORDER BY cx, cy, captured_at DESC""",
                 GameMapService::versionRow, Timestamp.from(from));
-        return new MapHistoryDto(from, to, truncated, base, changes);
+        Timestamp first = jdbc.queryForObject(
+                "SELECT min(captured_at) FROM game_map_chunk_versions WHERE captured_at > ?", Timestamp.class,
+                Timestamp.from(HISTORY_SEED));
+        return new MapHistoryDto(first == null ? to : first.toInstant(), from, to, truncated, base, changes);
     }
 
     private static long[] versionRow(ResultSet rs, int i) throws SQLException {

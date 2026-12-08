@@ -1180,7 +1180,9 @@
       "moreBots": "more bots without a lane: {{count}}",
       "banner": "History: map at {{time}}",
       "bannerHint": "map and bots as they were at that moment",
-      "backToLive": "Back to current map"
+      "backToLive": "Back to current map",
+      "notRecorded": "history not recorded yet",
+      "beforeSince": "Map history is recorded since {{time}} — earlier the earliest known state is shown"
     }
   },
   "mining": {

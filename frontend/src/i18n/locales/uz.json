@@ -1180,7 +1180,9 @@
       "moreBots": "chizig'i yo'q yana botlar: {{count}}",
       "banner": "Tarix: xarita {{time}} holatida",
       "bannerHint": "xarita va botlar — o'sha paytdagidek",
-      "backToLive": "Hozirgi xaritaga"
+      "backToLive": "Hozirgi xaritaga",
+      "notRecorded": "tarix hali yozilmagan",
+      "beforeSince": "Xarita tarixi {{time}} dan yozilmoqda — undan oldin eng erta ma'lum holat ko'rsatiladi"
     }
   },
   "mining": {

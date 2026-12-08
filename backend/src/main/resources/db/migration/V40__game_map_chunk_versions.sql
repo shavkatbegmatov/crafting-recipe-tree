@@ -17,7 +17,9 @@ CREATE TABLE game_map_chunk_versions (
 
 CREATE INDEX idx_game_map_chunk_versions_time ON game_map_chunk_versions (captured_at);
 
--- Tarix shu yerdan boshlanadi: har chunk'ning hozirgi holati — uning birinchi versiyasi.
+-- Tarix shu yerdan yoziladi. Oldingi holatlar noma'lum: hozirgi holat — eng erta ma'lum holat, vaqti
+-- shartli 2000-01-01 (GameMapService.HISTORY_SEED). Aks holda yaqinda yangilangan chunk o'tgan paytda
+-- "yo'q" bo'lib ko'rinardi, aslida u bor edi.
 INSERT INTO game_map_chunk_versions (cx, cy, captured_at, terrain, visible, dominant, explored, rocks, uploaded_by)
-SELECT cx, cy, captured_at, terrain, visible, dominant, explored, rocks, uploaded_by
+SELECT cx, cy, TIMESTAMPTZ '2000-01-01 00:00:00+00', terrain, visible, dominant, explored, rocks, uploaded_by
   FROM game_map_chunks;
