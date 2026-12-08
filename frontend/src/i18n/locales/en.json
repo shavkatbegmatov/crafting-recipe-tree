@@ -1160,7 +1160,30 @@
     "botShow": "Show on map",
     "botLocate": "Go to bot",
     "botLastSeen": "Last seen: {{time}}",
-    "satelliteUnexplored": "Not explored yet — click to go to the satellite"
+    "satelliteUnexplored": "Not explored yet — click to go to the satellite",
+    "timeline": {
+      "start": "Period start",
+      "prevChange": "Previous map change",
+      "nextChange": "Next map change",
+      "play": "Play the period",
+      "pause": "Pause",
+      "speed": "Playback speed (1× — the whole period in a minute)",
+      "live": "Now",
+      "liveHint": "Back to the current map",
+      "liveNow": "Current map",
+      "changes": "map changes: {{n}} of {{total}}",
+      "changesHint": "How many chunk changes of the period happened before the selected moment",
+      "aria": "Map history timeline",
+      "keysHint": "←/→ — step (Shift — bigger), PgUp/PgDn — adjacent change, Home — start, End/Esc — now, Space — play",
+      "binChanges": "chunk changes: {{count}}",
+      "truncated": "Too many changes — showing the newest, the period start moved later",
+      "moreBots": "more bots without a lane: {{count}}",
+      "banner": "History: map at {{time}}",
+      "bannerHint": "map and bots as they were at that moment",
+      "backToLive": "Back to current map",
+      "notRecorded": "history not recorded yet",
+      "beforeSince": "Map history is recorded since {{time}} — earlier the earliest known state is shown"
+    }
   },
   "mining": {
     "title": "Where to mine",

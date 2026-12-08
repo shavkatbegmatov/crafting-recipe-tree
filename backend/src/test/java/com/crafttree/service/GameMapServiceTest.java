@@ -2,6 +2,7 @@ package com.crafttree.service;
 
 import com.crafttree.dto.MapChunksIngestRequest;
 import com.crafttree.dto.MapChunksIngestRequest.Chunk;
+import com.crafttree.dto.MapHistoryDto;
 import com.crafttree.dto.MapIngestResultDto;
 import com.crafttree.entity.User;
 import jakarta.validation.Validation;
@@ -15,11 +16,13 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowCallbackHandler;
+import org.springframework.jdbc.core.RowMapper;
 
 import java.sql.ResultSet;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -211,6 +214,139 @@ class GameMapServiceTest {
     void chunksArea() {
         assertThatThrownBy(() -> service.chunks(0, 0, 20, 19)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> service.chunks(5, 5, 4, 5)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.chunksAt(0, 0, 20, 19, Instant.now()))
+                .isInstanceOf(IllegalArgumentException.class);
+        verifyNoInteractions(jdbc);
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Object[]> versionsWritten() {
+        ArgumentCaptor<List<Object[]>> rows = ArgumentCaptor.forClass(List.class);
+        verify(jdbc).batchUpdate(startsWith("INSERT INTO game_map_chunk_versions"), rows.capture());
+        return rows.getValue();
+    }
+
+    @Test
+    @DisplayName("tarix: yangi chunk versiya sifatida yoziladi")
+    void historyNewChunk() {
+        var req = new MapChunksIngestRequest(Instant.now().minusSeconds(5), List.of(
+                new Chunk(164, 558, fill(23), fill(23))));
+
+        service.ingest(uploader, req);
+
+        Object[] v = versionsWritten().get(0);
+        assertThat(v[0]).isEqualTo(164);
+        assertThat(((Timestamp) v[2]).toInstant()).isEqualTo(req.capturedAt());
+        assertThat((byte[]) v[4]).isEqualTo(fill(23));
+        assertThat(v[5]).isEqualTo(23);         // dominant
+        assertThat(v[8]).isEqualTo(1L);
+    }
+
+    @Test
+    @DisplayName("tarix: mazmuni o'zgarmagan yangi holat versiya qo'shmaydi, o'zgargani qo'shadi")
+    void historyOnlyChanges() {
+        Instant old = Instant.now().minusSeconds(60);
+        stored(164, 558, fill(16), opened(0, 100), old, 2L);
+        var same = new MapChunksIngestRequest(Instant.now().minusSeconds(5), List.of(
+                new Chunk(164, 558, fill(16), opened(0, 100))));
+        service.ingest(uploader, same);
+        verify(jdbc, never()).batchUpdate(startsWith("INSERT INTO game_map_chunk_versions"), anyList());
+
+        var more = new MapChunksIngestRequest(Instant.now().minusSeconds(4), List.of(
+                new Chunk(164, 558, fill(16), opened(0, 150))));
+        service.ingest(uploader, more);
+        Object[] v = versionsWritten().get(0);
+        assertThat((byte[]) v[4]).isEqualTo(opened(0, 150));
+        assertThat(((Timestamp) v[2]).toInstant()).isEqualTo(more.capturedAt());
+    }
+
+    @Test
+    @DisplayName("tarix: eskirgan chunk qo'shgan hujayralar o'sha (eski) versiyaga yoziladi")
+    void historyOlderUpdatesThatVersion() {
+        Instant newer = Instant.now().minusSeconds(5);
+        stored(164, 558, fill(16), opened(0, 100), newer, 2L);
+        service.ingest(uploader, new MapChunksIngestRequest(Instant.now().minusSeconds(60), List.of(
+                new Chunk(164, 558, fill(16), opened(100, 200)))));
+
+        Object[] v = versionsWritten().get(0);
+        assertThat(((Timestamp) v[2]).toInstant()).isEqualTo(newer);
+        assertThat((byte[]) v[4]).isEqualTo(opened(0, 200));
+        assertThat(v[8]).isEqualTo(2L);
+    }
+
+    @Test
+    @DisplayName("tarix: siyraklashtirish soatiga ko'pi bilan bir marta bajariladi")
+    void historyThinnedHourly() {
+        for (int i = 0; i < 3; i++) {
+            service.ingest(uploader, new MapChunksIngestRequest(Instant.now().minusSeconds(5), List.of(
+                    new Chunk(164 + i, 558, fill(16), fill(1)))));
+        }
+        // bitta siyraklashtirish — ikkita DELETE (soatlik va eskirgan)
+        verify(jdbc, times(2)).update(startsWith("DELETE FROM game_map_chunk_versions"), any(Object[].class));
+    }
+
+    @SuppressWarnings("unchecked")
+    private void historyRows(List<long[]> changes, List<long[]> base) {
+        when(jdbc.query(startsWith("SELECT captured_at, cx"), any(RowMapper.class), any(), any()))
+                .thenReturn(changes);
+        when(jdbc.query(startsWith("SELECT DISTINCT ON (cx, cy) captured_at"), any(RowMapper.class), any()))
+                .thenReturn(base);
+    }
+
+    @Test
+    @DisplayName("tarix: o'zgarishlar vaqt bo'yicha o'sib boradi, boshlang'ich holat davr boshida")
+    void history() {
+        historyRows(
+                List.of(new long[]{3_000, 1, 1, 16, 50, 4}, new long[]{2_000, 1, 2, 23, 10, 0}),
+                List.of(new long[]{1_000, 1, 1, 16, 20, 4}));
+        Instant first = Instant.parse("2026-12-08T10:00:00Z");
+        when(jdbc.queryForObject(startsWith("SELECT min(captured_at)"), eq(Timestamp.class), any(Object[].class)))
+                .thenReturn(Timestamp.from(first));
+
+        MapHistoryDto res = service.history(24);
+
+        assertThat(res.truncated()).isFalse();
+        assertThat(res.changes()).extracting(c -> c[0]).containsExactly(2_000L, 3_000L);
+        assertThat(res.base()).hasSize(1);
+        assertThat(Duration.between(res.from(), res.to())).isEqualTo(Duration.ofHours(24));
+        // tarix boshi — shartli boshlang'ich holatdan keyingi birinchi haqiqiy versiya
+        assertThat(res.since()).isEqualTo(first);
+    }
+
+    @Test
+    @DisplayName("tarix: hali haqiqiy versiya yo'q — tarix boshi hozir")
+    void historySinceNow() {
+        historyRows(List.of(), List.of(new long[]{946_684_800_000L, 1, 1, 16, 20, 4}));
+
+        MapHistoryDto res = service.history(24);
+
+        assertThat(res.since()).isEqualTo(res.to());
+    }
+
+    @Test
+    @DisplayName("tarix: o'zgarishlar ko'p bo'lsa eng yangilari qoladi, davr boshi suriladi")
+    void historyTruncates() {
+        int max = GameMapService.MAX_HISTORY_CHANGES;
+        List<long[]> rows = new ArrayList<>();
+        for (int i = 0; i <= max; i++) {
+            rows.add(new long[]{10_000_000L - i, 1, 1, 16, 0, 0});   // kamayish tartibida, ikkita eng eskisi
+        }
+        historyRows(rows, List.of());
+
+        MapHistoryDto res = service.history(720);
+
+        assertThat(res.truncated()).isTrue();
+        long start = 10_000_000L - (max - 1);
+        assertThat(res.from()).isEqualTo(Instant.ofEpochMilli(start));
+        assertThat(res.changes()).hasSize(max - 1);
+        assertThat(res.changes().get(0)[0]).isEqualTo(start + 1);
+    }
+
+    @Test
+    @DisplayName("tarix: davr 1..720 soat")
+    void historyHours() {
+        assertThatThrownBy(() -> service.history(0)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.history(721)).isInstanceOf(IllegalArgumentException.class);
         verifyNoInteractions(jdbc);
     }
 

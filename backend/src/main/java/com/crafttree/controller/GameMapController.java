@@ -4,6 +4,7 @@ import com.crafttree.dto.MapBotsDto;
 import com.crafttree.dto.MapBotsIngestRequest;
 import com.crafttree.dto.MapChunkDto;
 import com.crafttree.dto.MapChunksIngestRequest;
+import com.crafttree.dto.MapHistoryDto;
 import com.crafttree.dto.MapIngestResultDto;
 import com.crafttree.dto.MapOverviewDto;
 import com.crafttree.entity.User;
@@ -17,6 +18,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -49,10 +51,20 @@ public class GameMapController {
     }
 
     @GetMapping("/chunks")
-    @Operation(summary = "Hududdagi chunk'larning hujayralari (ko'pi bilan 400 chunk)")
+    @Operation(summary = "Hududdagi chunk'larning hujayralari (ko'pi bilan 400 chunk); `at` (unix ms) — "
+            + "o'sha paytdagi holat")
     public List<MapChunkDto> chunks(@RequestParam int x0, @RequestParam int y0,
-                                    @RequestParam int x1, @RequestParam int y1) {
-        return mapService.chunks(x0, y0, x1, y1);
+                                    @RequestParam int x1, @RequestParam int y1,
+                                    @RequestParam(required = false) Long at) {
+        return at == null
+                ? mapService.chunks(x0, y0, x1, y1)
+                : mapService.chunksAt(x0, y0, x1, y1, Instant.ofEpochMilli(at));
+    }
+
+    @GetMapping("/history")
+    @Operation(summary = "Xarita tarixi: so'nggi `hours` soatdagi o'zgarishlar va davr boshidagi holat (1..720)")
+    public MapHistoryDto history(@RequestParam(defaultValue = "24") int hours) {
+        return mapService.history(hours);
     }
 
     @PostMapping("/bots")

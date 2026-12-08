@@ -25,9 +25,39 @@ export async function fetchMapOverview(): Promise<MapOverview> {
   return data
 }
 
-/** Chunk koordinatalarida, chegaralar kiradi; hudud 400 chunk'dan oshmasin. */
-export async function fetchMapChunks(x0: number, y0: number, x1: number, y1: number): Promise<MapChunkRaw[]> {
-  const { data } = await client.get('/market/map/chunks', { params: { x0, y0, x1, y1 } })
+/**
+ * Chunk koordinatalarida, chegaralar kiradi; hudud 400 chunk'dan oshmasin. `at` (unix ms) —
+ * o'sha paytdagi holat (tarix), bo'lmasa — hozirgi.
+ */
+export async function fetchMapChunks(
+  x0: number, y0: number, x1: number, y1: number, at?: number | null,
+): Promise<MapChunkRaw[]> {
+  const params = at == null ? { x0, y0, x1, y1 } : { x0, y0, x1, y1, at }
+  const { data } = await client.get('/market/map/chunks', { params })
+  return data
+}
+
+/** Chunk versiyasi: `[unix ms, cx, cy, dominant, explored, rocks]`. */
+export type MapVersion = [number, number, number, number, number, number]
+
+/**
+ * Xarita tarixi: `base` — davr boshidagi holat (har chunk'ning `from`gacha oxirgi versiyasi),
+ * `changes` — davr ichidagi o'zgarishlar, vaqt bo'yicha o'sib boradi.
+ */
+export interface MapHistory {
+  /** Tarix yozila boshlagan payt: undan oldin xarita eng erta ma'lum holatida. */
+  since: string
+  from: string
+  to: string
+  /** O'zgarishlar juda ko'p — eng yangilari qolgan, `from` kechroqqa surilgan. */
+  truncated: boolean
+  base: MapVersion[]
+  changes: MapVersion[]
+}
+
+/** So'nggi `hours` soatdagi xarita tarixi (1..720). */
+export async function fetchMapHistory(hours: number): Promise<MapHistory> {
+  const { data } = await client.get('/market/map/history', { params: { hours } })
   return data
 }
 

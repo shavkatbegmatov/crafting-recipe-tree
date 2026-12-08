@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { PointerEvent as ReactPointerEvent } from 'react'
+import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Maximize, Minus, Plus, ZoomIn } from 'lucide-react'
 import type { BotTrackPoint, MapOverview } from '../../api/map'
 import { useMapTiles } from '../../hooks/useMap'
-import type { MapChunkCells, MapTile } from '../../hooks/useMap'
+import type { MapChunkCells, MapTile, TileRequest } from '../../hooks/useMap'
 import {
   BACKGROUND, CHUNK, cellKey, codesMask, isExplored, knownCell, overviewColor, paintChunk, rgbCss,
 } from '../../utils/mapCells'
@@ -43,6 +43,15 @@ interface Props {
   trackFrom?: number
   /** Hudud nomlari (yo'ldoshlar) — hudud chegarasining yuqori chap burchagi ustida yoziladi. */
   areaLabels?: readonly AreaLabel[]
+  /**
+   * Tarix rejimi: tile'ning ko'rsatiladigan versiyasi (unix ms) yoki `null` — hozirgi holat.
+   * Berilmasa — hamma tile hozirgi holatda.
+   */
+  tileAt?: (tx: number, ty: number) => number | null
+  /** Yo'l shaffofligi shu paytga nisbatan (tarixda — ko'rsatilayotgan payt); bo'lmasa — hozir. */
+  trackTo?: number
+  /** Tarix rejimi belgisi — kanvas ustida (chap yuqorida), sahifa joyidan siljimaydi. */
+  historyBadge?: ReactNode
 }
 
 export interface AreaLabel {
@@ -67,7 +76,7 @@ const TILE_CACHE = 64
  */
 export default function GameMapCanvas({
   overview, mode, highlight, initialView, home, focus, onViewChange, bots = NO_BOTS, trackFrom = 0,
-  areaLabels = NO_LABELS,
+  areaLabels = NO_LABELS, tileAt, trackTo, historyBadge,
 }: Props) {
   const { t, i18n } = useTranslation()
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -132,8 +141,9 @@ export default function GameMapCanvas({
   const occupied = useMemo(() => occupiedTiles(overview.chunks), [overview.chunks])
 
   const detail = !!view && view.s >= DETAIL_SCALE
-  const wanted = detail && view ? visibleTiles(view, size.w, size.h, occupied) : []
-  const wantedKey = wanted.map(([x, y]) => `${x},${y}`).join(';')
+  const wanted: TileRequest[] = (detail && view ? visibleTiles(view, size.w, size.h, occupied) : [])
+    .map(([x, y]) => [x, y, tileAt ? tileAt(x, y) : null])
+  const wantedKey = wanted.map(([x, y, at]) => `${x},${y}@${at}`).join(';')
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const stableWanted = useMemo(() => wanted, [wantedKey])
   const tileResults = useMapTiles(stableWanted, overview.updatedAt)
@@ -249,7 +259,7 @@ export default function GameMapCanvas({
         // hujayra markazi, yaxlitlanmagan — chiziq silliq bo'lsin
         const px = (wx: number) => (wx + 0.5 - left) * s
         const py = (wy: number) => (wy + 0.5 - top) * s
-        const now = Date.now()
+        const now = trackTo ?? Date.now()
         const lw = Math.min(3.5, Math.max(1.5, s * 0.35))
         ctx.lineJoin = 'round'
         ctx.lineCap = 'round'
@@ -311,7 +321,7 @@ export default function GameMapCanvas({
     })
     return () => cancelAnimationFrame(frame)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, size, overview.chunks, mode, hlKey, tilesSig, detail, hover, bots, trackFrom, areaLabels])
+  }, [view, size, overview.chunks, mode, hlKey, tilesSig, detail, hover, bots, trackFrom, trackTo, areaLabels])
 
   const local = (e: ReactPointerEvent) => {
     const r = canvasRef.current!.getBoundingClientRect()
@@ -408,7 +418,12 @@ export default function GameMapCanvas({
     text-skin-muted hover:text-dark-gold hover:border-dark-border-hover transition-colors`
 
   return (
-    <div ref={wrapRef} className="relative h-[70vh] min-h-[420px] rounded-xl overflow-hidden border border-dark-border">
+    <div
+      ref={wrapRef}
+      className={`relative h-[66vh] min-h-[420px] rounded-xl overflow-hidden border ${
+        historyBadge ? 'border-amber-500/50' : 'border-dark-border'
+      }`}
+    >
       <canvas
         ref={canvasRef}
         className="absolute inset-0 w-full h-full touch-none cursor-grab active:cursor-grabbing"
@@ -437,7 +452,8 @@ export default function GameMapCanvas({
         </button>
       </div>
 
-      <div className="absolute top-2 left-2 flex items-center gap-2 pointer-events-none">
+      <div className="absolute top-2 left-2 right-12 flex flex-wrap items-center gap-2 pointer-events-none">
+        {historyBadge}
         {!detail && view && (
           <span className="flex items-center gap-1.5 text-[11px] px-2 py-1 rounded-md bg-dark-card/85
             border border-dark-border text-skin-muted">

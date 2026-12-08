@@ -1160,7 +1160,30 @@
     "botShow": "Xaritada ko'rsatish",
     "botLocate": "Botga o'tish",
     "botLastSeen": "Oxirgi marta: {{time}}",
-    "satelliteUnexplored": "Hali o'rganilmagan — yo'ldoshga o'tish uchun bosing"
+    "satelliteUnexplored": "Hali o'rganilmagan — yo'ldoshga o'tish uchun bosing",
+    "timeline": {
+      "start": "Davr boshiga",
+      "prevChange": "Xaritaning oldingi o'zgarishi",
+      "nextChange": "Xaritaning keyingi o'zgarishi",
+      "play": "Davrni o'ynatish",
+      "pause": "Pauza",
+      "speed": "O'ynatish tezligi (1× — butun davr bir daqiqada)",
+      "live": "Hozir",
+      "liveHint": "Hozirgi xaritaga qaytish",
+      "liveNow": "Hozirgi xarita",
+      "changes": "xarita o'zgarishlari: {{n}} / {{total}}",
+      "changesHint": "Davrdagi chunk o'zgarishlaridan nechtasi tanlangan paytgacha bo'lgan",
+      "aria": "Xarita tarixi shkalasi",
+      "keysHint": "←/→ — qadam (Shift — kattaroq), PgUp/PgDn — qo'shni o'zgarish, Home — boshi, End/Esc — hozir, probel — o'ynatish",
+      "binChanges": "chunk o'zgarishlari: {{count}}",
+      "truncated": "O'zgarishlar juda ko'p — eng yangilari ko'rsatilgan, davr boshi surilgan",
+      "moreBots": "chizig'i yo'q yana botlar: {{count}}",
+      "banner": "Tarix: xarita {{time}} holatida",
+      "bannerHint": "xarita va botlar — o'sha paytdagidek",
+      "backToLive": "Hozirgi xaritaga",
+      "notRecorded": "tarix hali yozilmagan",
+      "beforeSince": "Xarita tarixi {{time}} dan yozilmoqda — undan oldin eng erta ma'lum holat ko'rsatiladi"
+    }
   },
   "mining": {
     "title": "Qayerda qazib olinadi",
