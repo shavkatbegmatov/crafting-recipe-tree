@@ -1,5 +1,5 @@
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query'
-import { fetchMapBots, fetchMapChunks, fetchMapOverview } from '../api/map'
+import { fetchMapBots, fetchMapChunks, fetchMapHistory, fetchMapOverview } from '../api/map'
 import { decodeBase64 } from '../utils/mapCells'
 import { TILE, tileKey } from '../utils/mapView'
 
@@ -32,10 +32,10 @@ export function useMapOverview(enabled = true) {
   })
 }
 
-async function loadTile(tx: number, ty: number): Promise<MapTile> {
-  const raw = await fetchMapChunks(tx * TILE, ty * TILE, tx * TILE + TILE - 1, ty * TILE + TILE - 1)
+async function loadTile(tx: number, ty: number, at: number | null): Promise<MapTile> {
+  const raw = await fetchMapChunks(tx * TILE, ty * TILE, tx * TILE + TILE - 1, ty * TILE + TILE - 1, at)
   return {
-    key: tileKey(tx, ty),
+    key: at == null ? tileKey(tx, ty) : `${tileKey(tx, ty)}@${at}`,
     tx,
     ty,
     chunks: raw.map((c) => ({ x: c.x, y: c.y, terrain: decodeBase64(c.terrain), visible: decodeBase64(c.visible) })),
@@ -43,20 +43,35 @@ async function loadTile(tx: number, ty: number): Promise<MapTile> {
   }
 }
 
+/** Yuklanadigan tile: `[tx, ty, at]`, `at` — tarixdagi versiya vaqti (ms), `null` — hozirgi holat. */
+export type TileRequest = [number, number, number | null]
+
 /**
  * Ko'rinayotgan tile'lar hujayralari. `version` (overview `updatedAt`) o'zgarsa — yangi ma'lumot
- * kelgan, tile'lar qayta yuklanadi.
+ * kelgan, hozirgi tile'lar qayta yuklanadi. Tarixdagi tile o'zgarmaydi — keshda qoladi.
  */
-export function useMapTiles(tiles: [number, number][], version: string | null) {
+export function useMapTiles(tiles: TileRequest[], version: string | null) {
   return useQueries({
-    queries: tiles.map(([tx, ty]) => ({
-      queryKey: ['map', 'tile', tx, ty, version],
-      queryFn: () => loadTile(tx, ty),
+    queries: tiles.map(([tx, ty, at]) => ({
+      queryKey: at == null ? ['map', 'tile', tx, ty, version] : ['map', 'tileAt', tx, ty, at],
+      queryFn: () => loadTile(tx, ty, at),
       staleTime: Infinity,
       gcTime: 5 * 60_000,
-      // yangilanayotganda eski rasm o'chib-yonmasin (faqat shu tile'niki bo'lsa)
-      placeholderData: (prev: MapTile | undefined) => (prev?.key === tileKey(tx, ty) ? prev : undefined),
+      // yangilanayotganda (yoki boshqa paytga o'tganda) eski rasm o'chib-yonmasin — faqat shu tile'niki bo'lsa
+      placeholderData: (prev: MapTile | undefined) => (prev?.tx === tx && prev?.ty === ty ? prev : undefined),
     })),
+  })
+}
+
+/** Xarita tarixi (vaqt shkalasi uchun); recorder yangi chunk yuborganda yangilanadi. */
+export function useMapHistory(hours: number, enabled = true) {
+  return useQuery({
+    queryKey: ['map', 'history', hours],
+    queryFn: () => fetchMapHistory(hours),
+    enabled,
+    staleTime: 30_000,
+    refetchInterval: REFRESH_MS,
+    placeholderData: keepPreviousData,
   })
 }
 

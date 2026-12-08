@@ -1,13 +1,18 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Bot as BotIcon, LocateFixed, LogIn, Map as MapIcon, X } from 'lucide-react'
+import { ArrowLeft, Bot as BotIcon, History, LocateFixed, LogIn, Map as MapIcon, Radio, X } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useContentWidth } from '../hooks/useContentWidth'
 import { useGoBack } from '../hooks/useGoBack'
-import { useMapBots, useMapOverview } from '../hooks/useMap'
+import { useMapBots, useMapHistory, useMapOverview } from '../hooks/useMap'
+import { useThrottledValue } from '../hooks/useThrottledValue'
 import GameMapCanvas from '../components/map/GameMapCanvas'
 import type { CanvasBot } from '../components/map/GameMapCanvas'
+import MapTimeline from '../components/map/MapTimeline'
+import {
+  OverviewCursor, PLAY_DURATION_MS, botAt, buildHistoryIndex, tileVersionAt,
+} from '../utils/mapHistory'
 import Spinner from '../components/ui/Spinner'
 import { CELL_GROUPS, CHUNK, SPACE_COLOR, codesMask, isSpace, rgbCss } from '../utils/mapCells'
 import type { MapMode } from '../utils/mapCells'
@@ -90,6 +95,83 @@ export default function MapPage() {
     return next
   })
 
+  // --- Vaqt mashinasi: ?t=<unix ms> — xarita va botlar o'sha paytdagidek (davr — botlar davri) ---
+  const historyQuery = useMapHistory(period, !!user)
+  const index = useMemo(
+    () => (historyQuery.data ? buildHistoryIndex(historyQuery.data) : null),
+    [historyQuery.data],
+  )
+  const tParam = params.get('t')
+  const [time, setTime] = useState<number | null>(() => {
+    const n = Number(tParam)
+    return tParam && Number.isFinite(n) && n > 0 ? n : null
+  })
+  const [playing, setPlaying] = useState(false)
+  const [speed, setSpeed] = useState(1)
+  // davr almashsa ham payt davr ichida qoladi
+  const at = time != null && index ? Math.min(index.to, Math.max(index.from, time)) : null
+
+  const goLive = useCallback(() => {
+    setPlaying(false)
+    setTime(null)
+  }, [])
+  const pickTime = useCallback((t: number) => {
+    setPlaying(false)
+    setTime(t)
+  }, [])
+  const togglePlay = () => {
+    if (!index) return
+    if (playing) {
+      setPlaying(false)
+      return
+    }
+    if (time == null || time >= index.to) setTime(index.from)
+    setPlaying(true)
+  }
+
+  // O'ynatish: butun davr 1× da bir daqiqada; ~20 kadr/s yetarli
+  useEffect(() => {
+    if (!playing || !index) return
+    const rate = ((index.to - index.from) / PLAY_DURATION_MS) * speed
+    let last = performance.now()
+    let raf = requestAnimationFrame(function tick(now) {
+      if (now - last >= 50) {
+        const dt = now - last
+        last = now
+        setTime((cur) => Math.min(index.to, (cur ?? index.from) + dt * rate))
+      }
+      raf = requestAnimationFrame(tick)
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [playing, index, speed])
+  useEffect(() => {
+    if (playing && index && time != null && time >= index.to) goLive()
+  }, [playing, index, time, goLive])
+
+  // URL'ga — to'xtaganda (o'ynatish paytida har kadrda emas)
+  useEffect(() => {
+    if (playing) return
+    const want = time == null ? null : String(Math.round(time))
+    if (want === tParam) return
+    const id = window.setTimeout(() => setParams((p) => {
+      if (want == null) p.delete('t')
+      else p.set('t', want)
+      return p
+    }, { replace: true }), 400)
+    return () => window.clearTimeout(id)
+  }, [time, playing, tParam, setParams])
+
+  const cursor = useMemo(() => (index ? new OverviewCursor(index) : null), [index])
+  const histChunks = useMemo(() => (cursor && at != null ? cursor.at(at) : null), [cursor, at])
+  // Hujayralar (tile) so'rovi — payt to'xtaganda yoki sekin o'zgarganda
+  const tileTime = useThrottledValue(at, 400)
+  const tileAt = useMemo(
+    () => (index && at != null && tileTime != null
+      ? (tx: number, ty: number) => tileVersionAt(index, tx, ty, tileTime)
+      : undefined),
+    [index, at != null, tileTime], // eslint-disable-line react-hooks/exhaustive-deps
+  )
+
   const botsData = botsQuery.data
   // rang ro'yxatdagi o'ringa bog'liq — yashirilganlar boshqalarini qayta bo'yamaydi
   const allBots: CanvasBot[] = useMemo(() => (botsData?.bots ?? []).map((b, i) => ({
@@ -100,7 +182,11 @@ export default function MapPage() {
     pos: botPosition(b),
     lastSeenAt: b.lastSeenAt,
   })), [botsData])
-  const shownBots = useMemo(() => allBots.filter((b) => !hiddenBots.has(b.id)), [allBots, hiddenBots])
+  const visibleBots = useMemo(() => allBots.filter((b) => !hiddenBots.has(b.id)), [allBots, hiddenBots])
+  const shownBots = useMemo(() => (at == null ? visibleBots : visibleBots.map((b) => {
+    const s = botAt(b.points, at, { at: b.lastSeenAt ? Date.parse(b.lastSeenAt) : null, pos: b.pos })
+    return { ...b, points: s.points, pos: s.pos, lastSeenAt: s.seenAt != null ? new Date(s.seenAt).toISOString() : null }
+  })), [visibleBots, at])
   const trackFrom = botsData ? Date.parse(botsData.from) : 0
 
   const clearHighlight = () => setParams((p) => {
@@ -109,12 +195,23 @@ export default function MapPage() {
   }, { replace: true })
 
   const data = overview.data
+  const shown = useMemo(
+    () => (data && histChunks ? { ...data, chunks: histChunks } : data),
+    [data, histChunks],
+  )
+  // Hududlar — hozirgi xaritadan (nomlar va ro'yxat vaqt bilan sakramasin)
+  const geo = useMemo(
+    () => (data ? { clusters: mapClusters(data.chunks), areas: mapAreas(data.chunks) } : null),
+    [data],
+  )
+  // Jinslar soni va ochilgan ulush — ko'rsatilayotgan paytdagi xaritadan
+  const statsChunks = useThrottledValue(shown?.chunks, 400)
   const stats = useMemo(() => {
-    if (!data) return null
+    if (!statsChunks || !geo) return null
     const counts = new Map<string, number>()
     let landChunks = 0
     let exploredSum = 0
-    for (const c of data.chunks) {
+    for (const c of statsChunks) {
       for (const g of CELL_GROUPS) {
         if (c[4] & codesMask(g.codes)) counts.set(g.key, (counts.get(g.key) ?? 0) + 1)
       }
@@ -125,11 +222,12 @@ export default function MapPage() {
     }
     return {
       counts,
+      chunks: statsChunks.length,
       explored: landChunks ? Math.round(exploredSum / landChunks) : 0,
-      clusters: mapClusters(data.chunks),
-      areas: mapAreas(data.chunks),
+      clusters: geo.clusters,
+      areas: geo.areas,
     }
-  }, [data])
+  }, [statsChunks, geo])
 
   // Hudud nomi: yo'ldosh nomi; yo'ldoshga tushmagan klaster — "Область N". Hali chunk'i yo'q
   // yo'ldoshlar ham ro'yxatda (minerallari ko'rinsin, bosilsa — o'sha joyga o'tiladi).
@@ -185,9 +283,9 @@ export default function MapPage() {
         <p className="text-xs text-skin-muted mt-1">{t('map.subtitle')}</p>
       </div>
 
-      {overview.isLoading ? (
+      {overview.isLoading || (data && !stats) ? (
         <div className="flex justify-center py-16"><Spinner /></div>
-      ) : overview.isError || !data || !stats ? (
+      ) : overview.isError || !data || !shown || !stats ? (
         <div className="panel py-10 text-center text-sm text-red-400">{t('common.loadFailed')}</div>
       ) : data.chunks.length === 0 ? (
         <div className="panel py-12 text-center text-sm text-skin-dark">{t('map.noData')}</div>
@@ -212,7 +310,7 @@ export default function MapPage() {
               ))}
             </div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-skin-muted">
-              <span>{t('map.chunks', { count: data.chunks.length })}</span>
+              <span>{t('map.chunks', { count: stats.chunks })}</span>
               <span>{t('map.exploredPct', { pct: stats.explored })}</span>
               {data.updatedAt && (
                 <span title={new Date(data.updatedAt).toLocaleString(intlLocale(i18n.language))}>
@@ -223,9 +321,38 @@ export default function MapPage() {
           </div>
 
           <div className="flex flex-col lg:flex-row gap-4">
-            <div className="flex-1 min-w-0">
+            <div className="flex-1 min-w-0 space-y-2">
               <GameMapCanvas
-                overview={data}
+                historyBadge={time != null && (
+                  <div
+                    className="pointer-events-auto flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border
+                      border-amber-500/40 bg-[#241c10]/90 px-2 py-1 text-[11px] text-amber-200 shadow-panel"
+                    data-testid="map-history-banner"
+                  >
+                    <History size={12} className="shrink-0" aria-hidden="true" />
+                    {at != null ? (
+                      <span title={t('map.timeline.bannerHint')}>
+                        <span className="font-medium">
+                          {t('map.timeline.banner', { time: new Date(at).toLocaleString(intlLocale(lang)) })}
+                        </span>
+                        <span className="text-amber-200/70">
+                          {' '}({relativeTime(new Date(at).toISOString(), intlLocale(lang))})
+                        </span>
+                      </span>
+                    ) : (
+                      <span>{t('map.loading')}</span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={goLive}
+                      className="inline-flex items-center gap-1 rounded border border-amber-400/40 px-1.5 py-px
+                        text-amber-100 hover:bg-amber-400/15 transition-colors"
+                    >
+                      <Radio size={10} /> {t('map.timeline.backToLive')}
+                    </button>
+                  </div>
+                )}
+                overview={shown}
                 mode={mode}
                 highlight={highlight}
                 initialView={initialView}
@@ -234,7 +361,22 @@ export default function MapPage() {
                 onViewChange={onViewChange}
                 bots={shownBots}
                 trackFrom={trackFrom}
+                trackTo={at ?? undefined}
+                tileAt={tileAt}
                 areaLabels={areaLabels}
+              />
+              <MapTimeline
+                index={index}
+                time={at}
+                onTime={pickTime}
+                onLive={goLive}
+                playing={playing}
+                onTogglePlay={togglePlay}
+                speed={speed}
+                onSpeed={setSpeed}
+                bots={visibleBots}
+                loading={historyQuery.isFetching && !historyQuery.data}
+                locale={intlLocale(lang)}
               />
             </div>
 
