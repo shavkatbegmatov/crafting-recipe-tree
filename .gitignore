@@ -9,8 +9,8 @@ backend/.mvn/wrapper/maven-wrapper.jar
 # Frontend
 frontend/node_modules/
 frontend/dist/
-frontend/tsconfig.tsbuildinfo
 frontend/*.tsbuildinfo
+frontend/coverage/
 # CI yig'adigan recorder ZIP'i (frontend image'iga qo'shiladi)
 frontend/public/downloads/
 
@@ -28,6 +28,15 @@ frontend/playwright/.cache/
 # OS
 .DS_Store
 Thumbs.db
+desktop.ini
+
+# Vaqtinchalik fayllar: skrinshotlar, qoralamalar, merge qoldiqlari
+temp/
+tmp/
+*.tmp
+*.bak
+*.orig
+*.rej
 
 # Docker
 pgdata/
@@ -65,3 +74,4 @@ tools/erz-market-recorder/data/
 __pycache__/
 *.pyc
 .venv/
+.pytest_cache/
