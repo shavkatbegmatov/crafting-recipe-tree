@@ -1,0 +1,155 @@
+# AI agentlar uchun qo'llanma (Claude Code, Gemini CLI va boshqalar)
+
+Bu fayl loyihani boshqa kompyuterdan (masalan, ishxonadan) yoki boshqa agent bilan davom ettirish
+uchun yozilgan. Avval shuni o'qing, keyin [README.md](README.md) va `docs/` ni.
+Oxirgi yangilanish: **2026-12-09**.
+
+## Muloqot va uslub
+
+- Foydalanuvchiga **o'zbek tilida** (lotin), to'g'ri imlo bilan javob bering. Kod identifikatorlari
+  va texnik atamalar asl holicha qoladi. Koddagi izohlar ham o'zbekcha — mavjud uslubga moslang.
+- Saytning asosiy auditoriyasi rus tilida; foydalanuvchining sayt tili — `ru`.
+- Ish oqimi standart: foydalanuvchi vazifa beradi → siz o'zingiz oxirigacha yetkazasiz (quyida).
+  Foydalanuvchi "avtopilot" desa — qaror so'ramang, oqilona standartni tanlang va natijani ayting.
+
+## Loyiha
+
+ERZ Online o'yini uchun yordamchi sayt: retseptlar daraxti, kalkulyator, bozor narxlari (hablar
+bo'yicha), narx bildirishnomalari, xarita, chat va boshqalar.
+
+| Qism | Texnologiya | Joyi |
+|---|---|---|
+| Backend | Spring Boot 3.4, Java 17, Maven (`mvnw`), Flyway, PostgreSQL | `backend/` |
+| Frontend | React 18, Vite 5, TypeScript, TanStack Query, i18next (ru, uz, uz-cyr, en) | `frontend/` |
+| Recorder | Python: o'yin trafigini **passiv** o'qib, bozor narxlarini saytga yuboradi | `tools/erz-market-recorder/` |
+| Ops | Kunlik backup'ni Telegram'ga yuborish skripti | `scripts/`, `docs/backups.md` |
+
+- **Production:** sayt https://erz-online.uz, API https://api.erz-online.uz/api.
+- Prod'ni tekshirishda Windows'da Git Bash `curl` emas, PowerShell `Invoke-WebRequest` ishlating:
+  curl bu yerda yolg'on xato beradi.
+
+## Ish oqimi (har bir vazifa)
+
+1. `main` dan branch oching (`feat/...`, `fix/...`, `docs/...`).
+2. O'zgartiring va testlarni lokal ishga tushiring:
+   - backend: `cd backend && ./mvnw -q test` (Windows: `mvnw.cmd`);
+   - frontend: `cd frontend && npx vitest run && npm run build` (`build` ichida `tsc -b` ham bor).
+3. Commit (xabar o'zbekcha, conventional: `feat(scope): ...`). Claude Code bilan ishlanganda commit
+   oxirida `Co-Authored-By: Claude ... <noreply@anthropic.com>` qatori, PR tavsifi oxirida
+   `🤖 Generated with [Claude Code](https://claude.com/claude-code)` turadi.
+4. `gh pr create`, so'ng CI'ni kuting: `gh pr checks <N> --watch`.
+   - Backend CI'dagi **"429 Too Many Requests"** (Maven Central) kod xatosi emas — failed job'ni
+     qayta ishga tushiring.
+5. Squash-merge: `gh pr merge <N> --squash --delete-branch`. Merge va deploy foydalanuvchi
+   tomonidan oldindan ruxsat etilgan.
+6. `main` CI rasmlarni GHCR'ga yig'adi va Coolify'ga deploy qiladi (~5 daqiqa). Keyin prod'da
+   tekshiring: sayt, API va o'zgargan funksiya.
+
+## Qat'iy qoidalar
+
+- **Sirlarni commit qilmang.** `temp/`, `.claude/`, `application-dev.yml`, `.env` gitignore'da.
+  Repo **ochiq** (public) — hujjatga ham sir, parol, token yoki shaxsiy ma'lumot yozmang.
+- **Parol va tokenlarni o'zingiz kiritmang.** Ularni foydalanuvchi o'zi kiritadi: Coolify env,
+  BotFather tokeni, backup paroli va hokazo.
+- Lokal test akkauntlarini tasodifiy parol bilan yarating va ishdan keyin o'chiring.
+- **Prod bazasiga tegadigan migratsiyadan oldin** serverda `pg_dump` backup oling. Usul
+  `docs/backups.md` da. Faqat frontend yoki migratsiyasiz o'zgarishlarga backup shart emas.
+- Server umumiy: unda ~10 ta boshqa loyiha bor, xotira tor (7,8 GB).
+  - Boshqa loyihalarga tegmang.
+  - Server vaqt mintaqasini o'zgartirmang (Coolify jadvallari UTC bo'yicha).
+  - Deploylarni ustma-ust qo'ymang.
+- Recorder faqat passiv o'qiydi. O'yin serveriga faol so'rov yuboradigan narsa yozmang.
+- O'yin versiyasi **5.9.0** bazada ataylab saqlangan (5.23.0 bilan bir xil) — o'chirmang.
+- Fayl oxirlari: ko'p fayllar CRLF. `.sh` va `.cron` doim LF (`.gitattributes`).
+  Tahrirda mavjud oxirni saqlang.
+
+## Lokal ishga tushirish
+
+- Backend `dev` profili lokal PostgreSQL'ni kutadi. `backend/src/main/resources/application-dev.yml`
+  repoda **yo'q** — yangi kompyuterda uni o'zingiz yarating:
+
+  ```yaml
+  server:
+    port: 8089
+  spring:
+    datasource:
+      url: jdbc:postgresql://localhost:5432/crafting_recipe_db
+      username: crafting_recipe_user
+      password: <lokal-parol>
+    jpa:
+      hibernate:
+        ddl-auto: validate
+    flyway:
+      enabled: true
+      locations: classpath:db/migration
+  ```
+
+  Ishga tushirish: `./mvnw -Dspring-boot.run.profiles=dev spring-boot:run`. Flyway barcha
+  migratsiyalarni o'zi qo'llaydi.
+- Frontend: `frontend/.env` ichida `VITE_API_URL=http://localhost:8089` qatori bo'lsin, keyin
+  `npm run dev`. Vite `/api`, `/uploads` va `/ws` ni backend'ga proksi qiladi.
+  - Frontend 5173 dan boshqa portda bo'lsa, backend'ni
+    `APP_CORS_ALLOWED_ORIGINS=http://localhost:5173,http://localhost:<port>` bilan ishga tushiring.
+    Aks holda "Invalid CORS request" chiqadi.
+- Bo'sh bazada bozor hablari bo'lmaydi, bozor sahifasining katta qismi esa chiqmaydi. Test
+  ma'lumotini recorder kodi orqali yuboring (`tools/erz-market-recorder/market_db.py` va
+  `site_sync.py`): admin test foydalanuvchi → market token → snapshot. Ishdan keyin o'chiring.
+- Ko'p tilli UI o'zgarishini eng uzun yorliqlar (RU/UZ) bilan tekshiring — EN qisqa.
+
+## Telegram (2026-12-09 holati)
+
+Bot: **@erz_online_uz_bot**. U ikki vazifani bajaradi:
+
+1. **Narx bildirishnomalari** (PR #113) — prod'da ishlaydi:
+   - token Coolify'dagi backend env'ida (`TELEGRAM_BOT_TOKEN`);
+   - egasining akkaunti ulangan, sinov xabari kelgan.
+
+   Kod:
+   - backend: `backend/src/main/java/com/crafttree/service/telegram/`, `TelegramController`;
+   - migratsiya: `V41__telegram_links.sql`;
+   - frontend: `frontend/src/components/market/TelegramConnect.tsx`.
+
+   Qanday ishlaydi:
+   - **Ulash:** sayt bir martalik `t.me/<bot>?start=<token>` havolasini beradi (15 daqiqa amal
+     qiladi, bazada faqat SHA-256 xeshi saqlanadi). Foydalanuvchi botda Start bosgach, webhook
+     `POST /api/telegram/webhook` chatni akkauntga ulaydi.
+   - **Webhook kaliti:** HMAC-SHA256, kalit sifatida token ishlatiladi; alohida env kerak emas.
+   - **Yuborish:** `NotificationService.notifyUser` → `TelegramService.onNotification`
+     (hozircha faqat `PRICE_ALERT`), tranzaksiya commit bo'lgach alohida oqimda.
+
+   Lokal sinov haqiqiy botsiz bajariladi:
+   - backend'ni `TELEGRAM_BOT_TOKEN=<soxta>`, `TELEGRAM_API_URL=http://127.0.0.1:<port>` va
+     `TELEGRAM_WEBHOOK_URL=...` bilan ishga tushiring, Bot API o'rniga kichik soxta HTTP serverdan
+     foydalaning;
+   - webhook'ga to'g'ri kalit sarlavhasi bilan update yuboring.
+2. **Kunlik backup** (`scripts/crafttree-backup-telegram.sh`, cron 03:45 Toshkent):
+   - eng yangi Coolify backup'ini shifrlab, egasining chatiga yuboradi;
+   - `--setup` webhook bilan to'qnashmaydi (PR #114): u webhook'ni vaqtincha olib tashlaydi,
+     keyin o'zi qaytaradi.
+
+## Faqat uydagi kompyuterda qilinadigan ishlar
+
+Quyidagilar ishxonada mavjud bo'lmasligi mumkin — kerak bo'lsa foydalanuvchiga ayting:
+
+- prod serverga SSH kaliti (migratsiyadan oldingi backup, server loglari, cron/skriptni yangilash);
+- recorder: Windows Task Scheduler vazifasi sifatida ishlaydi, o'yin trafigini o'qiydi;
+- lokal baza va undagi haqiqiy dev ma'lumotlari.
+
+Oddiy kod o'zgarishlari (PR → CI → merge → avtomatik deploy) SSH'siz ham to'liq ishlaydi.
+
+## Oxirgi ishlar va ochiq g'oyalar
+
+| PR | Nima |
+|---|---|
+| #109 | Bazaning kunlik backup'i shifrlangan holda Telegram'ga |
+| #110–#112 | CI: Node 24 actionlari, Maven 429 ga chidamlilik, Coolify jadvali UTC bo'yicha |
+| #113 | Narx bildirishnomalari Telegram'ga ham |
+| #114 | Backup `--setup` sayt webhook'i bilan ishlaydi |
+
+Ochiq g'oyalar (foydalanuvchi hali so'ramagan):
+
+- Telegram'ga boshqa bildirishnoma turlarini ham yuborish (`TelegramService.onNotification`).
+- «Тестовое сообщение» tugmasi faqat narx sharti bor bo'lsa ko'rinadi — Telegram blokini
+  profil yoki sozlamalarga ham chiqarish.
+- Asosiy JS bundle hajmini kichraytirish (code splitting).
+- Coolify panelini HTTPS orqali ochish (avval domen kerak edi — holatini tekshiring).
