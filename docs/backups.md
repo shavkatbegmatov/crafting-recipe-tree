@@ -32,6 +32,10 @@ Har kuni eng yangi Coolify nusxasini oladi, uning bugungi ekanini va `pg_restore
 
 **Parolni parollar menejeriga saqlang.** U yo'qolsa, Telegram'dagi nusxalarni ochib bo'lmaydi. Token yoki parolni almashtirish — `--setup` ni qayta ishga tushirish.
 
+**Bot sayt bilan umumiy.** @erz_online_uz_bot saytdagi narx bildirishnomalarini ham yuboradi: backend ishga tushganda botga webhook o'rnatadi (`TELEGRAM_BOT_TOKEN`, README'dagi env jadvali). Webhook bor paytda Telegram chatni aniqlash uchun kerak bo'lgan `getUpdates`'ni rad etadi (409). Shuning uchun `--setup` webhook'ni bir necha soniyaga olib tashlaydi, chatni aniqlagach esa o'sha manzil va backend kutgan kalit bilan qaytaradi. Kalit HMAC-SHA256 bo'lib, unda token kalit vazifasini bajaradi. Skript xato bilan tugasa yoki Ctrl+C bosilsa ham webhook qaytariladi. Shu oraliqda botga yozilgan xabarlarni Telegram keyin saytga yetkazadi, shuning uchun sayt boti ham Start'ga javob berishi mumkin — bu normal. Kunlik yuborishga (`sendDocument`) webhook ta'sir qilmaydi.
+
+Tokenni **almashtirsangiz** (`/revoke`), uni ikki joyda yangilang: `--setup` va Coolify'dagi backend env'i (`TELEGRAM_BOT_TOKEN`). Keyin backend'ni redeploy qiling — webhook kaliti tokendan hosil qilinadi.
+
 ### Kundalik ish
 
 ```bash

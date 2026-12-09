@@ -34,11 +34,21 @@ TG_BOT_TOKEN=""
 TG_CHAT_ID=""
 BACKUP_PASSPHRASE=""
 WORK=""
+# --setup webhook'ni vaqtincha olib tashlasa — qaytarilishi kerak bo'lgan manzil
+WEBHOOK_URL=""
 
 log() { printf '%s %s\n' "$(date '+%F %T')" "$*"; }
 
-cleanup() { if [[ -n $WORK ]]; then rm -rf -- "$WORK"; fi; }
+cleanup() {
+  restore_webhook
+  if [[ -n $WORK ]]; then rm -rf -- "$WORK"; fi
+}
 trap cleanup EXIT
+# Ctrl+C, ssh uzilishi yoki kill bilan tugasa ham EXIT trap ishlasin (webhook qaytsin, vaqtinchalik
+# fayllar o'chsin) — bash signal bilan o'lganda uni har doim ham chaqirmaydi
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
 
 # Telegram so'rovi. Token URL ichida bo'ladi: uni buyruq satriga (ps) chiqarmaslik uchun
 # manzilni curl'ga konfiguratsiya sifatida stdin orqali beramiz.
@@ -58,6 +68,29 @@ tg_ok() {
   if [[ ! $resp =~ $OK_RE ]]; then
     log "Telegram javobi: ${resp:0:300}"
     return 1
+  fi
+}
+
+# Bot sayt bilan umumiy: backend ishga tushganda unga webhook o'rnatadi (narx bildirishnomalari),
+# webhook bor paytda esa Telegram getUpdates'ni rad etadi (409). --setup chatni aniqlash uchun
+# webhook'ni bir necha soniyaga olib tashlaydi va keyin backend kutgan kalit bilan qaytaradi.
+# Kalit backend'dagi TelegramBotClient.webhookSecret() bilan bir xil: HMAC-SHA256(kalit=token).
+webhook_secret() {
+  # Token buyruq satriga (ps) chiqmasin — python'ga muhit o'zgaruvchisi orqali beriladi
+  TG_BOT_TOKEN=$TG_BOT_TOKEN python3 -c 'import hashlib, hmac, os
+print(hmac.new(os.environ["TG_BOT_TOKEN"].encode(), b"crafttree-telegram-webhook", hashlib.sha256).hexdigest())'
+}
+
+restore_webhook() {
+  [[ -n $WEBHOOK_URL ]] || return 0
+  local url=$WEBHOOK_URL secret
+  WEBHOOK_URL=""
+  if secret=$(webhook_secret) && tg_ok setWebhook --form-string "url=$url" \
+    --form-string "secret_token=$secret" --form-string 'allowed_updates=["message"]'; then
+    echo "Sayt webhook'i qaytarildi: $url"
+  else
+    echo "DIQQAT: sayt webhook'ini qaytarib bo'lmadi ($url). Backend'ni Coolify'da qayta ishga" >&2
+    echo "tushiring — u webhook'ni o'zi o'rnatadi. Ungacha saytda Telegram'ni ulash ishlamaydi." >&2
   fi
 }
 
@@ -184,12 +217,25 @@ setup() {
   bot=$(jq -r '.result.username' <<<"$me")
   echo "Bot: @$bot"
 
+  local hook
+  hook=$(tg getWebhookInfo | jq -r '.result.url // empty')
+  if [[ -n $hook ]]; then
+    command -v python3 >/dev/null || { echo "python3 kerak (webhook kalitini qaytarish uchun)" >&2; exit 1; }
+    echo "Bot saytning webhook'ida ishlayapti ($hook)."
+    echo "Chatni aniqlash uchun webhook bir necha soniyaga olib tashlanadi va keyin o'zi qaytariladi."
+    tg_ok deleteWebhook || { echo "Webhook'ni olib tashlab bo'lmadi." >&2; exit 1; }
+    WEBHOOK_URL=$hook
+  fi
+
   echo "2) Telegram'da @$bot ni oching va Start bosing (yoki istalgan xabar yozing), keyin shu yerda Enter bosing."
   read -r answer
   local chat
   chat=$(tg getUpdates | jq -r '[.result[] | (.message // .edited_message // empty) | .chat
       | select(.type == "private")] | last // empty
       | "\(.id)\t\(.first_name // "") \(.last_name // "") (@\(.username // "-"))"')
+  # Webhook darhol qaytariladi (xato bo'lsa ham — EXIT trap'da). Shu orada yozilgan xabarlarni
+  # Telegram endi saytga yetkazadi, shuning uchun sayt boti ham Start'ga javob berishi mumkin.
+  restore_webhook
   if [[ -z $chat ]]; then
     echo "Botga yozilgan xabar topilmadi. Start bosganingizni tekshirib, qayta urinib ko'ring." >&2
     exit 1
