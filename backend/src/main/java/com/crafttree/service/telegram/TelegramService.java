@@ -3,7 +3,6 @@ package com.crafttree.service.telegram;
 import com.crafttree.dto.TelegramLinkDto;
 import com.crafttree.dto.TelegramStatusDto;
 import com.crafttree.entity.Notification;
-import com.crafttree.entity.NotificationType;
 import com.crafttree.entity.TelegramLink;
 import com.crafttree.entity.TelegramLinkToken;
 import com.crafttree.entity.User;
@@ -260,16 +259,17 @@ public class TelegramService {
     // ------------------------------------------------------------------ bildirishnomalar
 
     /**
-     * {@code NotificationService} har bir bildirishnomada chaqiradi. Hozircha faqat narx
-     * bildirishnomalari Telegram'ga ketadi; xato bildirishnomaning o'zini buzmaydi.
+     * {@code NotificationService} har bir bildirishnomada chaqiradi. Saytdagi barcha turlar
+     * ({@link TelegramTexts#supports}) Telegram'ga ham ketadi; xato bildirishnomaning o'zini buzmaydi.
      */
     public void onNotification(User recipient, Notification n) {
-        if (!bot.isEnabled() || !NotificationType.PRICE_ALERT.equals(n.getType())) {
+        if (!bot.isEnabled() || !TelegramTexts.supports(n.getType())) {
             return;
         }
         try {
             links.findById(recipient.getId()).ifPresent(link -> {
-                String html = TelegramTexts.priceAlert(link.getLang(), n.getParams(), siteUrl(n.getLink()));
+                String html = TelegramTexts.notification(link.getLang(), n.getType(), n.getActorUsername(),
+                        n.getParams(), siteUrl(n.getLink()));
                 if (html != null) {
                     sendAfterCommit(link.getUserId(), link.getChatId(), html);
                 }

@@ -23,6 +23,8 @@ import com.crafttree.service.ChatModerationService;
 import com.crafttree.service.NotificationService;
 import com.crafttree.service.ChatPresenceService;
 import com.crafttree.service.RateLimiterService;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -72,6 +74,9 @@ public class ChatController {
     /** Chat spam himoyasi: bitta foydalanuvchidan daqiqasiga maksimal xabar. */
     private static final int CHAT_BURST = 15;
     private static final Duration CHAT_WINDOW = Duration.ofMinutes(1);
+    /** Eslatma bildirishnomasida saqlanadigan xabar matnining eng katta uzunligi (Telegram iqtibosi uchun). */
+    static final int MENTION_TEXT_MAX = 500;
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     /** Ulanma cheklovlari: faqat rasm turlari, maksimal 5 MB. */
     private static final Set<String> ALLOWED_ATTACHMENT_TYPES =
@@ -356,6 +361,27 @@ public class ChatController {
         return usernames;
     }
 
+    /**
+     * Eslatma bildirishnomasi parametrlari: {@code {"text": "<xabar matni>"}} — Telegram xabarida
+     * iqtibos sifatida ko'rsatiladi (sayt bildirishnomasi uni ishlatmaydi). Matn bo'sh bo'lsa null.
+     */
+    static String mentionParams(String content) {
+        if (content == null || content.isBlank()) {
+            return null;
+        }
+        String text = content.strip();
+        if (text.length() > MENTION_TEXT_MAX) {
+            // emoji (surrogat juftlik) o'rtasidan kesilmasin
+            int end = Character.isHighSurrogate(text.charAt(MENTION_TEXT_MAX - 1)) ? MENTION_TEXT_MAX - 1 : MENTION_TEXT_MAX;
+            text = text.substring(0, end);
+        }
+        try {
+            return JSON.writeValueAsString(Map.of("text", text));
+        } catch (JsonProcessingException e) {
+            return null;
+        }
+    }
+
     /** Eslatilgan (mavjud, faol, o'zi bo'lmagan) foydalanuvchilarga bildirishnoma yuboradi. */
     private void notifyMentions(String content, User sender) {
         Set<String> usernames = extractMentions(content);
@@ -368,9 +394,10 @@ public class ChatController {
         if (usernames.isEmpty()) {
             return;
         }
+        String params = mentionParams(content);
         for (User u : userRepository.findByUsernameIn(usernames)) {
             if (u.isEnabled()) {
-                notificationService.notifyUser(u, NotificationType.CHAT_MENTION, sender.getUsername(), "/");
+                notificationService.notifyUser(u, NotificationType.CHAT_MENTION, sender.getUsername(), "/", params);
             }
         }
     }

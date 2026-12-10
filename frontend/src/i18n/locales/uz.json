@@ -1450,11 +1450,11 @@
   },
   "telegram": {
     "connect": "Telegram'ni ulash",
-    "connectHint": "Narx bildirishnomalari Telegram'ga ham keladi.",
+    "connectHint": "Saytning barcha bildirishnomalari (narxlar, chatdagi eslatishlar) Telegram'ga ham keladi.",
     "waiting": "Telegram'da botni oching va «Start» tugmasini bosing. Havola 15 daqiqa amal qiladi.",
     "openTelegram": "Telegram'ni ochish",
     "linked": "Telegram ulangan",
-    "linkedToast": "Telegram ulandi — narx bildirishnomalari u yerga ham keladi",
+    "linkedToast": "Telegram ulandi — barcha bildirishnomalar u yerga ham keladi",
     "disconnect": "Uzish",
     "disconnected": "Telegram uzildi",
     "test": "Sinov xabari",

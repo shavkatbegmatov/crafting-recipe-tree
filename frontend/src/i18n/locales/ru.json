@@ -1450,11 +1450,11 @@
   },
   "telegram": {
     "connect": "Подключить Telegram",
-    "connectHint": "Уведомления о ценах будут приходить и в Telegram.",
+    "connectHint": "Все уведомления сайта (цены, упоминания в чате) будут приходить и в Telegram.",
     "waiting": "Откройте бота в Telegram и нажмите «Start». Ссылка действует 15 минут.",
     "openTelegram": "Открыть Telegram",
     "linked": "Telegram подключён",
-    "linkedToast": "Telegram подключён — уведомления о ценах будут приходить и туда",
+    "linkedToast": "Telegram подключён — все уведомления будут приходить и туда",
     "disconnect": "Отключить",
     "disconnected": "Telegram отключён",
     "test": "Тестовое сообщение",

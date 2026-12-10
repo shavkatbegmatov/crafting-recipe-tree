@@ -1,5 +1,6 @@
 package com.crafttree.service.telegram;
 
+import com.crafttree.entity.NotificationType;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -9,17 +10,28 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Bot xabarlari matnlari (sayt tillari: ru, uz, uz-cyr, en) va narx bildirishnomasini formatlash.
+ * Bot xabarlari matnlari (sayt tillari: ru, uz, uz-cyr, en) va bildirishnomalarni formatlash.
  * <p>
  * Saytda matn frontend i18n'da hosil qilinadi; Telegram'ga esa tayyor matn ketadi, shuning uchun
- * narx bildirishnomasi qatori frontend'dagi {@code notification.type.PRICE_ALERT} bilan bir xil
- * tuzilgan. Xabarlar HTML ({@code parse_mode=HTML}) — foydalanuvchi va o'yin ma'lumotlari
- * {@link #esc} bilan ekranlanadi.
+ * har bir tur qatori frontend'dagi {@code notification.type.<TUR>} bilan bir xil tuzilgan.
+ * Xabarlar HTML ({@code parse_mode=HTML}) — foydalanuvchi va o'yin ma'lumotlari {@link #esc}
+ * bilan ekranlanadi.
  */
 public final class TelegramTexts {
 
     public static final Set<String> LANGS = Set.of("ru", "uz", "uz-cyr", "en");
     static final String DEFAULT_LANG = "ru";
+
+    /** Telegram'ga yuboriladigan bildirishnoma turlari ({@link #notification} shularni formatlaydi). */
+    static final Set<String> NOTIFICATION_TYPES = Set.of(
+            NotificationType.PRICE_ALERT,
+            NotificationType.CHAT_MENTION,
+            NotificationType.ACCESS_REQUEST_SUBMITTED,
+            NotificationType.ACCESS_REQUEST_APPROVED,
+            NotificationType.ACCESS_REQUEST_REJECTED);
+
+    /** Chat eslatmasidagi iqtibosning eng katta uzunligi (belgi). */
+    static final int QUOTE_MAX = 300;
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -30,9 +42,15 @@ public final class TelegramTexts {
                     Map.entry("sideBid", "Покупка"),
                     Map.entry("sideAsk", "Продажа"),
                     Map.entry("open", "Открыть в маркете"),
-                    Map.entry("linked", "✅ Telegram подключён к аккаунту <b>{user}</b>.\nСюда будут приходить уведомления о цене. Отключить — /stop или на сайте."),
+                    Map.entry("openSite", "Открыть на сайте"),
+                    Map.entry("openRequests", "Открыть заявки"),
+                    Map.entry("accessRequestSubmitted", "🛡 <b>{actor}</b> запросил права администратора"),
+                    Map.entry("accessRequestApproved", "🎉 Вам выданы права администратора"),
+                    Map.entry("accessRequestRejected", "❌ Ваш запрос на права администратора отклонён"),
+                    Map.entry("chatMention", "💬 <b>{actor}</b> упомянул вас в чате"),
+                    Map.entry("linked", "✅ Telegram подключён к аккаунту <b>{user}</b>.\nСюда будут приходить уведомления сайта: о ценах, упоминания в чате и другие. Отключить — /stop или на сайте."),
                     Map.entry("linkInvalid", "Ссылка устарела или уже использована. Получите новую на сайте: «Подключить Telegram»."),
-                    Map.entry("welcome", "Это бот ERZ Online. Чтобы получать уведомления о цене, нажмите «Подключить Telegram» на сайте."),
+                    Map.entry("welcome", "Это бот ERZ Online. Чтобы получать уведомления сайта (о ценах, упоминания в чате и другие), нажмите «Подключить Telegram» на сайте."),
                     Map.entry("alreadyLinked", "Telegram уже подключён к аккаунту <b>{user}</b>. Отключить — /stop."),
                     Map.entry("help", "Команды:\n/stop — отключить уведомления\nПодключение и настройки — на сайте ERZ Online."),
                     Map.entry("stopDone", "Telegram отключён от аккаунта <b>{user}</b>. Уведомления больше не придут."),
@@ -45,9 +63,15 @@ public final class TelegramTexts {
                     Map.entry("sideBid", "Xarid"),
                     Map.entry("sideAsk", "Sotish"),
                     Map.entry("open", "Bozorda ochish"),
-                    Map.entry("linked", "✅ Telegram <b>{user}</b> akkauntiga ulandi.\nNarx bildirishnomalari shu yerga keladi. Uzish — /stop yoki saytda."),
+                    Map.entry("openSite", "Saytda ochish"),
+                    Map.entry("openRequests", "Arizalarni ochish"),
+                    Map.entry("accessRequestSubmitted", "🛡 <b>{actor}</b> admin huquqini so'radi"),
+                    Map.entry("accessRequestApproved", "🎉 Admin huquqingiz tasdiqlandi"),
+                    Map.entry("accessRequestRejected", "❌ Admin huquqi arizangiz rad etildi"),
+                    Map.entry("chatMention", "💬 <b>{actor}</b> sizni chatda eslatdi"),
+                    Map.entry("linked", "✅ Telegram <b>{user}</b> akkauntiga ulandi.\nSayt bildirishnomalari — narxlar, chatdagi eslatishlar va boshqalar — shu yerga keladi. Uzish — /stop yoki saytda."),
                     Map.entry("linkInvalid", "Havola eskirgan yoki allaqachon ishlatilgan. Saytda yangisini oling: «Telegram'ni ulash»."),
-                    Map.entry("welcome", "Bu ERZ Online boti. Narx bildirishnomalarini olish uchun saytda «Telegram'ni ulash» tugmasini bosing."),
+                    Map.entry("welcome", "Bu ERZ Online boti. Sayt bildirishnomalarini (narxlar, chatdagi eslatishlar va boshqalar) olish uchun saytda «Telegram'ni ulash» tugmasini bosing."),
                     Map.entry("alreadyLinked", "Telegram allaqachon <b>{user}</b> akkauntiga ulangan. Uzish — /stop."),
                     Map.entry("help", "Buyruqlar:\n/stop — bildirishnomalarni o'chirish\nUlash va sozlamalar — ERZ Online saytida."),
                     Map.entry("stopDone", "Telegram <b>{user}</b> akkauntidan uzildi. Bildirishnomalar endi kelmaydi."),
@@ -60,9 +84,15 @@ public final class TelegramTexts {
                     Map.entry("sideBid", "Харид"),
                     Map.entry("sideAsk", "Сотиш"),
                     Map.entry("open", "Бозорда очиш"),
-                    Map.entry("linked", "✅ Telegram <b>{user}</b> аккаунтига уланди.\nНарх билдиришномалари шу ерга келади. Узиш — /stop ёки сайтда."),
+                    Map.entry("openSite", "Сайтда очиш"),
+                    Map.entry("openRequests", "Аризаларни очиш"),
+                    Map.entry("accessRequestSubmitted", "🛡 <b>{actor}</b> админ ҳуқуқини сўради"),
+                    Map.entry("accessRequestApproved", "🎉 Админ ҳуқуқингиз тасдиқланди"),
+                    Map.entry("accessRequestRejected", "❌ Админ ҳуқуқи аризангиз рад этилди"),
+                    Map.entry("chatMention", "💬 <b>{actor}</b> сизни чатда эслатди"),
+                    Map.entry("linked", "✅ Telegram <b>{user}</b> аккаунтига уланди.\nСайт билдиришномалари — нархлар, чатдаги эслатишлар ва бошқалар — шу ерга келади. Узиш — /stop ёки сайтда."),
                     Map.entry("linkInvalid", "Ҳавола эскирган ёки аллақачон ишлатилган. Сайтда янгисини олинг: «Telegram'ни улаш»."),
-                    Map.entry("welcome", "Бу ERZ Online боти. Нарх билдиришномаларини олиш учун сайтда «Telegram'ни улаш» тугмасини босинг."),
+                    Map.entry("welcome", "Бу ERZ Online боти. Сайт билдиришномаларини (нархлар, чатдаги эслатишлар ва бошқалар) олиш учун сайтда «Telegram'ни улаш» тугмасини босинг."),
                     Map.entry("alreadyLinked", "Telegram аллақачон <b>{user}</b> аккаунтига уланган. Узиш — /stop."),
                     Map.entry("help", "Буйруқлар:\n/stop — билдиришномаларни ўчириш\nУлаш ва созламалар — ERZ Online сайтида."),
                     Map.entry("stopDone", "Telegram <b>{user}</b> аккаунтидан узилди. Билдиришномалар энди келмайди."),
@@ -75,9 +105,15 @@ public final class TelegramTexts {
                     Map.entry("sideBid", "Buy"),
                     Map.entry("sideAsk", "Sell"),
                     Map.entry("open", "Open in market"),
-                    Map.entry("linked", "✅ Telegram is connected to account <b>{user}</b>.\nPrice alerts will arrive here. To disconnect — /stop or on the site."),
+                    Map.entry("openSite", "Open on site"),
+                    Map.entry("openRequests", "Open requests"),
+                    Map.entry("accessRequestSubmitted", "🛡 <b>{actor}</b> requested admin access"),
+                    Map.entry("accessRequestApproved", "🎉 You've been granted admin access"),
+                    Map.entry("accessRequestRejected", "❌ Your admin access request was rejected"),
+                    Map.entry("chatMention", "💬 <b>{actor}</b> mentioned you in chat"),
+                    Map.entry("linked", "✅ Telegram is connected to account <b>{user}</b>.\nSite notifications — prices, chat mentions and more — will arrive here. To disconnect — /stop or on the site."),
                     Map.entry("linkInvalid", "This link has expired or was already used. Get a new one on the site: “Connect Telegram”."),
-                    Map.entry("welcome", "This is the ERZ Online bot. To receive price alerts, press “Connect Telegram” on the site."),
+                    Map.entry("welcome", "This is the ERZ Online bot. To receive site notifications (prices, chat mentions and more), press “Connect Telegram” on the site."),
                     Map.entry("alreadyLinked", "Telegram is already connected to account <b>{user}</b>. To disconnect — /stop."),
                     Map.entry("help", "Commands:\n/stop — turn off notifications\nConnecting and settings — on the ERZ Online site."),
                     Map.entry("stopDone", "Telegram is disconnected from account <b>{user}</b>. Notifications will no longer arrive."),
@@ -152,6 +188,37 @@ public final class TelegramTexts {
         return code == null ? "" : code.replaceAll("([a-z])([A-Z])", "$1 $2").replaceAll("([A-Za-z])(\\d)", "$1 $2");
     }
 
+    /** Bu turdagi bildirishnoma Telegram'ga yuboriladimi. */
+    public static boolean supports(String type) {
+        return type != null && NOTIFICATION_TYPES.contains(type);
+    }
+
+    /**
+     * Bildirishnoma xabari — turiga qarab. Noma'lum tur yoki buzilgan params bo'lsa null
+     * (xabar yuborilmaydi).
+     *
+     * @param actor  voqeani keltirib chiqargan foydalanuvchi (eslatgan, ariza bergan) yoki null
+     * @param params tur parametrlari (JSON) yoki null
+     * @param url    bildirishnoma havolasining to'liq manzili yoki null
+     */
+    public static String notification(String lang, String type, String actor, String params, String url) {
+        if (!supports(type)) {
+            return null;
+        }
+        String l = normalizeLang(lang);
+        String who = esc(actor == null || actor.isBlank() ? "—" : actor);
+        return switch (type) {
+            case NotificationType.PRICE_ALERT -> priceAlert(l, params, url);
+            case NotificationType.CHAT_MENTION ->
+                    withLink(text(l, "chatMention", "actor", who) + quote(paramText(params, "text")), url, text(l, "openSite"));
+            case NotificationType.ACCESS_REQUEST_SUBMITTED ->
+                    withLink(text(l, "accessRequestSubmitted", "actor", who), url, text(l, "openRequests"));
+            case NotificationType.ACCESS_REQUEST_APPROVED -> withLink(text(l, "accessRequestApproved"), url, text(l, "openSite"));
+            case NotificationType.ACCESS_REQUEST_REJECTED -> withLink(text(l, "accessRequestRejected"), url, text(l, "openSite"));
+            default -> null;
+        };
+    }
+
     /**
      * Narx bildirishnomasi xabari ({@code PriceAlertService} params JSON'idan). Params buzilgan
      * bo'lsa null — xabar yuborilmaydi.
@@ -186,11 +253,39 @@ public final class TelegramTexts {
                 "threshold", formatPrice(p.path("threshold").asDouble(), l),
                 "price", formatPrice(p.path("price").asDouble(), l),
                 "hub", esc(hub));
-        StringBuilder sb = new StringBuilder("🔔 <b>").append(text(l, "alertTitle")).append("</b>\n").append(line);
-        if (url != null) {
-            sb.append("\n<a href=\"").append(esc(url)).append("\">").append(text(l, "open")).append("</a>");
+        return withLink("🔔 <b>" + text(l, "alertTitle") + "</b>\n" + line, url, text(l, "open"));
+    }
+
+    /** Xabar oxiriga sayt havolasi (url bo'lmasa — havolasiz). */
+    private static String withLink(String html, String url, String label) {
+        return url == null ? html : html + "\n<a href=\"" + esc(url) + "\">" + label + "</a>";
+    }
+
+    /** Iqtibos bloki (chat xabari matni) — bo'sh bo'lsa hech narsa; juda uzun bo'lsa qisqartiriladi. */
+    static String quote(String s) {
+        if (s == null || s.isBlank()) {
+            return "";
         }
-        return sb.toString();
+        String t = s.strip();
+        if (t.length() > QUOTE_MAX) {
+            // emoji (surrogat juftlik) o'rtasidan kesilmasin
+            int end = Character.isHighSurrogate(t.charAt(QUOTE_MAX - 1)) ? QUOTE_MAX - 1 : QUOTE_MAX;
+            t = t.substring(0, end).stripTrailing() + "…";
+        }
+        return "\n<blockquote>" + esc(t) + "</blockquote>";
+    }
+
+    /** Params JSON'idagi matn maydoni — JSON buzilgan yoki maydon yo'q bo'lsa null. */
+    private static String paramText(String paramsJson, String field) {
+        if (paramsJson == null) {
+            return null;
+        }
+        try {
+            JsonNode v = JSON.readTree(paramsJson).path(field);
+            return v.isTextual() ? v.asText() : null;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private static String shortId(String id) {

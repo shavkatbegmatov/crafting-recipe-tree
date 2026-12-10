@@ -1,5 +1,6 @@
 package com.crafttree.service.telegram;
 
+import com.crafttree.entity.NotificationType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -76,5 +77,54 @@ class TelegramTextsTest {
         assertThat(TelegramTexts.fromTelegram("en-GB")).isEqualTo("en");
         assertThat(TelegramTexts.fromTelegram("ru")).isEqualTo("ru");
         assertThat(TelegramTexts.fromTelegram(null)).isEqualTo("ru");
+    }
+
+    // ------------------------------------------------------------------ boshqa turlar
+
+    @Test
+    @DisplayName("barcha turlar har bir tilda matnga ega (sayt bildirishnomasi bilan bir xil)")
+    void allTypesInAllLanguages() {
+        for (String lang : TelegramTexts.LANGS) {
+            for (String type : TelegramTexts.NOTIFICATION_TYPES) {
+                String params = NotificationType.PRICE_ALERT.equals(type) ? PARAMS : null;
+                assertThat(TelegramTexts.notification(lang, type, "pilot", params, null))
+                        .as("%s / %s", lang, type).isNotBlank();
+            }
+        }
+        assertThat(TelegramTexts.notification("ru", NotificationType.ACCESS_REQUEST_APPROVED, "boss", null, null))
+                .isEqualTo("🎉 Вам выданы права администратора");
+        assertThat(TelegramTexts.notification("en", NotificationType.ACCESS_REQUEST_REJECTED, "boss", null, null))
+                .isEqualTo("❌ Your admin access request was rejected");
+        assertThat(TelegramTexts.notification("uz-cyr", NotificationType.CHAT_MENTION, "pilot", null, null))
+                .isEqualTo("💬 <b>pilot</b> сизни чатда эслатди");
+    }
+
+    @Test
+    @DisplayName("ariza: adminlar sahifasiga havola; noma'lum tur — null")
+    void accessRequestAndUnknown() {
+        assertThat(TelegramTexts.notification("ru", NotificationType.ACCESS_REQUEST_SUBMITTED, "newbie", null,
+                "https://erz-online.uz/admin/access-requests"))
+                .isEqualTo("🛡 <b>newbie</b> запросил права администратора\n"
+                        + "<a href=\"https://erz-online.uz/admin/access-requests\">Открыть заявки</a>");
+        assertThat(TelegramTexts.notification("ru", "SOMETHING_NEW", "x", null, null)).isNull();
+        assertThat(TelegramTexts.notification("ru", null, "x", null, null)).isNull();
+        assertThat(TelegramTexts.supports(NotificationType.CHAT_MENTION)).isTrue();
+        assertThat(TelegramTexts.supports("SOMETHING_NEW")).isFalse();
+    }
+
+    @Test
+    @DisplayName("eslatma: iqtibos ekranlanadi va qisqartiriladi; params buzilgan bo'lsa — iqtibossiz")
+    void chatMentionQuote() {
+        assertThat(TelegramTexts.notification("en", NotificationType.CHAT_MENTION, "<script>", "{\"text\":\"a & <b>\"}", null))
+                .isEqualTo("💬 <b>&lt;script&gt;</b> mentioned you in chat\n<blockquote>a &amp; &lt;b&gt;</blockquote>");
+        assertThat(TelegramTexts.notification("en", NotificationType.CHAT_MENTION, "pilot", "not json", null))
+                .isEqualTo("💬 <b>pilot</b> mentioned you in chat");
+        assertThat(TelegramTexts.notification("en", NotificationType.CHAT_MENTION, null, null, null))
+                .isEqualTo("💬 <b>—</b> mentioned you in chat");
+
+        String quoted = TelegramTexts.quote("y".repeat(TelegramTexts.QUOTE_MAX + 50));
+        assertThat(quoted).isEqualTo("\n<blockquote>" + "y".repeat(TelegramTexts.QUOTE_MAX) + "…</blockquote>");
+        String emojiAtEdge = TelegramTexts.quote("y".repeat(TelegramTexts.QUOTE_MAX - 1) + "😀😀");
+        assertThat(emojiAtEdge).isEqualTo("\n<blockquote>" + "y".repeat(TelegramTexts.QUOTE_MAX - 1) + "…</blockquote>");
     }
 }

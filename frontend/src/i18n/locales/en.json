@@ -1450,11 +1450,11 @@
   },
   "telegram": {
     "connect": "Connect Telegram",
-    "connectHint": "Get price alerts in Telegram too.",
+    "connectHint": "Get all site notifications (prices, chat mentions) in Telegram too.",
     "waiting": "Open the bot in Telegram and press “Start”. The link is valid for 15 minutes.",
     "openTelegram": "Open Telegram",
     "linked": "Telegram connected",
-    "linkedToast": "Telegram connected — price alerts will be sent there too",
+    "linkedToast": "Telegram connected — all notifications will be sent there too",
     "disconnect": "Disconnect",
     "disconnected": "Telegram disconnected",
     "test": "Test message",
