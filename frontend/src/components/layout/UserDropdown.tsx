@@ -34,6 +34,7 @@ import {
 import { useAuth } from '../../contexts/AuthContext'
 import type { LayoutWidth } from '../../api/auth'
 import RequestAdminAccess from './RequestAdminAccess'
+import TelegramSection from './TelegramSection'
 import { usePendingRequestsCount } from '../../hooks/useAccessRequests'
 
 /* ─── Avatar ─── */
@@ -455,6 +456,9 @@ export default function UserDropdown() {
             </div>
 
             <Divider />
+
+            {/* ── Telegram bildirishnomalari (bot sozlanmagan bo'lsa — ajratgichi bilan yo'q) ── */}
+            <TelegramSection />
 
             {/* ── Admin huquqi so'rash (faqat oddiy foydalanuvchiga ko'rinadi) ── */}
             <RequestAdminAccess />

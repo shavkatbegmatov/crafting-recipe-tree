@@ -1450,6 +1450,7 @@
   },
   "telegram": {
     "connect": "Telegram'ni ulash",
+    "sectionTitle": "Telegram bildirishnomalari",
     "connectHint": "Saytning barcha bildirishnomalari (narxlar, chatdagi eslatishlar) Telegram'ga ham keladi.",
     "waiting": "Telegram'da botni oching va «Start» tugmasini bosing. Havola 15 daqiqa amal qiladi.",
     "openTelegram": "Telegram'ni ochish",

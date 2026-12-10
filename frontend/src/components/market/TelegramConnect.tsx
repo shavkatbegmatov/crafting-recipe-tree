@@ -24,7 +24,8 @@ const LINK_TTL_MS = 15 * 60_000
  * yoki foydalanuvchi kirmagan bo'lsa — hech narsa chiqmaydi.
  *
  * compact — item sahifasidagi narx shartlari ostida: faqat holat yoki ulash tugmasi;
- * to'liq ko'rinish (Bozor sahifasidagi "Mening shartlarim") — sinov xabari va uzish ham.
+ * to'liq ko'rinish (Bozor sahifasidagi "Mening shartlarim" va profil menyusidagi
+ * {@code TelegramSection}) — sinov xabari va uzish ham.
  *
  * Xatolar (axios) global mutation toast'iga tushmasligi uchun API to'g'ridan-to'g'ri chaqiriladi —
  * backend xabarlari inglizcha, foydalanuvchiga o'z tilidagi matn ko'rsatiladi.

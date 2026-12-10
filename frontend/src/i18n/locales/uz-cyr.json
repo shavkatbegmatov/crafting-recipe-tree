@@ -1450,6 +1450,7 @@
   },
   "telegram": {
     "connect": "Telegram'ни улаш",
+    "sectionTitle": "Telegram билдиришномалари",
     "connectHint": "Сайтнинг барча билдиришномалари (нархлар, чатдаги эслатишлар) Telegram'га ҳам келади.",
     "waiting": "Telegram'да ботни очинг ва «Start» тугмасини босинг. Ҳавола 15 дақиқа амал қилади.",
     "openTelegram": "Telegram'ни очиш",
