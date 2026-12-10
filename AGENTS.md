@@ -2,7 +2,7 @@
 
 Bu fayl loyihani boshqa kompyuterdan (masalan, ishxonadan) yoki boshqa agent bilan davom ettirish
 uchun yozilgan. Avval shuni o'qing, keyin [README.md](README.md) va `docs/` ni.
-Oxirgi yangilanish: **2026-12-09**.
+Oxirgi yangilanish: **2026-12-10**.
 
 ## Muloqot va uslub
 
@@ -95,12 +95,17 @@ bo'yicha), narx bildirishnomalari, xarita, chat va boshqalar.
   ma'lumotini recorder kodi orqali yuboring (`tools/erz-market-recorder/market_db.py` va
   `site_sync.py`): admin test foydalanuvchi → market token → snapshot. Ishdan keyin o'chiring.
 - Ko'p tilli UI o'zgarishini eng uzun yorliqlar (RU/UZ) bilan tekshiring — EN qisqa.
+- Windows'da backend testlari yoki Tomcat "Unable to establish loopback connection" bilan yiqilsa,
+  sabab Java'ning AF_UNIX soketi foydalanuvchi profilidagi Temp'da ishlamasligi (ishxona
+  kompyuterida shunday). Yechim — foydalanuvchi env:
+  `JDK_JAVA_OPTIONS=-Djdk.net.unixdomain.tmpdir=C:\Windows\Temp`.
+- Docker bo'lmasa `SmokeIntegrationTest` (Testcontainers) o'tkazib yuboriladi — u CI'da ishlaydi.
 
-## Telegram (2026-12-09 holati)
+## Telegram (2026-12-10 holati)
 
 Bot: **@erz_online_uz_bot**. U ikki vazifani bajaradi:
 
-1. **Narx bildirishnomalari** (PR #113) — prod'da ishlaydi:
+1. **Sayt bildirishnomalari** (PR #113, #116) — prod'da ishlaydi:
    - token Coolify'dagi backend env'ida (`TELEGRAM_BOT_TOKEN`);
    - egasining akkaunti ulangan, sinov xabari kelgan.
 
@@ -114,8 +119,11 @@ Bot: **@erz_online_uz_bot**. U ikki vazifani bajaradi:
      qiladi, bazada faqat SHA-256 xeshi saqlanadi). Foydalanuvchi botda Start bosgach, webhook
      `POST /api/telegram/webhook` chatni akkauntga ulaydi.
    - **Webhook kaliti:** HMAC-SHA256, kalit sifatida token ishlatiladi; alohida env kerak emas.
-   - **Yuborish:** `NotificationService.notifyUser` → `TelegramService.onNotification`
-     (hozircha faqat `PRICE_ALERT`), tranzaksiya commit bo'lgach alohida oqimda.
+   - **Yuborish:** `NotificationService.notifyUser` → `TelegramService.onNotification`,
+     tranzaksiya commit bo'lgach alohida oqimda. Barcha turlar ketadi (`TelegramTexts.supports`):
+     `PRICE_ALERT`, `CHAT_MENTION` (xabar matni iqtibos sifatida — `params.text`),
+     `ACCESS_REQUEST_SUBMITTED/APPROVED/REJECTED`. Yangi tur qo'shilsa — `TelegramTexts` ga
+     4 tildagi matnini ham qo'shing, aks holda u Telegram'ga ketmaydi.
 
    Lokal sinov haqiqiy botsiz bajariladi:
    - backend'ni `TELEGRAM_BOT_TOKEN=<soxta>`, `TELEGRAM_API_URL=http://127.0.0.1:<port>` va
@@ -145,11 +153,12 @@ Oddiy kod o'zgarishlari (PR → CI → merge → avtomatik deploy) SSH'siz ham t
 | #110–#112 | CI: Node 24 actionlari, Maven 429 ga chidamlilik, Coolify jadvali UTC bo'yicha |
 | #113 | Narx bildirishnomalari Telegram'ga ham |
 | #114 | Backup `--setup` sayt webhook'i bilan ishlaydi |
+| #116 | Barcha bildirishnoma turlari Telegram'ga ham (chat eslatish, admin arizalari) |
 
 Ochiq g'oyalar (foydalanuvchi hali so'ramagan):
 
-- Telegram'ga boshqa bildirishnoma turlarini ham yuborish (`TelegramService.onNotification`).
-- «Тестовое сообщение» tugmasi faqat narx sharti bor bo'lsa ko'rinadi — Telegram blokini
-  profil yoki sozlamalarga ham chiqarish.
+- Telegram ulash bloki faqat narx shartlari yonida (bozor/item sahifasi) ko'rinadi — uni profil
+  yoki sozlamalarga ham chiqarish. Endi barcha bildirishnomalar ketgani uchun bu muhimroq.
+- Telegram'ga qaysi turlar ketishini foydalanuvchi tanlay olishi (migratsiya kerak bo'ladi).
 - Asosiy JS bundle hajmini kichraytirish (code splitting).
 - Coolify panelini HTTPS orqali ochish (avval domen kerak edi — holatini tekshiring).
