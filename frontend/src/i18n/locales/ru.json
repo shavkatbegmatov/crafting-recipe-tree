@@ -1450,6 +1450,7 @@
   },
   "telegram": {
     "connect": "Подключить Telegram",
+    "sectionTitle": "Уведомления в Telegram",
     "connectHint": "Все уведомления сайта (цены, упоминания в чате) будут приходить и в Telegram.",
     "waiting": "Откройте бота в Telegram и нажмите «Start». Ссылка действует 15 минут.",
     "openTelegram": "Открыть Telegram",

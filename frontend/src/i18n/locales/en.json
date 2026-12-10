@@ -1450,6 +1450,7 @@
   },
   "telegram": {
     "connect": "Connect Telegram",
+    "sectionTitle": "Telegram notifications",
     "connectHint": "Get all site notifications (prices, chat mentions) in Telegram too.",
     "waiting": "Open the bot in Telegram and press “Start”. The link is valid for 15 minutes.",
     "openTelegram": "Open Telegram",

@@ -112,7 +112,8 @@ Bot: **@erz_online_uz_bot**. U ikki vazifani bajaradi:
    Kod:
    - backend: `backend/src/main/java/com/crafttree/service/telegram/`, `TelegramController`;
    - migratsiya: `V41__telegram_links.sql`;
-   - frontend: `frontend/src/components/market/TelegramConnect.tsx`.
+   - frontend: `frontend/src/components/market/TelegramConnect.tsx` — narx shartlari yonida
+     (bozor, item sahifasi) va profil menyusida (`components/layout/TelegramSection.tsx`).
 
    Qanday ishlaydi:
    - **Ulash:** sayt bir martalik `t.me/<bot>?start=<token>` havolasini beradi (15 daqiqa amal
@@ -130,6 +131,9 @@ Bot: **@erz_online_uz_bot**. U ikki vazifani bajaradi:
      `TELEGRAM_WEBHOOK_URL=...` bilan ishga tushiring, Bot API o'rniga kichik soxta HTTP serverdan
      foydalaning;
    - webhook'ga to'g'ri kalit sarlavhasi bilan update yuboring.
+   - Windows'da Git Bash jarayonlari juda sekinlashsa (`mvnw` qotib qoladi), backend'ni PowerShell'dan
+     `mvnw.cmd` bilan ishga tushiring. Postgres ulanishi `Read timed out` bersa —
+     `SPRING_DATASOURCE_URL=...?sslmode=disable` (pgjdbc SSL javobini atigi 5 s kutadi).
 2. **Kunlik backup** (`scripts/crafttree-backup-telegram.sh`, cron 03:45 Toshkent):
    - eng yangi Coolify backup'ini shifrlab, egasining chatiga yuboradi;
    - `--setup` webhook bilan to'qnashmaydi (PR #114): u webhook'ni vaqtincha olib tashlaydi,
@@ -154,11 +158,10 @@ Oddiy kod o'zgarishlari (PR → CI → merge → avtomatik deploy) SSH'siz ham t
 | #113 | Narx bildirishnomalari Telegram'ga ham |
 | #114 | Backup `--setup` sayt webhook'i bilan ishlaydi |
 | #116 | Barcha bildirishnoma turlari Telegram'ga ham (chat eslatish, admin arizalari) |
+| #117 | Profil menyusida Telegram bo'limi (ulash, sinov xabari, uzish) |
 
 Ochiq g'oyalar (foydalanuvchi hali so'ramagan):
 
-- Telegram ulash bloki faqat narx shartlari yonida (bozor/item sahifasi) ko'rinadi — uni profil
-  yoki sozlamalarga ham chiqarish. Endi barcha bildirishnomalar ketgani uchun bu muhimroq.
 - Telegram'ga qaysi turlar ketishini foydalanuvchi tanlay olishi (migratsiya kerak bo'ladi).
 - Asosiy JS bundle hajmini kichraytirish (code splitting).
 - Coolify panelini HTTPS orqali ochish (avval domen kerak edi — holatini tekshiring).
