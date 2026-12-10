@@ -19,7 +19,8 @@ const LANGS = ['ru', 'uz', 'uz-cyr', 'en']
 const LINK_TTL_MS = 15 * 60_000
 
 /**
- * Narx bildirishnomalarini Telegram botga ulash. Serverda bot sozlanmagan bo'lsa (enabled=false)
+ * Akkauntni Telegram botga ulash — saytning barcha bildirishnomalari (narx, chatdagi eslatish,
+ * admin arizalari) u yerga ham keladi. Serverda bot sozlanmagan bo'lsa (enabled=false)
  * yoki foydalanuvchi kirmagan bo'lsa — hech narsa chiqmaydi.
  *
  * compact — item sahifasidagi narx shartlari ostida: faqat holat yoki ulash tugmasi;

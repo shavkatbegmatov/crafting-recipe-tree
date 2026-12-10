@@ -214,10 +214,40 @@ class TelegramServiceTest {
     }
 
     @Test
-    @DisplayName("boshqa turdagi bildirishnoma yoki ulanmagan akkaunt — yuborilmaydi")
+    @DisplayName("CHAT_MENTION — kim eslatgani, xabar iqtibosi va saytga havola bilan")
+    void chatMentionSent() {
+        service.setPublicUrl("https://erz-online.uz");
+        when(bot.isEnabled()).thenReturn(true);
+        when(links.findById(1L)).thenReturn(Optional.of(TelegramLink.builder().userId(1L).chatId(CHAT).lang("ru").build()));
+        Notification n = Notification.builder().type(NotificationType.CHAT_MENTION).actorUsername("trader")
+                .link("/").params("{\"text\":\"@pilot <b>продам</b> цирконий\"}").build();
+
+        service.onNotification(user, n);
+
+        verify(bot).sendMessage(eq(CHAT), argThat(html -> html.startsWith("💬 <b>trader</b> упомянул вас в чате")
+                && html.contains("<blockquote>@pilot &lt;b&gt;продам&lt;/b&gt; цирконий</blockquote>")
+                && html.endsWith("<a href=\"https://erz-online.uz/\">Открыть на сайте</a>")));
+    }
+
+    @Test
+    @DisplayName("ACCESS_REQUEST_SUBMITTED — adminga arizalar sahifasi havolasi bilan")
+    void accessRequestSent() {
+        when(bot.isEnabled()).thenReturn(true);
+        when(links.findById(1L)).thenReturn(Optional.of(TelegramLink.builder().userId(1L).chatId(CHAT).lang("uz").build()));
+
+        service.onNotification(user, Notification.builder().type(NotificationType.ACCESS_REQUEST_SUBMITTED)
+                .actorUsername("newbie").link("/admin/access-requests").build());
+
+        // public-url berilmagan — havolasiz
+        verify(bot).sendMessage(CHAT, "🛡 <b>newbie</b> admin huquqini so'radi");
+    }
+
+    @Test
+    @DisplayName("noma'lum turdagi bildirishnoma yoki ulanmagan akkaunt — yuborilmaydi")
     void otherNotificationsSkipped() {
         when(bot.isEnabled()).thenReturn(true);
-        service.onNotification(user, Notification.builder().type(NotificationType.CHAT_MENTION).build());
+        service.onNotification(user, Notification.builder().type("SOMETHING_NEW").build());
+        service.onNotification(user, Notification.builder().build());
         verifyNoInteractions(links);
 
         when(links.findById(1L)).thenReturn(Optional.empty());

@@ -52,4 +52,23 @@ class ChatMentionTest {
         Set<String> withMention = ChatController.extractMentions("@admin salom");
         assertThatCode(() -> withMention.remove("admin")).doesNotThrowAnyException();
     }
+
+    @Test
+    void mentionParamsKeepMessageText() {
+        // Telegram xabarida iqtibos sifatida ko'rsatiladi — JSON to'g'ri ekranlanadi
+        assertThat(ChatController.mentionParams("  @admin \"salom\"\nqalay?  "))
+                .isEqualTo("{\"text\":\"@admin \\\"salom\\\"\\nqalay?\"}");
+        assertThat(ChatController.mentionParams(null)).isNull();
+        assertThat(ChatController.mentionParams("   ")).isNull();
+    }
+
+    @Test
+    void mentionParamsTruncateLongText() {
+        String params = ChatController.mentionParams("@admin " + "x".repeat(2000));
+        assertThat(params).hasSize("{\"text\":\"\"}".length() + ChatController.MENTION_TEXT_MAX);
+
+        // emoji chegarada bo'lsa — yarim surrogat qolmaydi
+        String emojiAtEdge = "a".repeat(ChatController.MENTION_TEXT_MAX - 1) + "😀tail";
+        assertThat(ChatController.mentionParams(emojiAtEdge)).doesNotContain("\\ud83d").endsWith("a\"}");
+    }
 }

@@ -1450,11 +1450,11 @@
   },
   "telegram": {
     "connect": "Telegram'ни улаш",
-    "connectHint": "Нарх билдиришномалари Telegram'га ҳам келади.",
+    "connectHint": "Сайтнинг барча билдиришномалари (нархлар, чатдаги эслатишлар) Telegram'га ҳам келади.",
     "waiting": "Telegram'да ботни очинг ва «Start» тугмасини босинг. Ҳавола 15 дақиқа амал қилади.",
     "openTelegram": "Telegram'ни очиш",
     "linked": "Telegram уланган",
-    "linkedToast": "Telegram уланди — нарх билдиришномалари у ерга ҳам келади",
+    "linkedToast": "Telegram уланди — барча билдиришномалар у ерга ҳам келади",
     "disconnect": "Узиш",
     "disconnected": "Telegram узилди",
     "test": "Синов хабари",
