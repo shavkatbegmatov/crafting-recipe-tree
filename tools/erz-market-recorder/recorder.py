@@ -22,6 +22,7 @@ import csv
 import getpass
 import json
 import os
+import re
 import sqlite3
 import struct
 import sys
@@ -468,6 +469,78 @@ def cmd_name_base(a):
     print(f'{a.base_id} -> {a.name}')
 
 
+# Saytdagi recorder tokeni: "erzm_" + base64url (MarketTokenService)
+TOKEN_RE = re.compile(r'erzm_[A-Za-z0-9_-]{20,}')
+TOKEN_ATTEMPTS = 3
+TOKEN_FORMAT_ERROR = 'Token "erzm_" bilan boshlanishi kerak (saytda Market sahifasida yaratiladi).'
+
+
+def find_token(text: str | None) -> str | None:
+    """Kiritilgan matndan recorder tokenini ajratib oladi.
+
+    Atrofidagi bo'sh joy, qo'shtirnoq va ko'rinmas belgilar e'tiborsiz qoladi: masalan, eski Windows
+    konsolida yashirin maydonda Ctrl+V matn o'rniga "\\x16" belgisini yozib yuborishi mumkin."""
+    if not text:
+        return None
+    m = TOKEN_RE.search(text)
+    return m.group(0) if m else None
+
+
+def read_clipboard() -> str | None:
+    """Windows clipboard'idagi matn; boshqa tizimda, bo'sh yoki xato bo'lsa — None."""
+    if sys.platform != 'win32':
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+        user32 = ctypes.WinDLL('user32')
+        kernel32 = ctypes.WinDLL('kernel32')
+        user32.OpenClipboard.argtypes = [wintypes.HWND]
+        user32.GetClipboardData.argtypes = [wintypes.UINT]
+        user32.GetClipboardData.restype = ctypes.c_void_p
+        kernel32.GlobalLock.argtypes = [ctypes.c_void_p]
+        kernel32.GlobalLock.restype = ctypes.c_void_p
+        kernel32.GlobalUnlock.argtypes = [ctypes.c_void_p]
+        if not user32.OpenClipboard(None):
+            return None
+        try:
+            handle = user32.GetClipboardData(13)  # CF_UNICODETEXT
+            if not handle:
+                return None
+            ptr = kernel32.GlobalLock(handle)
+            if not ptr:
+                return None
+            try:
+                return ctypes.wstring_at(ptr)
+            finally:
+                kernel32.GlobalUnlock(handle)
+        finally:
+            user32.CloseClipboard()
+    except Exception:
+        return None
+
+
+def prompt_token(ask=getpass.getpass, clipboard=read_clipboard) -> str:
+    """Tokenni yashirin so'raydi. Bo'sh Enter — token clipboard'dan olinadi. Topilmasa yana so'raydi."""
+    for _ in range(TOKEN_ATTEMPTS):
+        text = ask('Saytdagi recorder tokeni (erzm_...): ')
+        from_clipboard = not text.strip()
+        token = find_token(clipboard() if from_clipboard else text)
+        if token:
+            if from_clipboard:
+                print(f"Token clipboard'dan olindi / taken from clipboard: {site_sync.mask(token)}")
+            return token
+        if from_clipboard:
+            print("Hech narsa kiritilmadi, clipboard'da ham token yo'q. / Nothing entered, no token in clipboard.")
+        else:
+            print(f'Kiritilgan matnda token topilmadi ({len(text)} belgi). / No token in the input.')
+        print("  Tokenni saytdan nusxalang, so'ng oynaga sichqonchaning o'ng tugmasi bilan joylang"
+              " (Ctrl+V bu yerda ishlamasligi mumkin) yoki shunchaki Enter bosing.\n"
+              "  Copy the token on the site, then right-click to paste (Ctrl+V may not work here)"
+              " or just press Enter.")
+    sys.exit(TOKEN_FORMAT_ERROR)
+
+
 def cmd_site_config(a):
     cfg = site_sync.load_config(SITE_FILE)
     if not a.url and not a.token:
@@ -479,9 +552,9 @@ def cmd_site_config(a):
     url = a.url or (cfg or {}).get('url')
     if not url:
         sys.exit('--url kerak')
-    token = (a.token or getpass.getpass('Saytdagi recorder tokeni (erzm_...): ')).strip()
-    if not token.startswith('erzm_'):
-        sys.exit('Token "erzm_" bilan boshlanishi kerak (saytda Market sahifasida yaratiladi).')
+    token = find_token(a.token) if a.token else prompt_token()
+    if not token:
+        sys.exit(TOKEN_FORMAT_ERROR)
     site_sync.save_config(SITE_FILE, url, token)
     print(f'Saqlandi: {SITE_FILE}\nYuborilmagan snapshotlarni yuborish: python recorder.py sync')
 
@@ -636,7 +709,7 @@ def main():
     sp.set_defaults(fn=cmd_name_base)
     sp = sub.add_parser('site-config', help='saytga ulash (url + token)')
     sp.add_argument('--url', help='masalan https://api.erz-online.uz')
-    sp.add_argument('--token', help='berilmasa yashirin so\'raladi')
+    sp.add_argument('--token', help='berilmasa yashirin so\'raladi (bo\'sh Enter — clipboard\'dan)')
     sp.set_defaults(fn=cmd_site_config)
     sub.add_parser('sync', help='yuborilmaganlarini saytga yuborish').set_defaults(fn=cmd_sync)
     sub.add_parser('storage', help='baza omborlari (o\'yin trafigidan)').set_defaults(fn=cmd_storage)
