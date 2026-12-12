@@ -521,23 +521,24 @@ def read_clipboard() -> str | None:
 
 
 def prompt_token(ask=getpass.getpass, clipboard=read_clipboard) -> str:
-    """Tokenni yashirin so'raydi. Bo'sh Enter — token clipboard'dan olinadi. Topilmasa yana so'raydi."""
+    """Tokenni yashirin so'raydi. Kiritilgan matnda token bo'lmasa — bo'sh Enter yoki eski konsolda
+    Ctrl+V o'rniga kelgan ko'rinmas "\\x16" — token clipboard'dan olinadi. Topilmasa yana so'raydi."""
     for _ in range(TOKEN_ATTEMPTS):
         text = ask('Saytdagi recorder tokeni (erzm_...): ')
-        from_clipboard = not text.strip()
-        token = find_token(clipboard() if from_clipboard else text)
+        token = find_token(text)
         if token:
-            if from_clipboard:
-                print(f"Token clipboard'dan olindi / taken from clipboard: {site_sync.mask(token)}")
             return token
-        if from_clipboard:
-            print("Hech narsa kiritilmadi, clipboard'da ham token yo'q. / Nothing entered, no token in clipboard.")
+        token = find_token(clipboard())
+        if token:
+            print(f"Token clipboard'dan olindi / taken from clipboard: {site_sync.mask(token)}")
+            return token
+        if any(c.isprintable() and not c.isspace() for c in text):
+            print(f"Kiritilgan matnda ham, clipboard'da ham token yo'q ({len(text)} belgi)."
+                  " / No token in the input or clipboard.")
         else:
-            print(f'Kiritilgan matnda token topilmadi ({len(text)} belgi). / No token in the input.')
-        print("  Tokenni saytdan nusxalang, so'ng oynaga sichqonchaning o'ng tugmasi bilan joylang"
-              " (Ctrl+V bu yerda ishlamasligi mumkin) yoki shunchaki Enter bosing.\n"
-              "  Copy the token on the site, then right-click to paste (Ctrl+V may not work here)"
-              " or just press Enter.")
+            print("Clipboard'da token yo'q. / No token in the clipboard.")
+        print("  Saytda tokenni nusxalang va shu yerda Enter bosing (joylash shart emas).\n"
+              "  Copy the token on the site and press Enter here (no need to paste).")
     sys.exit(TOKEN_FORMAT_ERROR)
 
 

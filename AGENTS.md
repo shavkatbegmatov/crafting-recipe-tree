@@ -159,7 +159,7 @@ Oddiy kod o'zgarishlari (PR → CI → merge → avtomatik deploy) SSH'siz ham t
 | #114 | Backup `--setup` sayt webhook'i bilan ishlaydi |
 | #116 | Barcha bildirishnoma turlari Telegram'ga ham (chat eslatish, admin arizalari) |
 | #117 | Profil menyusida Telegram bo'limi (ulash, sinov xabari, uzish) |
-| #118 | Recorder `setup.bat`: token kiritish chidamli (o'ng tugma, bo'sh Enter — clipboard, qayta so'rash) |
+| #118, #119 | Recorder `setup.bat`: token kiritish chidamli — matnda token bo'lmasa (bo'sh Enter, Ctrl+V o'rniga `\x16`) clipboard'dan olinadi, 3 marta qayta so'raladi |
 
 Ochiq g'oyalar (foydalanuvchi hali so'ramagan):
 
