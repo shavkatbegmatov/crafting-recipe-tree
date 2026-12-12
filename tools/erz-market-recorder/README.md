@@ -71,6 +71,9 @@ Narxlar saytdagi **Market** sahifasida (`/market`, kirgan foydalanuvchilar uchun
    ```
 
    Token so'raladi (ekranda ko'rinmaydi) va `data/site.json` ga yoziladi (git'ga kirmaydi).
+   Joylash uchun sichqonchaning o'ng tugmasini bosing: eski Windows konsolida yashirin maydonga
+   Ctrl+V ishlamasligi mumkin. Yoki tokenni nusxalab, shunchaki Enter bosing — u clipboard'dan
+   olinadi. Token topilmasa, oyna yopilmaydi: token yana so'raladi (3 marta).
 3. Oldin yig'ilganlarini yuborish: `python recorder.py sync`.
 4. Bundan keyin `start-recorder.bat` har yangi snapshotni o'zi saytga yuboradi. Internet uzilsa
    yuborilmaganlari navbatda qoladi va keyinroq yuboriladi; sayt bir snapshotni ikki marta yozmaydi.

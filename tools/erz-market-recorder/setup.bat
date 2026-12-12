@@ -34,6 +34,8 @@ if %errorlevel% neq 0 (
 echo.
 echo [1/2] Saytdagi tokenni kiriting: erz-online.uz - Market - Recorder ulanishi.
 echo       Paste the token from the site. Kiritilgan matn ko'rinmaydi / input is hidden.
+echo       O'ng tugma bilan joylang yoki tokenni nusxalab shunchaki Enter bosing.
+echo       Right-click to paste, or copy the token and just press Enter.
 python recorder.py site-config --url %URL%
 if %errorlevel% neq 0 (
     pause
