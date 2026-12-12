@@ -2,7 +2,7 @@
 
 Bu fayl loyihani boshqa kompyuterdan (masalan, ishxonadan) yoki boshqa agent bilan davom ettirish
 uchun yozilgan. Avval shuni o'qing, keyin [README.md](README.md) va `docs/` ni.
-Oxirgi yangilanish: **2026-12-10**.
+Oxirgi yangilanish: **2026-12-12**.
 
 ## Muloqot va uslub
 
@@ -159,6 +159,7 @@ Oddiy kod o'zgarishlari (PR → CI → merge → avtomatik deploy) SSH'siz ham t
 | #114 | Backup `--setup` sayt webhook'i bilan ishlaydi |
 | #116 | Barcha bildirishnoma turlari Telegram'ga ham (chat eslatish, admin arizalari) |
 | #117 | Profil menyusida Telegram bo'limi (ulash, sinov xabari, uzish) |
+| #118 | Recorder `setup.bat`: token kiritish chidamli (o'ng tugma, bo'sh Enter — clipboard, qayta so'rash) |
 
 Ochiq g'oyalar (foydalanuvchi hali so'ramagan):
 
