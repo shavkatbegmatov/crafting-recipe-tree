@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import i18n from '../i18n'
 import ProfitPage from './ProfitPage'
-import { formatPrice } from '../utils/market'
+import { formatPrice, formatSigned } from '../utils/market'
 
 // React act() muhiti (testing-library'siz render)
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -214,5 +214,49 @@ describe('ProfitPage — barcha hablar', () => {
     const osmotic = row('Electro Osmotic')
     expect(osmotic.querySelector('[role="img"]')!.getAttribute('aria-label')).toBe('Not in game yet')
     expect(row('Block').querySelector('[role="img"]')).toBeNull()
+  })
+})
+
+describe('ProfitPage — turli hablardan', () => {
+  it('ingredient arzon habdan, mahsulot qimmat habda; bitta hab bilan solishtiriladi', () => {
+    render('/profit?cross=1')
+    expect(headers()).toContain('Sell at')
+    const chip = [...host.querySelectorAll('button[aria-pressed]')].find((b) => b.textContent === 'Across hubs')!
+    expect(chip.getAttribute('aria-pressed')).toBe('true')
+    // Alumite Марекс'da 2,5 → blok tannarxi 5; Kordada 20 ga sotiladi → +15 (bitta habda eng yaxshisi +14)
+    const block = row('Block')
+    const hubCell = block.querySelectorAll('td')[1]
+    expect(hubCell.textContent).toContain('Korda')
+    const mark = hubCell.querySelector('[data-testid="cross-hubs"]')!
+    expect(mark.textContent).toBe('2')
+    expect(mark.getAttribute('title')).toBe('Ingredients: Mareks · sell: Korda')
+    expect(block.textContent).toContain(p(5))
+    expect(block.textContent).toContain(formatSigned(15, 'en-US'))
+    expect(text()).toContain('better than one hub: 1')
+    expect(text()).toContain('Transport between hubs, its time and risk are not counted')
+
+    act(() => block.querySelector('button')!.click())
+    const breakdown = row('Block').nextElementSibling!
+    expect(breakdown.querySelector('[data-testid="ingredient-hub"]')!.textContent).toContain('Mareks')
+    expect(breakdown.querySelector('[data-testid="cross-single"]')!.textContent)
+      .toBe(`Buying and selling everything at one hub: ${formatSigned(14, 'en-US')} (Korda)`)
+    expect(breakdown.querySelector('a[href^="/market"]')!.getAttribute('href')).toContain('base=korda')
+  })
+
+  it("bitta hab qolsa (faqat yangilar) — belgi va solishtirish chiqmaydi", () => {
+    render('/profit?cross=1&fresh=1')
+    const block = row('Block')
+    expect(block.querySelectorAll('td')[1].textContent).toContain('Mareks')
+    expect(block.querySelector('[data-testid="cross-hubs"]')).toBeNull()
+    expect(text()).toContain('better than one hub: 0')
+    act(() => block.querySelector('button')!.click())
+    expect(host.querySelector('[data-testid="cross-single"]')).toBeNull()
+  })
+
+  it('bitta hab tanlansa — rejim tugmasi yo\'q va hisob odatdagidek', () => {
+    render('/profit?base=mareks&cross=1')
+    expect([...host.querySelectorAll('button')].some((b) => b.textContent === 'Across hubs')).toBe(false)
+    expect(headers()).not.toContain('Sell at')
+    expect(row('Block').textContent).toContain(p(9))
   })
 })

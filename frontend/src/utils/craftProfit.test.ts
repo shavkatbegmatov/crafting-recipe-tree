@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import type { CraftItem } from '../api/types'
 import type { MarketItemPrice } from '../api/market'
 import {
-  bestHubRows, buildProfitItems, computeCosts, hubProfit, ingredientLines, profitRows, sortRows,
+  bestHubRows, buildProfitItems, computeCosts, crossHubProfit, hubProfit, ingredientLines, profitRows, sortRows,
   type HubProfit, type ProfitItem,
 } from './craftProfit'
 
@@ -214,5 +214,76 @@ describe('bestHubRows', () => {
     expect(h.rows[0].profit).toBeCloseTo(2)
     expect(h.itemById.get(2)?.ingredients).toEqual([{ itemId: 1, quantity: 2 }])
     expect(h.costs.get(1)?.source).toBe('buy')
+  })
+})
+
+describe('crossHubProfit', () => {
+  const items = [
+    { id: 1, gameCode: 'Alumite' }, { id: 2, gameCode: 'Water' }, { id: 3, gameCode: 'Salt' },
+    { id: 10, gameCode: 'RoadSector' }, { id: 11, gameCode: 'Block' }, { id: 12, gameCode: 'Brine' },
+  ] as CraftItem[]
+  const recipes = [
+    { itemId: 10, craftTimeSeconds: 5, ingredients: [{ itemId: 2, quantity: 1 }] },
+    { itemId: 11, craftTimeSeconds: 3, ingredients: [{ itemId: 1, quantity: 1 }, { itemId: 10, quantity: 2 }] },
+    // Tuz hech qayerda sotilmaydi — sho'r suv tannarxi noma'lum
+    { itemId: 12, craftTimeSeconds: 9, ingredients: [{ itemId: 3, quantity: 1 }] },
+  ]
+  const price = (code: string, ask: number | null, bid: number | null, vol = 5) =>
+    ({ code, itemId: null, bestAsk: ask, bestBid: bid, askVolumeKg: vol, bidVolumeKg: vol } as MarketItemPrice)
+  // A: alyumit arzon, suv qimmat, blok arzon sotiladi; B: suv arzon, blok qimmat sotiladi
+  const A = { id: 'a', items: [price('Alumite', 2, 1), price('Water', 10, 8), price('RoadSector', 50, 1), price('Block', 20, 15, 70)] }
+  const B = { id: 'b', items: [price('Alumite', 3, 2), price('Water', 4, 3), price('Block', 30, 25, 40)] }
+
+  it('ingredient eng arzon habdan olinadi, mahsulot eng qimmat habda sotiladi', () => {
+    const cross = crossHubProfit([A, B], items, recipes, 'ask', 'ask')
+    const block = cross.rows.find((r) => r.id === 11)!
+    // Alyumit A'da 2, RoadSector B'dagi suvdan yasaladi (4 < 50): 2 + 2 × 4 = 10
+    expect(block.craft).toBeCloseTo(10)
+    expect(block.sell).toBe(30)
+    expect(block.profit).toBeCloseTo(20)
+    expect(block.hubId).toBe('b')
+    expect(block.buyHubs).toEqual(['a', 'b'])
+    // Hajm va ask/bid farqi sotish habining kitobidan
+    expect(block.sellVolume).toBe(40)
+    expect(block.spread).toBeCloseTo(30 / 25)
+    expect(block.craftSeconds).toBe(3 + 2 * 5)
+    expect(cross.buyHub.get(1)).toBe('a')
+    expect(cross.buyHub.get(2)).toBe('b')
+    expect(cross.costs.get(10)?.source).toBe('craft')
+    expect(cross.itemById.get(11)?.ingredients).toHaveLength(2)
+
+    // Bitta habdagi eng yaxshi natijadan kam emas: B'da 3 + 2 × 4 = 11 → 30 − 11 = 19
+    const single = bestHubRows([
+      hubProfit('a', items, recipes, A.items, 'ask', 'ask'),
+      hubProfit('b', items, recipes, B.items, 'ask', 'ask'),
+    ]).find((r) => r.id === 11)!
+    expect(single.profit).toBeCloseTo(19)
+    expect(block.profit!).toBeGreaterThan(single.profit!)
+  })
+
+  it('sotish tomoni bid bo\'lsa — eng yuqori bid; narxi yo\'q item va hab yo\'q holat', () => {
+    const block = crossHubProfit([A, B], items, recipes, 'ask', 'bid').rows.find((r) => r.id === 11)!
+    expect(block.sell).toBe(25)
+    expect(block.hubId).toBe('b')
+
+    const rows = crossHubProfit([A, B], items, recipes, 'ask', 'ask').rows
+    const brine = rows.find((r) => r.id === 12)!
+    expect(brine.craft).toBeNull()
+    expect(brine.hubId).toBeNull()
+    expect(brine.buyHubs).toEqual([])
+    expect(brine.craftMissing).toEqual([3])
+
+    const none = crossHubProfit([], items, recipes, 'ask', 'ask').rows
+    expect(none).toHaveLength(3)
+    expect(none.every((r) => r.profit == null && r.hubId == null)).toBe(true)
+  })
+
+  it("tayyorini bozordan olish arzon bo'lsa — butun yo'l bitta habda", () => {
+    // RoadSector A'da 1 ₣ (yasashdan arzon): ingredientlar ham, blok ham A'dan
+    const cheapRoad = { id: 'a', items: [...A.items.filter((m) => m.code !== 'RoadSector'), price('RoadSector', 1, 0.5)] }
+    const block = crossHubProfit([cheapRoad, B], items, recipes, 'ask', 'ask').rows.find((r) => r.id === 11)!
+    expect(block.craft).toBeCloseTo(2 + 2 * 1)
+    expect(block.buyHubs).toEqual(['a'])
+    expect(block.craftSeconds).toBe(3)
   })
 })
