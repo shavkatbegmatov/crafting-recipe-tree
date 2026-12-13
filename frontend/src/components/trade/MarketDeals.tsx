@@ -214,15 +214,15 @@ export default function MarketDeals({ hubs, storages, nameOf, matches, locale }:
           )}
           cells={(d: FlipDeal) => (
             <>
-              <Num className="text-skin-base">{formatPrice(d.buyAt, locale)}</Num>
               <Num className="text-skin-base">
                 <span className="inline-flex items-center gap-1">
-                  {d.capped && (
-                    <span title={t('deals.capped', { ask: formatPrice(d.item.bestAsk, locale) })} className="inline-flex">
-                      <AlertTriangle size={10} className="text-amber-400" aria-hidden="true" />
-                      <span className="sr-only">{t('deals.capped', { ask: formatPrice(d.item.bestAsk, locale) })}</span>
-                    </span>
-                  )}
+                  {d.raised && <Warn text={t('deals.raised', { bid: formatPrice(d.item.bestBid, locale) })} />}
+                  {formatPrice(d.buyAt, locale)}
+                </span>
+              </Num>
+              <Num className="text-skin-base">
+                <span className="inline-flex items-center gap-1">
+                  {d.capped && <Warn text={t('deals.capped', { ask: formatPrice(d.item.bestAsk, locale) })} />}
                   {formatPrice(d.sellAt, locale)}
                 </span>
               </Num>
@@ -255,6 +255,16 @@ export default function MarketDeals({ hubs, storages, nameOf, matches, locale }:
 
 function Summary({ children }: { children: ReactNode }) {
   return <p className="text-[11px] text-skin-muted" data-testid="deals-summary">{children}</p>
+}
+
+/** Narx odatiy narx bilan almashtirilgani haqida belgi (sababi — title'da). */
+function Warn({ text }: { text: string }) {
+  return (
+    <span title={text} className="inline-flex">
+      <AlertTriangle size={10} className="text-amber-400" aria-hidden="true" />
+      <span className="sr-only">{text}</span>
+    </span>
+  )
 }
 
 function Num({ className, children }: { className: string; children: ReactNode }) {

@@ -98,15 +98,19 @@ describe('richBids', () => {
 })
 
 describe('flipDeals', () => {
+  // Dia, 2026-12-13: Water'ni odatda ~15,5 ga olib, ~21 ga sotishadi
+  const dia = hub('dia', [m('Water', [o(20.48, 300)], [o(15.99, 500)])])
+  const DIA_STATS = stats('dia', [st('Water', { typicalAsk: 21, typicalBid: 15.5 })])
+
   it('bid\'dan bir pog\'ona yuqori olib, ask\'dan bir pog\'ona past sotish — marja bo\'yicha', () => {
-    const rows = flipDeals([mareks], [MAREKS_STATS], 5, true, NOW)
-    const diamond = rows.find((r) => r.item.code === 'Diamond')!
-    expect(diamond.buyAt).toBe(160.01)
-    expect(diamond.sellAt).toBe(169.99)
-    expect(diamond.capped).toBe(false)
-    expect(diamond.margin).toBeCloseTo(((169.99 - 160.01) / 160.01) * 100)
+    const [water] = flipDeals([dia], [DIA_STATS], 5, true, NOW)
+    expect(water.buyAt).toBe(16)
+    expect(water.sellAt).toBe(20.47)
+    expect(water.raised).toBe(false)
+    expect(water.capped).toBe(false)
+    expect(water.margin).toBeCloseTo(((20.47 - 16) / 16) * 100)
     // Ammonia marjasi ~2% — 5% dan kam
-    expect(rows.map((r) => r.item.code)).not.toContain('Ammonia')
+    expect(flipDeals([mareks], [MAREKS_STATS], 5, true, NOW).map((r) => r.item.code)).not.toContain('Ammonia')
   })
 
   it('joriy ask odatdagidan ancha qimmat bo\'lsa — sotish narxi odatiy ask bilan cheklanadi', () => {
@@ -116,9 +120,31 @@ describe('flipDeals', () => {
     expect(zircon.buyAt).toBe(37.59)
   })
 
+  it('joriy bid odatdagidan past ("pastki" bid) — xarid odatiy bid bo\'yicha hisoblanadi', () => {
+    // Prod, Mareks: Noble Gases'ga hozir 1,00 taklif qilingan, odatda ~248 ga olishadi
+    const lowball = hub('mareks', [m('NobleGases', [o(310, 50)], [o(1, 1000)])])
+    const [ng] = flipDeals([lowball], [stats('mareks', [st('NobleGases', { typicalAsk: 300, typicalBid: 247.85 })])], 5, true, NOW)
+    expect(ng.raised).toBe(true)
+    expect(ng.buyAt).toBe(247.85)
+    expect(ng.sellAt).toBe(300)
+    expect(ng.margin).toBeCloseTo(((300 - 247.85) / 247.85) * 100)
+    // Diamond: bid 160, odatda 199 — 199 ga olib 169,99 ga sotib bo'lmaydi
+    expect(flipDeals([mareks], [MAREKS_STATS], 0, true, NOW).map((r) => r.item.code)).not.toContain('Diamond')
+  })
+
+  it('"o\'lik" kitob (odatiy ask odatiy bid\'dan 3 baravardan qimmat) va bir tomoni noma\'lum item chiqmaydi', () => {
+    // Prod, Mareks: Road Sector odatda 10 000 ga sotiladi, 3,03 ga olinadi
+    const dead = hub('mareks', [m('RoadSector', [o(10000, 1)], [o(3.03, 5)]), m('Salt', [o(12, 10)], [o(9, 10)])])
+    const deadStats = stats('mareks', [
+      st('RoadSector', { typicalAsk: 10000, typicalBid: 3.03 }),
+      st('Salt', { typicalAsk: 12 }),
+    ])
+    expect(flipDeals([dead], [deadStats], 0, false, NOW)).toHaveLength(0)
+  })
+
   it('faol emas (bir tomonda savdo bo\'lmagan) itemlar sukut bo\'yicha yashiriladi', () => {
-    const quiet = stats('mareks', [st('Diamond', { typicalAsk: 208, typicalBid: 199, bidMoves: 0 })])
-    expect(flipDeals([mareks], [quiet], 5, true, NOW)).toHaveLength(0)
-    expect(flipDeals([mareks], [quiet], 5, false, NOW)).toHaveLength(1)
+    const quiet = stats('dia', [st('Water', { typicalAsk: 21, typicalBid: 15.5, bidMoves: 0 })])
+    expect(flipDeals([dia], [quiet], 5, true, NOW)).toHaveLength(0)
+    expect(flipDeals([dia], [quiet], 5, false, NOW)).toHaveLength(1)
   })
 })
