@@ -66,6 +66,10 @@ final class MarketStatsCalculator {
                 Acc acc = accs.computeIfAbsent(r.code(), k -> new Acc());
                 acc.seconds += seconds;
                 acc.snapshots++;
+                if (acc.firstAt == null) {
+                    acc.firstAt = s.at();
+                }
+                acc.lastAt = s.at();
                 if (r.ask() != null) {
                     acc.asks.add(new double[]{r.ask(), seconds});
                 }
@@ -89,7 +93,9 @@ final class MarketStatsCalculator {
         accs.forEach((code, a) -> items.add(new MarketItemStatsDto(code, hours(a.seconds), a.snapshots,
                 quantile(a.asks, TYPICAL), quantile(a.asks, LOW), quantile(a.asks, HIGH),
                 quantile(a.bids, TYPICAL), quantile(a.bids, LOW), quantile(a.bids, HIGH),
-                a.askMoves, a.bidMoves)));
+                a.askMoves, a.bidMoves,
+                seen(a.asks, false), seen(a.asks, true), seen(a.bids, false), seen(a.bids, true),
+                hours(Duration.between(a.firstAt, a.lastAt).toMillis() / 1000.0))));
         return new MarketHubStatsDto(baseId, from, hours(totalSeconds), inWindow, items);
     }
 
@@ -122,6 +128,17 @@ final class MarketStatsCalculator {
         return sorted.get(sorted.size() - 1)[0];
     }
 
+    /** Og'irliksiz eng kichik ({@code max = false}) yoki eng katta qiymat; namuna bo'lmasa — null. */
+    static Double seen(List<double[]> samples, boolean max) {
+        Double out = null;
+        for (double[] s : samples) {
+            if (out == null || (max ? s[0] > out : s[0] < out)) {
+                out = s[0];
+            }
+        }
+        return out;
+    }
+
     private static Instant later(Instant a, Instant b) {
         return a.isAfter(b) ? a : b;
     }
@@ -135,6 +152,8 @@ final class MarketStatsCalculator {
         int snapshots;
         int askMoves;
         int bidMoves;
+        Instant firstAt;
+        Instant lastAt;
         final List<double[]> asks = new ArrayList<>();
         final List<double[]> bids = new ArrayList<>();
     }

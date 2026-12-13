@@ -106,6 +106,16 @@ export interface MarketItemStats {
   /** Eng yaxshi narx yoki hajm o'zgargan holatlar soni — savdo faolligi */
   askMoves: number
   bidMoves: number
+  /**
+   * Snapshotlarda ko'rilgan eng past/yuqori narx — og'irliksiz: kamdan-kam kuzatiladigan
+   * hablarda (tranzitlar) narx tashriflar orasida qanchalik o'zgarganini ko'rsatadi
+   */
+  seenLowAsk: number | null
+  seenHighAsk: number | null
+  seenLowBid: number | null
+  seenHighBid: number | null
+  /** Item bor birinchi va oxirgi snapshot orasidagi vaqt, soat */
+  seenHours: number
 }
 
 export interface MarketHubStats {

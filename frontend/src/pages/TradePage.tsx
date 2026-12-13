@@ -2,15 +2,20 @@ import { Fragment, useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
-  AlertTriangle, ArrowLeft, ArrowRight, ChevronDown, ChevronRight, ExternalLink, LogIn, Route, Search,
+  AlertTriangle, ArrowLeft, ArrowRight, ChevronDown, ChevronRight, Clock, ExternalLink, LogIn, Route, Search,
+  ShieldCheck,
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useContentWidth } from '../hooks/useContentWidth'
 import { useGameStorage } from '../hooks/useGameStorage'
 import { useGoBack } from '../hooks/useGoBack'
 import { useLocalizedField } from '../hooks/useLanguage'
-import { useMarketHubs } from '../hooks/useMarket'
+import { useMarketHubs, useMarketStats } from '../hooks/useMarket'
 import { normCode } from '../utils/craftProfit'
+import {
+  MIN_SEEN_HOURS, RISK_DAYS, routeRisk, STABLE_SPREAD, statsIndex,
+  type RouteRisk, type Stability, type StatsIndex,
+} from '../utils/routeRisk'
 import CargoPlanner from '../components/trade/CargoPlanner'
 import HubCompare from '../components/trade/HubCompare'
 import MarketDeals from '../components/trade/MarketDeals'
@@ -73,6 +78,9 @@ export default function TradePage() {
 
   const { bases, hubs, loading: hubsLoading, someFailed } = useMarketHubs(!!user)
   const storages = useGameStorage(!!user)
+  // Eski narxli hablardagi narx qanchalik o'zgarib turishi — faqat yo'llar rejimida kerak
+  const riskStats = useMarketStats(!!user && mode === 'routes', RISK_DAYS)
+  const riskIndex = useMemo(() => (riskStats.data ? statsIndex(riskStats.data) : null), [riskStats.data])
 
   const hubById = useMemo(() => new Map(hubs.map((h) => [h.id, h])), [hubs])
   const routeHubs = useMemo(() => (fresh ? hubs.filter((h) => !isStale(h.capturedAt)) : hubs), [hubs, fresh])
@@ -263,6 +271,7 @@ export default function TradePage() {
               <RoutesTable
                 rows={visibleRoutes}
                 hubById={hubById}
+                riskIndex={riskIndex}
                 nameOf={nameOf}
                 sort={routeSort}
                 onSort={(key) => setRouteSort((s) => (s.key === key ? { key, desc: !s.desc } : { key, desc: true }))}
@@ -330,7 +339,8 @@ interface TableProps<K extends string, R> {
   locale: string
 }
 
-function RoutesTable({ rows, hubById, nameOf, sort, onSort, open, setOpen, locale }: TableProps<RouteSort, TradeRoute>) {
+function RoutesTable({ rows, hubById, riskIndex, nameOf, sort, onSort, open, setOpen, locale }:
+  TableProps<RouteSort, TradeRoute> & { riskIndex: StatsIndex | null }) {
   const { t } = useTranslation()
   return (
     <div className="panel overflow-hidden">
@@ -355,6 +365,8 @@ function RoutesTable({ rows, hubById, nameOf, sort, onSort, open, setOpen, local
               const name = nameOf(r.item)
               const qtyUnit = r.item.pieces ? t('market.pcs') : t('market.kg')
               const stale = isStale(r.oldestAt)
+              // Statistika yuklanmaguncha — oddiy "eski narx" belgisi
+              const risk = stale && riskIndex ? routeRisk(r, hubById, riskIndex) : null
               return (
                 <Fragment key={key}>
                   <tr
@@ -377,7 +389,7 @@ function RoutesTable({ rows, hubById, nameOf, sort, onSort, open, setOpen, local
                     </td>
                     <td className="px-2 py-1.5 text-[11px] text-skin-muted">
                       <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                        {stale && (
+                        {stale && !risk && (
                           <span title={t('trade.staleRoute')} className="inline-flex">
                             <AlertTriangle size={10} className="text-amber-400" aria-hidden="true" />
                             <span className="sr-only">{t('trade.staleRoute')}</span>
@@ -386,6 +398,7 @@ function RoutesTable({ rows, hubById, nameOf, sort, onSort, open, setOpen, local
                         {hubLabel(hubById.get(r.from))}
                         <ArrowRight size={10} className="text-skin-dark" aria-hidden="true" />
                         {hubLabel(hubById.get(r.to))}
+                        {risk && <RiskBadge stability={risk.stability} />}
                       </span>
                     </td>
                     <td className="px-2 py-1.5 text-right tabular-nums text-skin-base whitespace-nowrap">
@@ -400,7 +413,7 @@ function RoutesTable({ rows, hubById, nameOf, sort, onSort, open, setOpen, local
                   {expanded && (
                     <tr className="border-b border-dark-border/40 bg-dark-bg/40">
                       <td colSpan={8} className="px-3 py-3">
-                        <RouteDetails route={r} hubById={hubById} locale={locale} />
+                        <RouteDetails route={r} hubById={hubById} risk={risk} locale={locale} />
                       </td>
                     </tr>
                   )}
@@ -417,10 +430,53 @@ function RoutesTable({ rows, hubById, nameOf, sort, onSort, open, setOpen, local
   )
 }
 
-function RouteDetails({ route: r, hubById, locale }: { route: TradeRoute; hubById: Map<string, HubBook>; locale: string }) {
+const RISK_STYLE: Record<Stability, { icon: typeof Clock; className: string }> = {
+  stable: { icon: ShieldCheck, className: 'text-green-400 bg-green-500/10 border-green-500/30' },
+  volatile: { icon: AlertTriangle, className: 'text-amber-400 bg-amber-500/10 border-amber-500/30' },
+  unknown: { icon: Clock, className: 'text-skin-muted bg-dark-hover border-dark-border' },
+}
+const RISK_LABEL: Record<Stability, string> = { stable: 'trade.riskStable', volatile: 'trade.riskVolatile', unknown: 'trade.riskUnknown' }
+const RISK_HINT: Record<Stability, string> = {
+  stable: 'trade.riskStableHint', volatile: 'trade.riskVolatileHint', unknown: 'trade.riskUnknownHint',
+}
+
+/** Eski narxli yo'l: narx qanchalik ishonchli (izohda — mezon). */
+function RiskBadge({ stability }: { stability: Stability }) {
+  const { t } = useTranslation()
+  const { icon: Icon, className } = RISK_STYLE[stability]
+  const hint = `${t('trade.staleRoute')}. ${t(RISK_HINT[stability], {
+    days: RISK_DAYS, pct: Math.round(STABLE_SPREAD * 100), hours: MIN_SEEN_HOURS,
+  })}`
+  return (
+    <span
+      title={hint}
+      data-testid="route-risk"
+      data-stability={stability}
+      className={`ml-1 inline-flex items-center gap-0.5 rounded border px-1 text-[10px] leading-4 ${className}`}
+    >
+      <Icon size={9} aria-hidden="true" />
+      {t(RISK_LABEL[stability])}
+      <span className="sr-only">{hint}</span>
+    </span>
+  )
+}
+
+function RouteDetails({ route: r, hubById, risk, locale }: {
+  route: TradeRoute
+  hubById: Map<string, HubBook>
+  risk: RouteRisk | null
+  locale: string
+}) {
   const { t } = useTranslation()
   const unit = r.item.pieces ? t('market.unitPcs') : t('market.unit')
   const m = r.match
+  // Narx qancha muddat kuzatilgani: daqiqa, soat yoki kun
+  const span = (hours: number) => {
+    const n = (v: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(v)
+    if (hours < 1) return t('trade.spanMinutes', { n: n(Math.max(1, hours * 60)) })
+    if (hours < 48) return t('trade.spanHours', { n: n(hours) })
+    return t('trade.spanDays', { n: n(hours / 24) })
+  }
   return (
     <div className="space-y-2 text-[11px] text-skin-muted">
       <p>
@@ -444,12 +500,34 @@ function RouteDetails({ route: r, hubById, locale }: { route: TradeRoute; hubByI
       {[r.from, r.to].map((id) => {
         const h = hubById.get(id)
         if (!h || !isStale(h.capturedAt)) return null
+        const side = risk?.sides.find((s) => s.hubId === id)
         return (
-          <p key={id} className="text-amber-400">
-            {t('trade.staleHub', { hub: hubLabel(h), ago: h.capturedAt ? relativeTime(h.capturedAt, locale) : '—' })}
-          </p>
+          <Fragment key={id}>
+            <p className="text-amber-400">
+              {t('trade.staleHub', { hub: hubLabel(h), ago: h.capturedAt ? relativeTime(h.capturedAt, locale) : '—' })}
+            </p>
+            {side && (
+              <p data-testid="risk-side">
+                {side.low != null && side.high != null
+                  ? t(side.side === 'bid' ? 'trade.riskSideBid' : 'trade.riskSideAsk', {
+                    days: RISK_DAYS,
+                    hub: hubLabel(h),
+                    low: formatPrice(side.low, locale),
+                    high: formatPrice(side.high, locale),
+                    unit,
+                    span: span(side.hours),
+                  })
+                  : t('trade.riskNoHistory', { hub: hubLabel(h), days: RISK_DAYS })}
+              </p>
+            )}
+          </Fragment>
         )
       })}
+      {risk && risk.worstProfit != null && risk.worstProfit < r.profit - 0.005 && (
+        <p data-testid="risk-worst" className={risk.worstProfit < 0 ? 'text-red-400' : ''}>
+          {t('trade.riskWorst', { days: RISK_DAYS, profit: formatSigned(risk.worstProfit, locale) })}
+        </p>
+      )}
       <div className="flex flex-wrap gap-4">
         <Link to={marketLink(r.from, r.code)} className="inline-flex items-center gap-1 hover:text-dark-gold">
           {t('trade.openMarketAt', { hub: hubLabel(hubById.get(r.from)) })} <ExternalLink size={11} />

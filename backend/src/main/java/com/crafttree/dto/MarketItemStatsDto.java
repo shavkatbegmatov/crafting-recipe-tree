@@ -14,6 +14,14 @@ package com.crafttree.dto;
  * @param askMoves    ketma-ket snapshotlarda eng yaxshi ask narxi yoki sotuvchilar hajmi
  *                    o'zgargan holatlar soni — savdo faolligi
  * @param bidMoves    xuddi shunday, xaridorlar tomoni uchun
+ * @param seenLowAsk  snapshotlarda ko'rilgan eng arzon ask — og'irliksiz (vaqtga qaramaydi):
+ *                    kamdan-kam kuzatiladigan hablarda narx tashriflar orasida qanchalik
+ *                    o'zgarganini ko'rsatadi (og'irlikli kvantillar u yerda bitta qiymatga tushadi)
+ * @param seenHighAsk ko'rilgan eng qimmat ask
+ * @param seenLowBid  ko'rilgan eng past bid
+ * @param seenHighBid ko'rilgan eng yuqori bid
+ * @param seenHours   item bor birinchi va oxirgi snapshot orasidagi vaqt (soat) — narx qancha
+ *                    muddat davomida kuzatilgani
  */
 public record MarketItemStatsDto(
         String code,
@@ -26,5 +34,10 @@ public record MarketItemStatsDto(
         Double lowBid,
         Double highBid,
         int askMoves,
-        int bidMoves) {
+        int bidMoves,
+        Double seenLowAsk,
+        Double seenHighAsk,
+        Double seenLowBid,
+        Double seenHighBid,
+        double seenHours) {
 }
