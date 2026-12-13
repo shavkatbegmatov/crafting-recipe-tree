@@ -12,6 +12,7 @@ import { useGoBack } from '../hooks/useGoBack'
 import { useLocalizedField } from '../hooks/useLanguage'
 import { useMarketHubs, useMarketStats } from '../hooks/useMarket'
 import { normCode } from '../utils/craftProfit'
+import { refreshPlan } from '../utils/refreshPlan'
 import {
   MIN_SEEN_HOURS, RISK_DAYS, routeRisk, STABLE_SPREAD, statsIndex,
   type RouteRisk, type Stability, type StatsIndex,
@@ -19,6 +20,7 @@ import {
 import CargoPlanner from '../components/trade/CargoPlanner'
 import HubCompare from '../components/trade/HubCompare'
 import MarketDeals from '../components/trade/MarketDeals'
+import RefreshPlan from '../components/trade/RefreshPlan'
 import RouteAlertSettings from '../components/trade/RouteAlertSettings'
 import Chip from '../components/ui/Chip'
 import ItemImageIcon from '../components/ui/ItemImageIcon'
@@ -96,6 +98,9 @@ export default function TradePage() {
   const to = pick(params.get('to'))
   const routes = useMemo(() => tradeRoutes(routeHubs), [routeHubs])
   const sales = useMemo(() => storageSales(storages.data ?? [], hubs), [storages.data, hubs])
+  // Qayerga borib narxni yangilash kerak — "faqat yangilari"dan qat'i nazar barcha yo'llar bo'yicha
+  const allRoutes = useMemo(() => (fresh ? tradeRoutes(hubs) : routes), [fresh, hubs, routes])
+  const refreshTargets = useMemo(() => refreshPlan(hubs, allRoutes, sales), [hubs, allRoutes, sales])
 
   // useCallback: solishtirish va savdolar komponentlari ularga qarab hisobni qayta qiladi
   const nameOf = useCallback((x: Named) => getField(x, 'name') || humanizeCode(x.code), [getField])
@@ -240,6 +245,15 @@ export default function TradePage() {
             })}
             {someFailed && <span className="text-red-400">{t('trade.hubFailed')}</span>}
           </div>
+
+          {!loading && (mode === 'routes' || mode === 'storage') && (
+            <RefreshPlan
+              targets={refreshTargets}
+              hubName={(id) => hubLabel(hubById.get(id))}
+              nameOf={nameOf}
+              locale={locale}
+            />
+          )}
 
           {!loading && (mode === 'routes' || mode === 'storage') && (
             <p className="text-[11px] text-skin-muted">

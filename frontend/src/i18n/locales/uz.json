@@ -1380,6 +1380,18 @@
     "here": "shu yerda",
     "storageLink": "Qayerda qimmatroq?"
   },
+  "refresh": {
+    "title": "Narx uchun qayerga uchish kerak",
+    "subtitle": "Bu hablardagi narxlar eskirgan yoki hali olinmagan — ular orqali o'tadigan yo'llar foydasi eski narx bo'yicha hisoblangan. U yerda recorder yoqilgan holda bozorni oching, narxlar yangilanadi.",
+    "noPrices": "narx hali yo'q",
+    "routes": "yo'llar: {{n}}",
+    "atStake": "foyda {{value}} ₣ gacha",
+    "atStakeHint": "Shu hab orqali har item bo'yicha eng foydali yo'llar yig'indisi, eski narx bilan. Bir itemning yo'llari bir xil sotuvchi va xaridorlarni ishlatadi, shuning uchun eng yaxshisi olinadi.",
+    "best": "eng yaxshisi: {{item}}, {{from}} → {{to}}, {{profit}} ₣",
+    "storage": "omborda itemlar: {{n}}, ≈{{value}} ₣",
+    "storageHint": "Shu bazadagi omboringiz: ma'lum narxlar bo'yicha eng yaxshi habda sotish tushumi",
+    "footnote": "Ikkala habning narxi {{hours}} soatdan eski bo'lmasa, yo'l yangi hisoblanadi. U «Faqat yangilari»ga va bildirishnomalarga tushishi uchun ikkala habda bozorni {{hours}} soat ichida oching."
+  },
   "routeAlerts": {
     "title": "Foydali yo'llar haqida bildirishnoma",
     "on": "Yoqilgan: {{min}} ₣ dan",

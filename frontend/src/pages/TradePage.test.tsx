@@ -191,6 +191,26 @@ describe('TradePage', () => {
     expect(selects[1].value).toBe('transit')
   })
 
+  it("narx uchun qayerga: eski tranzit va bozori olinmagan ombor, «Fresh only» bilan ham; hammasi yangi — panel yo'q", () => {
+    AGE_HOURS.transit = 7 * 24
+    EXTRA_STORAGES.push(storage('valetudo', 'Valetudo Deep', 50))
+    render('/trade?fresh=1')
+    const plan = () => [...host.querySelectorAll('[data-testid="refresh-target"]')]
+      .map((r) => [...r.children].map((c) => c.textContent).join(' ').replace(/\s+/g, ' '))
+    const [transit, valetudo, ...rest] = plan()
+    expect(rest).toEqual([])
+    expect(transit).toContain('Transit 7 days ago routes: 1')
+    expect(transit).toContain('best: Carbon Mass, Mareks → Transit')
+    expect(valetudo).toContain('Valetudo Deep no prices yet in storage: 1 items')
+
+    act(() => root.unmount())
+    root = createRoot(host)
+    AGE_HOURS.transit = 0
+    EXTRA_STORAGES.length = 0
+    render()
+    expect(host.querySelector('[data-testid="refresh-plan"]')).toBeNull()
+  })
+
   it('omborimdagilar: tranzitda joyida sotishdan qancha ortiq', () => {
     render()
     act(() => button('My storage').click())
