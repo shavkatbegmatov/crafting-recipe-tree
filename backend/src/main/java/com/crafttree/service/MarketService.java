@@ -441,6 +441,33 @@ public class MarketService {
         return out;
     }
 
+    /**
+     * Habning eng oxirgi snapshotidagi order kitobi egalari bilan: item kaliti ({@link #normalize})
+     * → kitob ({@link OrderStanding}). Hajmi noma'lum order'lar miqdori 0.
+     */
+    @Transactional(readOnly = true)
+    public Map<String, OrderStanding.Book> latestOwnedBook(String baseId) {
+        Map<String, OrderStanding.Book> out = new HashMap<>();
+        jdbc.query("""
+                SELECT o.item_code, o.side, o.price, o.amount_kg, o.owner, o.npc
+                  FROM market_orders o
+                 WHERE o.snapshot_id = (SELECT id FROM market_snapshots
+                                         WHERE base_id = ?
+                                         ORDER BY captured_at DESC, id DESC
+                                         LIMIT 1)
+                 ORDER BY o.item_code, o.side, o.rank
+                """, rs -> {
+            String code = rs.getString("item_code");
+            OrderStanding.Book book = out.computeIfAbsent(normalize(code),
+                    k -> new OrderStanding.Book(code, new ArrayList<>(), new ArrayList<>()));
+            Double amount = dbl(rs, "amount_kg");
+            OrderStanding.Order o = new OrderStanding.Order(rs.getDouble("price"), amount != null ? amount : 0,
+                    rs.getString("owner"), rs.getBoolean("npc"));
+            ("ask".equals(rs.getString("side")) ? book.asks() : book.bids()).add(o);
+        }, baseId);
+        return out;
+    }
+
     private static Instant later(Instant a, Instant b) {
         if (a == null) {
             return b;

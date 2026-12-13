@@ -54,4 +54,23 @@ describe('notificationText', () => {
     expect(notificationText({ ...n, params: '{"routes":[]}' }, i18n.t, 'ru-RU', getField)).toBe('Появились выгодные маршруты')
     expect(notificationText({ ...n, params: null }, i18n.t, 'ru-RU', getField)).toBe('Появились выгодные маршруты')
   })
+
+  it("ORDER_UNDERCUT: birinchi order — tomon, item, sizning va raqib narxi; nomsiz hab — #id oxiri; params buzuq — umumiy matn", () => {
+    const n = { ...base, type: 'ORDER_UNDERCUT' as const, link: '/trade?mode=orders' }
+    const many = JSON.stringify({
+      baseId: 'dia', hub: 'Хаб «Диа»', count: 3,
+      orders: [
+        { code: 'Alumite', side: 'ask', myPrice: 2, rivalPrice: 1.95, name: 'Алюмит', nameEn: 'Alumite' },
+        { code: 'Salt', side: 'bid', myPrice: 10, rivalPrice: 11 },
+      ],
+    })
+    expect(notificationText({ ...n, params: many }, i18n.t, 'ru-RU', getField))
+      .toBe('Ваш ордер перебили — Продажа Алюмит: ваша 2,00 ₣, у другого 1,95 ₣ (Хаб «Диа») · ещё ордеров: 2')
+
+    const one = JSON.stringify({ baseId: 'base-123456789', hub: null, count: 1, orders: [{ code: 'CarbonMass', side: 'bid', myPrice: 1500, rivalPrice: 1510 }] })
+    expect(notificationText({ ...n, params: one }, i18n.t, 'ru-RU', getField).replace(/\s/g, ' '))
+      .toBe('Ваш ордер перебили — Покупка Carbon Mass: ваша 1 500 ₣, у другого 1 510 ₣ (#456789)')
+    expect(notificationText({ ...n, params: '{"orders":[{"code":"X"}]}' }, i18n.t, 'ru-RU', getField)).toBe('Ваши ордера перебили')
+    expect(notificationText({ ...n, params: null }, i18n.t, 'ru-RU', getField)).toBe('Ваши ордера перебили')
+  })
 })

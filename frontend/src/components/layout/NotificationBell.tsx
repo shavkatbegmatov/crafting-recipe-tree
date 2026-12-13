@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { motion } from 'framer-motion'
-import { Bell, BellRing, ShieldQuestion, ShieldCheck, XCircle, Check, AtSign, TrendingUp } from 'lucide-react'
+import { Bell, BellRing, ShieldQuestion, ShieldCheck, XCircle, Check, AtSign, TrendingUp, TrendingDown } from 'lucide-react'
 import type { TFunction } from 'i18next'
 import {
   useNotifications,
@@ -15,6 +15,7 @@ import {
 import type { AppNotification, NotificationType } from '../../api/notifications'
 import { parsePriceAlertParams } from '../../api/priceAlerts'
 import { parseRouteAlertParams } from '../../api/routeAlerts'
+import { parseOrderUndercutParams } from '../../api/orderWatch'
 import { useLocalizedField } from '../../hooks/useLanguage'
 import { formatPrice, formatSigned, humanizeCode, intlLocale } from '../../utils/market'
 
@@ -25,11 +26,13 @@ const ICONS: Record<NotificationType, { Icon: typeof Bell; cls: string }> = {
   CHAT_MENTION: { Icon: AtSign, cls: 'text-dark-gold' },
   PRICE_ALERT: { Icon: BellRing, cls: 'text-green-400' },
   ROUTE_ALERT: { Icon: TrendingUp, cls: 'text-green-400' },
+  ORDER_UNDERCUT: { Icon: TrendingDown, cls: 'text-amber-400' },
 }
 
 /**
  * Bildirishnoma matni. PRICE_ALERT — params'dagi item, shart, narx va hab bilan; ROUTE_ALERT —
- * eng foydali yangi yo'l va qolganlari soni.
+ * eng foydali yangi yo'l va qolganlari soni; ORDER_UNDERCUT — o'zib ketilgan birinchi order
+ * (sizning va raqib narxi) va qolganlari soni.
  */
 export function notificationText(
   n: AppNotification,
@@ -60,6 +63,19 @@ export function notificationText(
       profit: formatSigned(r.profit, locale),
     })
     return p.count > 1 ? `${text} ${t('notification.routeAlertMore', { n: p.count - 1 })}` : text
+  }
+  if (n.type === 'ORDER_UNDERCUT') {
+    const p = parseOrderUndercutParams(n.params)
+    if (!p) return t('notification.orderUndercutGeneric')
+    const o = p.orders[0]
+    const text = t('notification.type.ORDER_UNDERCUT', {
+      side: o.side === 'bid' ? t('orders.sideBid') : t('orders.sideAsk'),
+      item: getField(o, 'name') || humanizeCode(o.code),
+      mine: formatPrice(o.myPrice, locale),
+      rival: formatPrice(o.rivalPrice, locale),
+      hub: p.hub || `#${p.baseId.slice(-6)}`,
+    })
+    return p.count > 1 ? `${text} ${t('notification.orderUndercutMore', { n: p.count - 1 })}` : text
   }
   return t(`notification.type.${n.type}`, { actor: n.actorUsername ?? '' })
 }

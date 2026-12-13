@@ -13,6 +13,12 @@ vi.mock('../contexts/AuthContext', () => ({
 }))
 // Bildirishnoma sozlamasi o'z sinovida (QueryClient talab qiladi)
 vi.mock('../components/trade/RouteAlertSettings', () => ({ default: () => <div data-testid="route-alerts" /> }))
+// «Мои ордера» paneli o'z sinovida — bu yerda faqat rejim, hablar va qidiruv uzatilishi
+vi.mock('../components/trade/OrderWatch', () => ({
+  default: ({ hubs, matches }: { hubs: { id: string; items: { code: string }[] }[]; matches: (m: unknown) => boolean }) => (
+    <div data-testid="order-watch">{hubs.map((h) => h.id).join(',')}|{hubs.flatMap((h) => h.items).filter(matches).length}</div>
+  ),
+}))
 
 const order = (price: number, amountKg: number) => ({ price, amountKg, owner: null, npc: true })
 // bestAsk/bestBid — backend'dagidek order kitobining eng yaxshi narxi
@@ -277,5 +283,14 @@ describe('TradePage', () => {
     act(() => button('Flip').click())
     expect(dealRows()).toHaveLength(0)
     expect(text()).toContain('No such deals right now')
+  })
+
+  it("mening orderlarim: rejim URL'dan, panelga barcha hablar va qidiruv uzatiladi", () => {
+    render('/trade?mode=orders&q=zzz')
+    const panel = host.querySelector('[data-testid="order-watch"]')
+    expect(panel).not.toBeNull()
+    expect(panel!.textContent!.split('|')[1]).toBe('0')
+    expect(host.querySelector('[data-testid="route-alerts"]')).toBeNull()
+    expect(button('My orders').getAttribute('aria-pressed')).toBe('true')
   })
 })

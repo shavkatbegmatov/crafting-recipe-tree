@@ -56,6 +56,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/price-alerts/**").authenticated()
                 // Foydali yo'llar haqida bildirishnoma sozlamasi — autentifikatsiya shart (GET ham).
                 .requestMatchers("/api/route-alerts/**").authenticated()
+                .requestMatchers("/api/order-watch/**").authenticated()
                 // Telegram webhook'i: Telegram JWT'siz chaqiradi — maxfiy sarlavha TelegramController'da
                 // tekshiriladi. Qolgan /api/telegram/** — foydalanuvchining o'zi (GET ham).
                 .requestMatchers(HttpMethod.POST, "/api/telegram/webhook").permitAll()

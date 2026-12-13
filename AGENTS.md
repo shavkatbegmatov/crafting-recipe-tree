@@ -122,7 +122,7 @@ Bot: **@erz_online_uz_bot**. U ikki vazifani bajaradi:
    - **Webhook kaliti:** HMAC-SHA256, kalit sifatida token ishlatiladi; alohida env kerak emas.
    - **Yuborish:** `NotificationService.notifyUser` → `TelegramService.onNotification`,
      tranzaksiya commit bo'lgach alohida oqimda. Barcha turlar ketadi (`TelegramTexts.supports`):
-     `PRICE_ALERT`, `ROUTE_ALERT` (foydali yo'llar), `CHAT_MENTION` (xabar matni iqtibos sifatida — `params.text`),
+     `PRICE_ALERT`, `ROUTE_ALERT` (foydali yo'llar), `ORDER_UNDERCUT` (orderlar raqobati), `CHAT_MENTION` (xabar matni iqtibos sifatida — `params.text`),
      `ACCESS_REQUEST_SUBMITTED/APPROVED/REJECTED`. Yangi tur qo'shilsa — `TelegramTexts` ga
      4 tildagi matnini ham qo'shing, aks holda u Telegram'ga ketmaydi.
 
@@ -172,6 +172,7 @@ Oddiy kod o'zgarishlari (PR → CI → merge → avtomatik deploy) SSH'siz ham t
 | #129 | "Торговля" sahifasida «Куда слетать за ценами» (`utils/refreshPlan.ts`, `RefreshPlan`): narxi 6 soatdan eski hablar — ularga tayangan yo'llar foydasi bo'yicha (har item bo'yicha eng yaxshi yo'l), keyin omboringiz bor, lekin bozor narxi olinmagan bazalar — ombor qiymati bo'yicha. Yo'llar va ombor rejimlarida, yig'iladi (`localStorage` `trade.refreshOpen`) |
 | #130 | "Рейс"da «Мой склад» (`cargo.useStorage`, sukut bo'yicha yoqilgan): jo'nash habidagi omboringiz ham yuklanadi. Ombordagi tovar pulsiz, lekin joyida sotishdan voz kechiladi (`stockSupply`: joyida olinmaydigan qismi 0, keyin joydagi bid'lar pastidan) — foydasi shundan ortig'i. Bir itemning ombordagisi va sotib olinadigani manzildagi bitta xaridorlar navbatiga tushadi (`matchSupply`); qaytish byudjetiga birinchi reysdagi pul ortig'i (tushum − xarid) qo'shiladi. Faqat bozori bor hablardagi omborlar |
 | #131 | "Рейс"da soatiga foyda (`utils/flightTimes.ts`, `FlightTimesEditor`): hablar juftlari orasidagi parvoz vaqti va habda to'xtash (daqiqa) foydalanuvchi tomonidan kiritiladi — bazalarning xaritadagi joyi saytda yo'q. Brauzerda saqlanadi (`trade.flightMinutes`, `trade.stopMinutes`), ikki tomonga bir xil. Reys yonida "≈ … ₣/ч" (borib-qaytishda ikki parvoz + ikki to'xtash); «За час» (`cargo.rankPerHour`) bilan eng yaxshi reys soatiga foyda bo'yicha tanlanadi, vaqti noma'lumlari oxirida |
+| #132 | «Мои ордера» (`/trade?mode=orders`, `utils/myOrders.ts`, `OrderWatch`): o'yindagi nik bo'yicha barcha hablardagi orderlaringiz — eng yaxshi narxingiz, boshqalarning eng yaxshisi (NPC ham), oldingizdagi hajm va holat (o'zib ketilgan / teng / eng yaxshi). Nik va bildirishnoma backend'da (`/api/order-watch`, migratsiya `V43__order_watch.sql`). Snapshot kelganda `OrderWatchService` shu habdagi orderlarni tekshiradi (`OrderStanding` — frontend bilan bir xil): kimdir arzonroq sotsa yoki qimmatroq olsa — `ORDER_UNDERCUT` saytga va Telegram'ga (raqib nikisiz). Har order haqida bir marta (`order_watch_hits`): narxingizni o'zgartirsangiz yoki yana eng yaxshi bo'lsa — qaytadan |
 
 Ochiq g'oyalar (foydalanuvchi hali so'ramagan):
 

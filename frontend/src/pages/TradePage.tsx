@@ -20,6 +20,7 @@ import {
 import CargoPlanner from '../components/trade/CargoPlanner'
 import HubCompare from '../components/trade/HubCompare'
 import MarketDeals from '../components/trade/MarketDeals'
+import OrderWatch from '../components/trade/OrderWatch'
 import RefreshPlan from '../components/trade/RefreshPlan'
 import RouteAlertSettings from '../components/trade/RouteAlertSettings'
 import Chip from '../components/ui/Chip'
@@ -34,13 +35,14 @@ import {
   type HubBook, type StorageSale, type TradeRoute,
 } from '../utils/trade'
 
-type Mode = 'routes' | 'storage' | 'compare' | 'deals'
-const MODES: Mode[] = ['routes', 'storage', 'compare', 'deals']
+type Mode = 'routes' | 'storage' | 'compare' | 'deals' | 'orders'
+const MODES: Mode[] = ['routes', 'storage', 'compare', 'deals', 'orders']
 const MODE_LABELS: Record<Mode, string> = {
   routes: 'trade.modeRoutes',
   storage: 'trade.modeStorage',
   compare: 'trade.modeCompare',
   deals: 'trade.modeDeals',
+  orders: 'trade.modeOrders',
 }
 type RouteSort = 'profit' | 'roi' | 'perUnit'
 type SaleSort = 'gain' | 'revenue'
@@ -59,7 +61,8 @@ const marketLink = (base: string, code: string) =>
 /**
  * Savdo: barcha hablarning oxirgi order kitoblari bo'yicha qayerda sotib olib qayerda sotish
  * foydali, ombordagi mollarni qayerda qimmatroq sotish mumkin (hisob: utils/trade.ts), hablarni
- * solishtirish (utils/hubCompare.ts) va odatiy narxga nisbatan foydali savdolar (utils/deals.ts).
+ * solishtirish (utils/hubCompare.ts), odatiy narxga nisbatan foydali savdolar (utils/deals.ts) va
+ * o'yindagi orderlaringiz raqobati (utils/myOrders.ts).
  */
 export default function TradePage() {
   const { t, i18n } = useTranslation()
@@ -272,6 +275,8 @@ export default function TradePage() {
             <HubCompare hubs={hubs} nameOf={nameOf} matches={matches} locale={locale} />
           ) : mode === 'deals' ? (
             <MarketDeals hubs={hubs} storages={storages.data ?? []} nameOf={nameOf} matches={matches} locale={locale} />
+          ) : mode === 'orders' ? (
+            <OrderWatch hubs={hubs} nameOf={nameOf} matches={matches} locale={locale} />
           ) : mode === 'routes' ? (
             <>
               <RouteAlertSettings locale={locale} />
