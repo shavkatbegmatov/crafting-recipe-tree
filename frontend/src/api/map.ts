@@ -80,6 +80,22 @@ export interface MapBots {
   bots: MapBot[]
 }
 
+/**
+ * Botning hozirgi joyi — `/user/queue/map-bots` orqali real vaqtda keladi (recorder har ~2 s
+ * yuboradi). `t` — kuzatilgan vaqt (unix ms).
+ */
+export interface MapBotLive {
+  id: string
+  name: string | null
+  t: number
+  x: number
+  y: number
+}
+
+export interface MapBotsLiveMessage {
+  bots: MapBotLive[]
+}
+
 /** Mening botlarim: oxirgi joyi va so'nggi `hours` soatdagi yo'li (1..720). */
 export async function fetchMapBots(hours: number): Promise<MapBots> {
   const { data } = await client.get('/market/map/bots', { params: { hours } })

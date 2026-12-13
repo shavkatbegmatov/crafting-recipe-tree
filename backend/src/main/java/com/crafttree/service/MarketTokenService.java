@@ -39,6 +39,8 @@ public class MarketTokenService {
 
     static final String TOKEN_PREFIX = "erzm_";
     static final int MAX_ACTIVE_TOKENS = 10;
+    /** "Oxirgi ishlatilgan" vaqti shu aniqlikda yangilanadi. */
+    static final java.time.Duration LAST_USED_PRECISION = java.time.Duration.ofMinutes(1);
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -99,7 +101,11 @@ public class MarketTokenService {
         if (!token.isActive() || !canRecord(owner)) {
             throw unauthorized();
         }
-        token.setLastUsedAt(LocalDateTime.now());
+        // Botlar joyi har necha soniyada keladi — vaqt daqiqasiga bir marta yozilsin (ortiqcha UPDATE'siz)
+        LocalDateTime now = LocalDateTime.now();
+        if (token.getLastUsedAt() == null || token.getLastUsedAt().isBefore(now.minus(LAST_USED_PRECISION))) {
+            token.setLastUsedAt(now);
+        }
         return owner;
     }
 

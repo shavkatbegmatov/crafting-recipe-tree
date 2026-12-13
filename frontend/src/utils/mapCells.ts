@@ -114,6 +114,28 @@ export interface PaintOptions {
   mode: MapMode
   /** Ajratib ko'rsatilgan kodlar; bo'sh bo'lsa — hammasi odatdagidek. */
   highlight: ReadonlySet<number>
+  /**
+   * Relyef: hujayralarga yengil tekstura, ochiq joy (tunnel, fazo) chegarasida jinsning yuqori/chap
+   * qirrasi yorug', pastki/o'ng qirrasi soyada — o'yindagidek hajm seziladi. Ranglar (legenda) o'sha.
+   */
+  relief?: boolean
+}
+
+/** Ochiq joy: fazo va teshiklar — relyefda jins qirrasi shu bilan chegaralanadi. */
+function isOpen(code: number): boolean {
+  return isSpace(code) || code === 8 || code === 9 || code === 41 || code === 42
+}
+
+const LIT = 1.22
+const SHADE = 0.68
+const CAST = 0.72
+const GRAIN = 0.1
+
+/** Hujayra uchun barqaror shovqin 0..1 (koordinatadan; har chizishda bir xil). */
+function grain(x: number, y: number): number {
+  let h = Math.imul(x, 374761393) + Math.imul(y, 668265263)
+  h = Math.imul(h ^ (h >>> 13), 1274126177)
+  return ((h ^ (h >>> 16)) & 255) / 255
 }
 
 function mix(c: Rgb, to: Rgb, k: number): [number, number, number] {
@@ -151,13 +173,35 @@ export function paintChunk(
   out: Uint8ClampedArray, stride: number, ox: number, oy: number,
   terrain: Uint8Array, visible: Uint8Array, opts: PaintOptions,
 ): void {
+  let open: Uint8Array | null = null
+  if (opts.relief) {
+    open = new Uint8Array(CELLS)
+    for (let i = 0; i < CELLS; i++) open[i] = isOpen(knownCell(terrain[i], visible[i])) ? 1 : 0
+  }
   for (let i = 0; i < CELLS; i++) {
     const c = paintColor(terrain[i], visible[i], opts)
     if (!c) continue
-    const p = ((oy + (i >> 5)) * stride + ox + (i & 31)) * 4
-    out[p] = c[0]
-    out[p + 1] = c[1]
-    out[p + 2] = c[2]
+    const cx = i & 31
+    const cy = i >> 5
+    let k = 1
+    if (open) {
+      k = 1 - GRAIN / 2 + grain(ox + cx, oy + cy) * GRAIN
+      // chunk chetidagi qo'shnisi noma'lum — u tomonda qirra chizilmaydi
+      const up = cy > 0 ? open[i - CHUNK] : open[i]
+      const left = cx > 0 ? open[i - 1] : open[i]
+      const down = cy < CHUNK - 1 ? open[i + CHUNK] : open[i]
+      const right = cx < CHUNK - 1 ? open[i + 1] : open[i]
+      if (!open[i]) {
+        if (up || left) k *= LIT
+        else if (down || right) k *= SHADE
+      } else if (!up || !left) {
+        k *= CAST // jins qirrasi tagida soya
+      }
+    }
+    const p = ((oy + cy) * stride + ox + cx) * 4
+    out[p] = Math.min(255, c[0] * k)
+    out[p + 1] = Math.min(255, c[1] * k)
+    out[p + 2] = Math.min(255, c[2] * k)
     out[p + 3] = 255
   }
 }
