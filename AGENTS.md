@@ -160,6 +160,7 @@ Oddiy kod o'zgarishlari (PR → CI → merge → avtomatik deploy) SSH'siz ham t
 | #116 | Barcha bildirishnoma turlari Telegram'ga ham (chat eslatish, admin arizalari) |
 | #117 | Profil menyusida Telegram bo'limi (ulash, sinov xabari, uzish) |
 | #118, #119 | Recorder `setup.bat`: token kiritish chidamli — matnda token bo'lmasa (bo'sh Enter, Ctrl+V o'rniga `\x16`) clipboard'dan olinadi, 3 marta qayta so'raladi |
+| #121 | Savdo sahifasida hablarni solishtirish (`/trade?mode=compare`: xulosa + item × hab narx matritsasi) va foydali savdolar (`?mode=deals`: odatdagidan arzon/qimmat, order bilan qayta sotish). Odatiy narx — `GET /api/market/stats` (vaqt bo'yicha og'irlikli mediana, `MarketStatsCalculator`) |
 
 Ochiq g'oyalar (foydalanuvchi hali so'ramagan):
 
