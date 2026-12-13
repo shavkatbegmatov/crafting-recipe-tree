@@ -163,6 +163,7 @@ Oddiy kod o'zgarishlari (PR → CI → merge → avtomatik deploy) SSH'siz ham t
 | feat/map-live-bots | Xaritada botlar real vaqtda: recorder `LivePusher` (~2 s) → `POST /api/market/map/bots/live` → `GameBotLiveService` (xotirada, egasiga `/user/queue/map-bots`) → `useLiveBots`. Xarita: relyef, silliq harakat, kuzatish, mini-xarita, masshtab, to'liq ekran |
 | #121 | Savdo sahifasida hablarni solishtirish (`/trade?mode=compare`: xulosa + item × hab narx matritsasi) va foydali savdolar (`?mode=deals`: odatdagidan arzon/qimmat, order bilan qayta sotish). Odatiy narx — `GET /api/market/stats` (vaqt bo'yicha og'irlikli mediana, `MarketStatsCalculator`) |
 | #122 | Qayta sotish: xarid narxi odatiy bid'dan past olinmaydi ("pastki" 1,00 lik bid'lar), odatiy ask odatiy bid'dan 3 baravardan ko'p bo'lgan "o'lik" kitoblar chiqmaydi (`MAX_FLIP_SPREAD`) |
+| #123 | Solishtirish matritsasida "Хабов" va "Разница" item nomidan keyin — 6 ta hab bilan ham surmasdan ko'rinadi |
 
 Ochiq g'oyalar (foydalanuvchi hali so'ramagan):
 

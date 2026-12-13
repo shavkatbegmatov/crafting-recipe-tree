@@ -130,18 +130,7 @@ export default function HubCompare({ hubs, nameOf, matches, locale }: {
             <thead className="bg-dark-card">
               <tr className="text-skin-muted border-b border-dark-border">
                 <th className="text-left font-normal px-3 py-2">{t('market.colItem')}</th>
-                {shown.map((h) => {
-                  const stale = isStale(h.capturedAt)
-                  return (
-                    <th key={h.id} className="text-right font-normal px-2 py-2 whitespace-nowrap">
-                      <span className="block text-skin-base">{hubLabel(h)}</span>
-                      <span className={`text-[10px] inline-flex items-center gap-0.5 ${stale ? 'text-amber-400' : 'text-skin-dark'}`}>
-                        {stale && <Clock size={9} aria-hidden="true" />}
-                        {ageOf(h.capturedAt)}
-                      </span>
-                    </th>
-                  )
-                })}
+                {/* Hablar soni va farq nom yonida — hablar ko'p bo'lsa ham jadvalni surmasdan ko'rinadi */}
                 <SortHeader
                   label={t('hubCompare.colHubs')}
                   hint={t('hubCompare.hubsHint')}
@@ -156,6 +145,21 @@ export default function HubCompare({ hubs, nameOf, matches, locale }: {
                   desc={sort.desc}
                   onClick={() => onSort('gap')}
                 />
+                {shown.map((h, i) => {
+                  const stale = isStale(h.capturedAt)
+                  return (
+                    <th
+                      key={h.id}
+                      className={`text-right font-normal px-2 py-2 whitespace-nowrap ${i === 0 ? 'border-l border-dark-border' : ''}`}
+                    >
+                      <span className="block text-skin-base">{hubLabel(h)}</span>
+                      <span className={`text-[10px] inline-flex items-center gap-0.5 ${stale ? 'text-amber-400' : 'text-skin-dark'}`}>
+                        {stale && <Clock size={9} aria-hidden="true" />}
+                        {ageOf(h.capturedAt)}
+                      </span>
+                    </th>
+                  )
+                })}
               </tr>
             </thead>
             <tbody>
@@ -167,11 +171,6 @@ export default function HubCompare({ hubs, nameOf, matches, locale }: {
                       <span className="truncate">{nameOf(r.item)}</span>
                     </span>
                   </td>
-                  {shown.map((h) => (
-                    <td key={h.id} className="px-1 py-1 text-right">
-                      <PriceCell row={r} cell={r.cells.get(h.id)} locale={locale} />
-                    </td>
-                  ))}
                   <td className="px-2 py-1.5 text-right tabular-nums text-skin-muted">{r.hubs}</td>
                   <td
                     className={`px-3 py-1.5 text-right tabular-nums whitespace-nowrap ${
@@ -183,9 +182,15 @@ export default function HubCompare({ hubs, nameOf, matches, locale }: {
                         sell: hubLabel(hubs.find((h) => h.id === r.maxBid!.hubId)),
                       })
                       : undefined}
+                    data-testid="compare-gap"
                   >
                     {pct(r.gap)}
                   </td>
+                  {shown.map((h, i) => (
+                    <td key={h.id} className={`px-1 py-1 text-right ${i === 0 ? 'border-l border-dark-border' : ''}`}>
+                      <PriceCell row={r} cell={r.cells.get(h.id)} locale={locale} />
+                    </td>
+                  ))}
                 </tr>
               ))}
               {visible.length === 0 && (
