@@ -1,16 +1,22 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeftRight, ArrowRight, Clock, Rocket } from 'lucide-react'
+import { ArrowLeftRight, ArrowRight, Clock, Rocket, Warehouse } from 'lucide-react'
 import Chip from '../ui/Chip'
 import ItemImageIcon from '../ui/ItemImageIcon'
-import { cargoPlans, roundTrips, type CargoLimit, type CargoPlan, type RoundTrip } from '../../utils/cargoPlan'
+import {
+  cargoPlans, roundTrips, type CargoLimit, type CargoPlan, type RoundTrip, type Stocks,
+} from '../../utils/cargoPlan'
 import { formatKg, formatPrice, formatSigned, parseAmount } from '../../utils/market'
 import { hubLabel, isStale, type HubBook } from '../../utils/trade'
+import type { GameStorage } from '../../api/gameStorage'
 import type { MarketItemPrice } from '../../api/market'
 
 const CAPACITY_KEY = 'cargo.capacity'
 const BUDGET_KEY = 'cargo.budget'
 const ROUND_KEY = 'cargo.roundTrip'
+/** Ombordagi yukni reysga qo'shish (sukut bo'yicha yoqilgan) */
+const STOCK_KEY = 'cargo.useStorage'
+const NO_STORAGES: GameStorage[] = []
 const DEFAULT_CAPACITY = 1000
 /** Boshqa yo'nalishlardan nechtasi taklif qilinadi. */
 const ALTERNATIVES = 4
@@ -35,10 +41,12 @@ const LIMIT_KEYS: Record<CargoLimit, string> = {
  * Savdo sahifasida: bitta reysga nima yuklash foydaliroq — trum sig'imi va byudjet doirasida
  * (hisob: utils/cargoPlan.ts). Sahifadagi "qayerdan/qayerga" filtrlari hisobga olinadi; ular
  * tanlanmagan bo'lsa — eng foydali yo'nalish, qolganlari pastda taklif qilinadi. "Туда и обратно"
- * rejimida ikki hab orasidagi ikkala reys yuki birga rejalashtiriladi.
+ * rejimida ikki hab orasidagi ikkala reys yuki birga rejalashtiriladi. Hablarda omboringiz bo'lsa,
+ * "Мой склад" bilan undagi tovarlar ham yuklanadi (foydasi joyida sotishdan ortig'i).
  */
-export default function CargoPlanner({ hubs, from, to, nameOf, onPick, locale }: {
+export default function CargoPlanner({ hubs, storages = NO_STORAGES, from, to, nameOf, onPick, locale }: {
   hubs: HubBook[]
+  storages?: GameStorage[]
   from: string
   to: string
   nameOf: (m: MarketItemPrice) => string
@@ -49,6 +57,7 @@ export default function CargoPlanner({ hubs, from, to, nameOf, onPick, locale }:
   const [capacityText, setCapacityText] = useState(() => stored(CAPACITY_KEY, String(DEFAULT_CAPACITY)))
   const [budgetText, setBudgetText] = useState(() => stored(BUDGET_KEY, ''))
   const [round, setRound] = useState(() => stored(ROUND_KEY, '') === '1')
+  const [useStock, setUseStock] = useState(() => stored(STOCK_KEY, '1') !== '0')
   const capacity = parseAmount(capacityText)
   const budget = parseAmount(budgetText)
 
@@ -57,18 +66,31 @@ export default function CargoPlanner({ hubs, from, to, nameOf, onPick, locale }:
       localStorage.setItem(CAPACITY_KEY, capacityText)
       localStorage.setItem(BUDGET_KEY, budgetText)
       localStorage.setItem(ROUND_KEY, round ? '1' : '')
+      localStorage.setItem(STOCK_KEY, useStock ? '1' : '0')
     } catch {
       // Xususiy rejimda saqlanmasa ham ishlayveradi
     }
-  }, [capacityText, budgetText, round])
+  }, [capacityText, budgetText, round, useStock])
+
+  // Faqat bozori bor hablardagi omborlar: reys o'sha yerdan boshlanadi
+  const hubStocks = useMemo(() => {
+    const ids = new Set(hubs.map((h) => h.id))
+    const out = new Map<string, GameStorage['items']>()
+    for (const s of storages) {
+      if (ids.has(s.baseId) && s.items.some((i) => !i.pieces && i.amountKg > 0)) out.set(s.baseId, s.items)
+    }
+    return out as Stocks
+  }, [hubs, storages])
+  const hasStock = hubStocks.size > 0
+  const stocks = useStock && hasStock ? hubStocks : undefined
 
   const plans = useMemo(
-    () => (capacity == null || round ? [] : cargoPlans(hubs, capacity, budget, from, to)),
-    [hubs, capacity, budget, from, to, round],
+    () => (capacity == null || round ? [] : cargoPlans(hubs, capacity, budget, from, to, stocks)),
+    [hubs, capacity, budget, from, to, round, stocks],
   )
   const trips = useMemo(
-    () => (capacity == null || !round ? [] : roundTrips(hubs, capacity, budget, from, to)),
-    [hubs, capacity, budget, from, to, round],
+    () => (capacity == null || !round ? [] : roundTrips(hubs, capacity, budget, from, to, stocks)),
+    [hubs, capacity, budget, from, to, round, stocks],
   )
   const hubById = useMemo(() => new Map(hubs.map((h) => [h.id, h])), [hubs])
   const plan = plans[0] ?? null
@@ -90,6 +112,12 @@ export default function CargoPlanner({ hubs, from, to, nameOf, onPick, locale }:
             <ArrowLeftRight size={11} className="inline mr-1 -mt-0.5" aria-hidden="true" />
             {t('cargo.roundTrip')}
           </Chip>
+          {hasStock && (
+            <Chip active={useStock} onClick={() => setUseStock((v) => !v)} title={t('cargo.useStorageHint')}>
+              <Warehouse size={11} className="inline mr-1 -mt-0.5" aria-hidden="true" />
+              {t('cargo.useStorage')}
+            </Chip>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-3 sm:ml-auto">
           <NumberField
@@ -142,7 +170,11 @@ export default function CargoPlanner({ hubs, from, to, nameOf, onPick, locale }:
           ))}
         </div>
       )}
-      <p className="px-4 py-2 text-[11px] text-skin-dark">{t('cargo.footnote')}{round && <> {t('cargo.roundFootnote')}</>}</p>
+      <p className="px-4 py-2 text-[11px] text-skin-dark">
+        {t('cargo.footnote')}
+        {round && <> {t('cargo.roundFootnote')}</>}
+        {stocks && <> {t('cargo.storageFootnote')}</>}
+      </p>
     </section>
   )
 }
@@ -179,6 +211,15 @@ function PlanFacts({ plan, capacity, locale }: { plan: CargoPlan; capacity: numb
     <>
       <span className="text-green-400 tabular-nums">{t('cargo.profit', { value: formatSigned(plan.profit, locale) })}</span>
       <span className="text-skin-muted tabular-nums">{t('cargo.invest', { value: formatPrice(plan.cost, locale) })}</span>
+      {plan.ownQty > 0 && (
+        <span
+          className="inline-flex items-center gap-1 text-skin-muted tabular-nums"
+          title={t('cargo.fromStorageHint', { value: formatPrice(plan.ownValue, locale) })}
+        >
+          <Warehouse size={11} className="text-dark-gold" aria-hidden="true" />
+          {t('cargo.fromStorage', { qty: formatKg(plan.ownQty, locale) })}
+        </span>
+      )}
       <span className="text-skin-muted tabular-nums">
         {t('cargo.load', { qty: formatKg(plan.qty, locale), capacity: formatKg(capacity, locale) })}
       </span>
@@ -288,17 +329,33 @@ function PlanTable({ plan, nameOf, locale }: {
         </thead>
         <tbody>
           {plan.lines.map((l) => (
-            <tr key={l.code} className="border-b border-dark-border/40 hover:bg-dark-hover">
+            <tr key={`${l.code}${l.own ? '#own' : ''}`} className="border-b border-dark-border/40 hover:bg-dark-hover">
               <td className="px-3 py-1.5">
                 <span className="flex items-center gap-2 text-skin-base">
                   <ItemImageIcon imageUrl={l.item.imageUrl} alt={nameOf(l.item)} size={20} />
                   <span className="truncate">{nameOf(l.item)}</span>
+                  {l.own && (
+                    <span
+                      className="shrink-0 inline-flex items-center gap-0.5 px-1 rounded text-[10px] bg-dark-gold/10 text-dark-gold"
+                      title={t('cargo.ownHint')}
+                    >
+                      <Warehouse size={9} aria-hidden="true" />
+                      {t('cargo.ownTag')}
+                    </span>
+                  )}
                 </span>
               </td>
               <td className="px-2 py-1.5 text-right tabular-nums whitespace-nowrap">{formatKg(l.qty, locale)} {kg}</td>
-              <td className="px-2 py-1.5 text-right tabular-nums whitespace-nowrap text-skin-muted">{range(l.buyFrom, l.buyTo)}</td>
+              <td
+                className="px-2 py-1.5 text-right tabular-nums whitespace-nowrap text-skin-muted"
+                title={l.own ? t('cargo.ownBuyHint') : undefined}
+              >
+                {l.own && l.buyTo < 1e-9 ? '—' : range(l.buyFrom, l.buyTo)}
+              </td>
               <td className="px-2 py-1.5 text-right tabular-nums whitespace-nowrap text-skin-muted">{range(l.sellFrom, l.sellTo)}</td>
-              <td className="px-2 py-1.5 text-right tabular-nums whitespace-nowrap">{formatPrice(l.cost, locale)} ₣</td>
+              <td className="px-2 py-1.5 text-right tabular-nums whitespace-nowrap">
+                {l.own ? <span className="text-skin-dark">—</span> : <>{formatPrice(l.cost, locale)} ₣</>}
+              </td>
               <td className="px-3 py-1.5 text-right tabular-nums whitespace-nowrap text-green-400">{formatSigned(l.profit, locale)} ₣</td>
             </tr>
           ))}
