@@ -165,6 +165,7 @@ Oddiy kod o'zgarishlari (PR → CI → merge → avtomatik deploy) SSH'siz ham t
 | #122 | Qayta sotish: xarid narxi odatiy bid'dan past olinmaydi ("pastki" 1,00 lik bid'lar), odatiy ask odatiy bid'dan 3 baravardan ko'p bo'lgan "o'lik" kitoblar chiqmaydi (`MAX_FLIP_SPREAD`) |
 | #123 | Solishtirish matritsasida "Хабов" va "Разница" item nomidan keyin — 6 ta hab bilan ham surmasdan ko'rinadi |
 | #124 | Hablar orasidagi yo'llarda "Только свежие" (`?fresh=1`): yo'llar va reys faqat narxi 6 soatdan yangi hablar orasida. Ombor xulosasida bozor narxi olinmagan bazalardagi itemlar soni ("нет цен на месте") |
+| #125 | Eski narxli yo'llar ishonchliligi (`utils/routeRisk.ts`): `/api/market/stats` da og'irliksiz ko'rilgan oraliq (`seenLow/HighAsk/Bid`, `seenHours`); 30 kunda >10% o'zgargan — "колеблется", ≥24 soat kuzatilib o'zgarmagan — "стабильно", aks holda "мало истории". Yo'l ochilganda — narx oralig'i va eng yomon holatdagi foyda. Prod'da tranzit NPC narxlari tashriflar orasida ±30–200% o'zgargan |
 
 Ochiq g'oyalar (foydalanuvchi hali so'ramagan):
 

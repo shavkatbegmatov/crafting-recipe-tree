@@ -34,15 +34,21 @@ const HUBS = [
   { id: 'transit', name: 'Transit' },
 ]
 
-const stat = (code: string, typicalAsk: number | null, typicalBid: number | null) => ({
+const stat = (code: string, typicalAsk: number | null, typicalBid: number | null, seen = {}) => ({
   code, hours: 48, snapshots: 40, typicalAsk, lowAsk: typicalAsk, highAsk: typicalAsk,
   typicalBid, lowBid: typicalBid, highBid: typicalBid, askMoves: 6, bidMoves: 4,
+  seenLowAsk: typicalAsk, seenHighAsk: typicalAsk, seenLowBid: typicalBid, seenHighBid: typicalBid, seenHours: 48,
+  ...seen,
 })
 
-// Odatiy narxlar: Mareks'da CarbonMass odatda 2,50 — hozirgi 1,76 arzon; tranzitda odatda 100 ga olinadi
+// Odatiy narxlar: Mareks'da CarbonMass odatda 2,50 — hozirgi 1,76 arzon; tranzitda odatda 100 ga olinadi.
+// Tranzitda tashriflar orasida xaridorlar 150 dan 304,41 gacha to'lagan (30 soat kuzatilgan)
 const STATS = [
   { baseId: 'mareks', from: '', hours: 168, snapshots: 300, items: [stat('CarbonMass', 2.5, 1.7)] },
-  { baseId: 'transit', from: '', hours: 168, snapshots: 20, items: [stat('CarbonMass', null, 100)] },
+  {
+    baseId: 'transit', from: '', hours: 168, snapshots: 20,
+    items: [stat('CarbonMass', null, 100, { seenLowBid: 150, seenHighBid: 304.41, seenHours: 30 })],
+  },
 ]
 
 // Hab narxlari necha soat oldin olingani (sukut — hozir); test o'zgartiradi, afterEach tozalaydi
@@ -141,6 +147,28 @@ describe('TradePage', () => {
   it('qayerdan filtri: tranzitdan yo\'l yo\'q', () => {
     render('/trade?from=transit')
     expect(rows()).toEqual(['No profitable routes found'])
+  })
+
+  it('yangi hablar orasidagi yo\'lda ishonchlilik belgisi yo\'q', () => {
+    render()
+    expect(host.querySelector('[data-testid="route-risk"]')).toBeNull()
+  })
+
+  it('eski tranzitga yo\'l: narx o\'zgaruvchan, ochilganda — oraliq va eng yomon holatdagi foyda', () => {
+    AGE_HOURS.transit = 7 * 24
+    render()
+    const badge = host.querySelector('[data-testid="route-risk"]')!
+    expect(badge.getAttribute('data-stability')).toBe('volatile')
+    expect(badge.textContent).toContain('volatile')
+    const main = [...host.querySelectorAll<HTMLButtonElement>('tbody button[aria-expanded]')].find((b) => !inCargo(b))!
+    act(() => main.click())
+    expect(host.querySelector('[data-testid="risk-side"]')!.textContent)
+      .toBe('Over 30 days buyers at Transit paid 150.00–304.41 ₣/kg (observed for 30 h)')
+    // Butun xaridorlar kitobi 304,41 → 150 nisbatida pasaygan holat
+    const cost = 990 * 1.76
+    const revenue = 500 * 304.41 + 490 * 98.24
+    expect(host.querySelector('[data-testid="risk-worst"]')!.textContent)
+      .toContain(fmt(revenue * (150 / 304.41) - cost))
   })
 
   it('faqat yangilari: narxi eski tranzitga yo\'l chiqmaydi, URL bilan', () => {

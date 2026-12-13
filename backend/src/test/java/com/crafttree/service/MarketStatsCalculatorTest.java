@@ -102,6 +102,32 @@ class MarketStatsCalculatorTest {
         // Faqat 1→2 juftligi qo'shni (3-snapshotda item yo'q, 4-si yangidan boshlanadi)
         assertThat(s.askMoves()).isEqualTo(1);
         assertThat(s.bidMoves()).isEqualTo(1);
+        // Ko'rilgan oraliq davr boshidagi holatni ham o'z ichiga oladi; muddat — haqiqiy vaqtlar
+        assertThat(s.seenLowAsk()).isEqualTo(100.0);
+        assertThat(s.seenHighAsk()).isEqualTo(140.0);
+        assertThat(s.seenLowBid()).isEqualTo(90.0);
+        assertThat(s.seenHighBid()).isEqualTo(95.0);
+        assertThat(s.seenHours()).isEqualTo(14.0);
+    }
+
+    @Test
+    @DisplayName("kam kuzatiladigan hab: og'irlikli oraliq bitta narxga tushadi, ko'rilgan oraliq — yo'q")
+    void sparseHubSeenRange() {
+        // Tranzit: ikki tashrif 19 soat oralig'ida, oxirgi kuzatuv — oxirgi snapshot (og'irligi nol)
+        List<Snap> snaps = List.of(
+                snap(1, 0, row("Alumite", null, 19.74)),
+                snap(2, 0.2, row("Alumite", null, 19.74)),
+                snap(3, 19, row("Alumite", null, 57.17)));
+        MarketHubStatsDto hub = MarketStatsCalculator.hub("h", snaps, T0, at(19));
+
+        MarketItemStatsDto a = item(hub, "Alumite");
+        assertThat(a.lowBid()).isEqualTo(19.74);
+        assertThat(a.highBid()).isEqualTo(19.74);
+        assertThat(a.seenLowBid()).isEqualTo(19.74);
+        assertThat(a.seenHighBid()).isEqualTo(57.17);
+        assertThat(a.seenLowAsk()).isNull();
+        assertThat(a.seenHighAsk()).isNull();
+        assertThat(a.seenHours()).isEqualTo(19.0);
     }
 
     @Test
@@ -114,6 +140,8 @@ class MarketStatsCalculatorTest {
         assertThat(q.typicalAsk()).isEqualTo(5.8);
         assertThat(q.typicalBid()).isNull();
         assertThat(q.hours()).isZero();
+        assertThat(q.seenHours()).isZero();
+        assertThat(q.seenLowAsk()).isEqualTo(5.8);
         assertThat(hub.hours()).isZero();
     }
 

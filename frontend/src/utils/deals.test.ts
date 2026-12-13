@@ -22,7 +22,8 @@ const hub = (id: string, items: MarketItemPrice[], capturedAt = FRESH): HubBook 
   ({ id, name: id, capturedAt, items })
 const st = (code: string, p: Partial<MarketItemStats>): MarketItemStats => ({
   code, hours: 100, snapshots: 50, typicalAsk: null, lowAsk: null, highAsk: null,
-  typicalBid: null, lowBid: null, highBid: null, askMoves: 5, bidMoves: 5, ...p,
+  typicalBid: null, lowBid: null, highBid: null, askMoves: 5, bidMoves: 5,
+  seenLowAsk: null, seenHighAsk: null, seenLowBid: null, seenHighBid: null, seenHours: 100, ...p,
 })
 const stats = (baseId: string, items: MarketItemStats[]): MarketHubStats =>
   ({ baseId, from: '2026-12-06T12:00:00Z', hours: 168, snapshots: 500, items })
