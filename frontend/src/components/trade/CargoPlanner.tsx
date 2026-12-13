@@ -1,11 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeftRight, ArrowRight, Clock, Rocket, Warehouse } from 'lucide-react'
+import { ArrowLeftRight, ArrowRight, ChevronDown, ChevronRight, Clock, Rocket, Timer, Warehouse } from 'lucide-react'
 import Chip from '../ui/Chip'
 import ItemImageIcon from '../ui/ItemImageIcon'
+import FlightTimesEditor, { hubPairs } from './FlightTimesEditor'
 import {
   cargoPlans, roundTrips, type CargoLimit, type CargoPlan, type RoundTrip, type Stocks,
 } from '../../utils/cargoPlan'
+import {
+  flightMinutes, legMinutes, loadFlightTimes, loadStopMinutes, perHour, rankByHour, saveFlightTimes, saveStopMinutes,
+  withFlight,
+} from '../../utils/flightTimes'
 import { formatKg, formatPrice, formatSigned, parseAmount } from '../../utils/market'
 import { hubLabel, isStale, type HubBook } from '../../utils/trade'
 import type { GameStorage } from '../../api/gameStorage'
@@ -16,6 +21,8 @@ const BUDGET_KEY = 'cargo.budget'
 const ROUND_KEY = 'cargo.roundTrip'
 /** Ombordagi yukni reysga qo'shish (sukut bo'yicha yoqilgan) */
 const STOCK_KEY = 'cargo.useStorage'
+/** Eng yaxshi reys soatiga foyda bo'yicha tanlanadimi */
+const RANK_KEY = 'cargo.rankPerHour'
 const NO_STORAGES: GameStorage[] = []
 const DEFAULT_CAPACITY = 1000
 /** Boshqa yo'nalishlardan nechtasi taklif qilinadi. */
@@ -42,7 +49,8 @@ const LIMIT_KEYS: Record<CargoLimit, string> = {
  * (hisob: utils/cargoPlan.ts). Sahifadagi "qayerdan/qayerga" filtrlari hisobga olinadi; ular
  * tanlanmagan bo'lsa — eng foydali yo'nalish, qolganlari pastda taklif qilinadi. "Туда и обратно"
  * rejimida ikki hab orasidagi ikkala reys yuki birga rejalashtiriladi. Hablarda omboringiz bo'lsa,
- * "Мой склад" bilan undagi tovarlar ham yuklanadi (foydasi joyida sotishdan ortig'i).
+ * "Мой склад" bilan undagi tovarlar ham yuklanadi (foydasi joyida sotishdan ortig'i). Hablar orasidagi
+ * parvoz vaqti kiritilsa, soatiga foyda ko'rsatiladi va reys shu bo'yicha tanlanishi mumkin.
  */
 export default function CargoPlanner({ hubs, storages = NO_STORAGES, from, to, nameOf, onPick, locale }: {
   hubs: HubBook[]
@@ -58,6 +66,10 @@ export default function CargoPlanner({ hubs, storages = NO_STORAGES, from, to, n
   const [budgetText, setBudgetText] = useState(() => stored(BUDGET_KEY, ''))
   const [round, setRound] = useState(() => stored(ROUND_KEY, '') === '1')
   const [useStock, setUseStock] = useState(() => stored(STOCK_KEY, '1') !== '0')
+  const [rankHour, setRankHour] = useState(() => stored(RANK_KEY, '') === '1')
+  const [times, setTimes] = useState(loadFlightTimes)
+  const [stop, setStop] = useState(loadStopMinutes)
+  const [showTimes, setShowTimes] = useState(false)
   const capacity = parseAmount(capacityText)
   const budget = parseAmount(budgetText)
 
@@ -67,10 +79,11 @@ export default function CargoPlanner({ hubs, storages = NO_STORAGES, from, to, n
       localStorage.setItem(BUDGET_KEY, budgetText)
       localStorage.setItem(ROUND_KEY, round ? '1' : '')
       localStorage.setItem(STOCK_KEY, useStock ? '1' : '0')
+      localStorage.setItem(RANK_KEY, rankHour ? '1' : '')
     } catch {
       // Xususiy rejimda saqlanmasa ham ishlayveradi
     }
-  }, [capacityText, budgetText, round, useStock])
+  }, [capacityText, budgetText, round, useStock, rankHour])
 
   // Faqat bozori bor hablardagi omborlar: reys o'sha yerdan boshlanadi
   const hubStocks = useMemo(() => {
@@ -93,11 +106,44 @@ export default function CargoPlanner({ hubs, storages = NO_STORAGES, from, to, n
     [hubs, capacity, budget, from, to, round, stocks],
   )
   const hubById = useMemo(() => new Map(hubs.map((h) => [h.id, h])), [hubs])
-  const plan = plans[0] ?? null
-  const trip = trips[0] ?? null
+  const pairs = hubPairs(hubs)
+  const timed = pairs.filter(([a, b]) => flightMinutes(times, a.id, b.id) != null).length
+  const byHour = rankHour && timed > 0
+  // Bir reys: parvoz va to'xtash; borib-qaytish — ikkitasi
+  const planMinutes = (p: { from: string; to: string }) => legMinutes(times, p.from, p.to, stop)
+  const tripMinutes = (p: { from: string; to: string }) => {
+    const m = legMinutes(times, p.from, p.to, stop)
+    return m == null ? null : 2 * m
+  }
+  const ranked = useMemo(
+    () => (byHour ? rankByHour(plans, (p) => p.profit, planMinutes) : plans),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [plans, byHour, times, stop],
+  )
+  const rankedTrips = useMemo(
+    () => (byHour ? rankByHour(trips, (p) => p.profit, tripMinutes) : trips),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [trips, byHour, times, stop],
+  )
+  const plan = ranked[0] ?? null
+  const trip = rankedTrips[0] ?? null
   const kg = t('market.kg')
-  const others: { from: string; to: string; profit: number }[] = (round ? trips : plans).slice(1, 1 + ALTERNATIVES)
+  const others: { from: string; to: string; profit: number }[] = (round ? rankedTrips : ranked).slice(1, 1 + ALTERNATIVES)
   const Arrow = round ? ArrowLeftRight : ArrowRight
+  const minutesOf = round ? tripMinutes : planMinutes
+
+  const setFlight = (a: string, b: string, minutes: number | null) => {
+    setTimes((prev) => {
+      const next = withFlight(prev, a, b, minutes)
+      saveFlightTimes(next)
+      return next
+    })
+  }
+  const changeStop = (minutes: number) => {
+    setStop(minutes)
+    saveStopMinutes(minutes)
+  }
+  const askTime = () => setShowTimes(true)
 
   return (
     <section className="panel overflow-hidden" aria-labelledby="cargo-title">
@@ -119,6 +165,25 @@ export default function CargoPlanner({ hubs, storages = NO_STORAGES, from, to, n
             </Chip>
           )}
         </div>
+        {timed > 0 && (
+          <div className="flex items-center gap-1.5">
+            <Chip active={!rankHour} onClick={() => setRankHour(false)}>{t('cargo.rankProfit')}</Chip>
+            <Chip active={rankHour} onClick={() => setRankHour(true)} title={t('cargo.rankHourHint')}>{t('cargo.rankHour')}</Chip>
+          </div>
+        )}
+        {pairs.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setShowTimes((v) => !v)}
+            aria-expanded={showTimes}
+            className="inline-flex items-center gap-1 text-[11px] text-skin-muted hover:text-skin-base transition-colors"
+          >
+            <Timer size={12} className="text-dark-gold" aria-hidden="true" />
+            {t('cargo.flightTimes')}
+            <span className="tabular-nums text-skin-dark">{t('cargo.flightTimesCount', { n: timed, total: pairs.length })}</span>
+            {showTimes ? <ChevronDown size={12} aria-hidden="true" /> : <ChevronRight size={12} aria-hidden="true" />}
+          </button>
+        )}
         <div className="flex flex-wrap items-center gap-3 sm:ml-auto">
           <NumberField
             label={t('cargo.capacity')}
@@ -139,22 +204,44 @@ export default function CargoPlanner({ hubs, storages = NO_STORAGES, from, to, n
         <p className="w-full text-[11px] text-skin-muted">{t(round ? 'cargo.roundSubtitle' : 'cargo.subtitle')}</p>
       </div>
 
+      {showTimes && (
+        <FlightTimesEditor hubs={hubs} times={times} onFlight={setFlight} stop={stop} onStop={changeStop} />
+      )}
+
       {capacity == null ? (
         <p className="px-4 py-4 text-xs text-amber-400">{t('cargo.badCapacity')}</p>
       ) : round ? (
         trip
-          ? <RoundView trip={trip} capacity={capacity} hubById={hubById} nameOf={nameOf} locale={locale} />
+          ? (
+            <RoundView
+              trip={trip}
+              capacity={capacity}
+              time={{ minutes: tripMinutes(trip), flight: flightMinutes(times, trip.from, trip.to), stop, onAsk: askTime }}
+              hubById={hubById}
+              nameOf={nameOf}
+              locale={locale}
+            />
+          )
           : <p className="px-4 py-6 text-center text-xs text-skin-dark">{t('cargo.noPlan')}</p>
       ) : !plan ? (
         <p className="px-4 py-6 text-center text-xs text-skin-dark">{t('cargo.noPlan')}</p>
       ) : (
-        <PlanView plan={plan} capacity={capacity} hubById={hubById} nameOf={nameOf} locale={locale} />
+        <PlanView
+          plan={plan}
+          capacity={capacity}
+          time={{ minutes: planMinutes(plan), flight: flightMinutes(times, plan.from, plan.to), stop, onAsk: askTime }}
+          hubById={hubById}
+          nameOf={nameOf}
+          locale={locale}
+        />
       )}
 
       {others.length > 0 && (
         <div className="px-4 pt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
           <span className="text-skin-muted mr-1">{t('cargo.others')}</span>
-          {others.map((p) => (
+          {others.map((p) => {
+            const rate = byHour ? perHour(p.profit, minutesOf(p)) : null
+            return (
             <button
               key={`${p.from}-${p.to}`}
               type="button"
@@ -165,9 +252,12 @@ export default function CargoPlanner({ hubs, storages = NO_STORAGES, from, to, n
               <span className="truncate max-w-[9rem]">{hubLabel(hubById.get(p.from))}</span>
               <Arrow size={10} aria-hidden="true" />
               <span className="truncate max-w-[9rem]">{hubLabel(hubById.get(p.to))}</span>
-              <span className="text-green-400 tabular-nums">{formatSigned(p.profit, locale)} ₣</span>
+              <span className="text-green-400 tabular-nums">
+                {rate != null ? t('cargo.perHour', { value: formatSigned(rate, locale) }) : `${formatSigned(p.profit, locale)} ₣`}
+              </span>
             </button>
-          ))}
+            )
+          })}
         </div>
       )}
       <p className="px-4 py-2 text-[11px] text-skin-dark">
@@ -204,12 +294,50 @@ function NumberField({ label, unit, value, onChange, placeholder, invalid }: {
   )
 }
 
+/** Reys vaqti: jami daqiqa (null — parvoz vaqti kiritilmagan), parvoz va to'xtash. */
+interface TripTime {
+  minutes: number | null
+  flight: number | null
+  stop: number
+  onAsk: () => void
+}
+
+/** Soatiga foyda yoki "vaqtni kiriting" tugmasi. */
+function PerHour({ profit, time, legs, locale }: { profit: number; time: TripTime; legs: 1 | 2; locale: string }) {
+  const { t } = useTranslation()
+  const rate = perHour(profit, time.minutes)
+  if (rate == null) {
+    return (
+      <button
+        type="button"
+        onClick={time.onAsk}
+        className="inline-flex items-center gap-1 text-[11px] text-skin-dark hover:text-skin-base underline decoration-dotted"
+      >
+        <Timer size={11} aria-hidden="true" />
+        {t('cargo.noFlightTime')}
+      </button>
+    )
+  }
+  const n = (v: number) => formatKg(v, locale)
+  return (
+    <span
+      className="inline-flex items-center gap-1 text-green-400 tabular-nums"
+      title={t(legs === 2 ? 'cargo.perHourRoundHint' : 'cargo.perHourHint', { flight: n(time.flight ?? 0), stop: n(time.stop) })}
+      data-testid="cargo-per-hour"
+    >
+      <Timer size={11} aria-hidden="true" />
+      {t('cargo.perHour', { value: formatSigned(rate, locale) })}
+    </span>
+  )
+}
+
 /** Reys raqamlari: foyda, sarmoya, yuklama va nima to'xtatgani. */
-function PlanFacts({ plan, capacity, locale }: { plan: CargoPlan; capacity: number; locale: string }) {
+function PlanFacts({ plan, capacity, time, locale }: { plan: CargoPlan; capacity: number; time?: TripTime; locale: string }) {
   const { t } = useTranslation()
   return (
     <>
       <span className="text-green-400 tabular-nums">{t('cargo.profit', { value: formatSigned(plan.profit, locale) })}</span>
+      {time && <PerHour profit={plan.profit} time={time} legs={1} locale={locale} />}
       <span className="text-skin-muted tabular-nums">{t('cargo.invest', { value: formatPrice(plan.cost, locale) })}</span>
       {plan.ownQty > 0 && (
         <span
@@ -237,9 +365,10 @@ function StaleMark() {
   )
 }
 
-function PlanView({ plan, capacity, hubById, nameOf, locale }: {
+function PlanView({ plan, capacity, time, hubById, nameOf, locale }: {
   plan: CargoPlan
   capacity: number
+  time: TripTime
   hubById: Map<string, HubBook>
   nameOf: (m: MarketItemPrice) => string
   locale: string
@@ -253,7 +382,7 @@ function PlanView({ plan, capacity, hubById, nameOf, locale }: {
           {hubLabel(hubById.get(plan.to))}
           {isStale(plan.oldestAt) && <StaleMark />}
         </span>
-        <PlanFacts plan={plan} capacity={capacity} locale={locale} />
+        <PlanFacts plan={plan} capacity={capacity} time={time} locale={locale} />
       </div>
       <PlanTable plan={plan} nameOf={nameOf} locale={locale} />
     </>
@@ -261,9 +390,10 @@ function PlanView({ plan, capacity, hubById, nameOf, locale }: {
 }
 
 /** Borib-qaytish: umumiy foyda, keyin har reys o'z yuki bilan (foydali yuk bo'lmasa — bo'sh). */
-function RoundView({ trip, capacity, hubById, nameOf, locale }: {
+function RoundView({ trip, capacity, time, hubById, nameOf, locale }: {
   trip: RoundTrip
   capacity: number
+  time: TripTime
   hubById: Map<string, HubBook>
   nameOf: (m: MarketItemPrice) => string
   locale: string
@@ -284,6 +414,7 @@ function RoundView({ trip, capacity, hubById, nameOf, locale }: {
           {stale && <StaleMark />}
         </span>
         <span className="text-green-400 tabular-nums">{t('cargo.roundProfit', { value: formatSigned(trip.profit, locale) })}</span>
+        <PerHour profit={trip.profit} time={time} legs={2} locale={locale} />
       </div>
       {legs.map((leg) => (
         <div key={leg.key} data-testid={`cargo-leg-${leg.key}`}>

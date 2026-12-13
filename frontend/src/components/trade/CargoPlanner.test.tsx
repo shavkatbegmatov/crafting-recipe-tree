@@ -181,4 +181,51 @@ describe('CargoPlanner', () => {
     render('', '', [storage('Valetudo', [['Water', 50]])])
     expect(host.textContent).not.toContain('My storage')
   })
+
+  it("parvoz vaqti: soatiga foyda, «За час» bo'yicha tanlash, to'xtash va borib-qaytish; brauzerda saqlanadi", () => {
+    render()
+    const button = (label: string) => [...host.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.startsWith(label))!
+    const chip = (label: string) => [...host.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')].find((b) => b.textContent === label)
+    const field = (label: string) => host.querySelector<HTMLInputElement>(`[data-testid="flight-times"] input[aria-label="${label}"]`)!
+    expect(button('Flight times').textContent).toContain('0 of 3')
+    expect(chip('Per hour')).toBeUndefined()
+    // Vaqt yo'q — reys xulosasida "vaqtni kiriting" tugmasi, u kiritish maydonlarini ochadi
+    act(() => button('set flight time').click())
+    expect([...host.querySelectorAll('[data-testid="flight-times"] input')].map((i) => i.getAttribute('aria-label')))
+      .toEqual(['Mareks ⇄ Transit', 'Mareks ⇄ Dia', 'Transit ⇄ Dia', 'Stop at hub'])
+
+    type(field('Mareks ⇄ Transit'), '60')
+    type(field('Mareks ⇄ Dia'), '5')
+    expect(button('Flight times').textContent).toContain('2 of 3')
+    // Foyda bo'yicha: Mareks → Transit, +9 700 bir soatda
+    expect(summary()).toContain('MareksTransit')
+    expect(summary()).toContain('≈ +9,700 ₣/h')
+
+    act(() => chip('Per hour')!.click())
+    // Mareks → Dia: +2 000 besh daqiqada — soatiga 24 000
+    expect(summary()).toContain('MareksDia')
+    expect(summary()).toContain('≈ +24,000 ₣/h')
+    const other = [...host.querySelectorAll('button')].find((b) => b.textContent?.startsWith('MareksTransit'))!
+    expect(other.textContent).toContain('≈ +9,700 ₣/h')
+
+    type(field('Stop at hub'), '5')
+    expect(summary()).toContain('≈ +12,000 ₣/h')
+    type(field('Mareks ⇄ Dia'), 'abc')
+    expect(field('Mareks ⇄ Dia').getAttribute('aria-invalid')).toBe('true')
+    type(field('Mareks ⇄ Dia'), '5')
+    expect(localStorage.getItem('cargo.rankPerHour')).toBe('1')
+    expect(JSON.parse(localStorage.getItem('trade.flightMinutes')!)).toEqual({ 'Mareks|Transit': 60, 'Dia|Mareks': 5 })
+    expect(localStorage.getItem('trade.stopMinutes')).toBe('5')
+
+    // Qayta ochilganda saqlangani olinadi; borib-qaytishda ikki parvoz va ikki to'xtash
+    act(() => root.unmount())
+    root = createRoot(host)
+    render()
+    expect(summary()).toContain('≈ +12,000 ₣/h')
+    act(() => chip('Round trip')!.click())
+    const round = (host.querySelector('[data-testid="cargo-round-summary"]')?.textContent ?? '').replace(/\s+/g, ' ')
+    // Mareks ⇄ Dia: 2 000 / (2 × (5 + 5)) daqiqa = 6 000 soatiga; Mareks ⇄ Transit: 10 200 / 130 daqiqa ≈ 4 708
+    expect(round).toContain('MareksDia')
+    expect(round).toContain('≈ +6,000 ₣/h')
+  })
 })
