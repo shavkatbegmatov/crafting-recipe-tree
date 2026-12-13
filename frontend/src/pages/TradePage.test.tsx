@@ -158,7 +158,11 @@ describe('TradePage', () => {
     expect(row.querySelector('[data-best-buy]')!.textContent).toBe('1.76')
     expect(row.querySelector('[data-best-sell]')!.textContent).toContain('304.41')
     const gap = ((304.41 - 1.76) / 1.76) * 100
-    expect(row.textContent).toContain(`+${Math.round(gap).toLocaleString('en-US')}%`)
+    // Hablar soni va farq — item nomidan keyin, hab ustunlaridan oldin (jadval surilmasa ham ko'rinadi)
+    const cells = [...row.children]
+    expect(cells[1].textContent).toBe('2')
+    expect(cells[2].getAttribute('data-testid')).toBe('compare-gap')
+    expect(cells[2].textContent).toBe(`+${Math.round(gap).toLocaleString('en-US')}%`)
     // Katakcha shu habning marketiga olib boradi
     expect(row.querySelector('a')!.getAttribute('href')).toBe('/market?base=mareks&item=CarbonMass')
   })
