@@ -17,10 +17,11 @@ const quote = (code: string, asks: Order[], bids: Order[]) => ({
 const fresh = new Date().toISOString()
 const hub = (id: string, items: ReturnType<typeof quote>[]): HubBook => ({ id, name: id, capturedAt: fresh, items })
 
-// Mareks → Transit: Coltan 150 → 220 (100 kg), Water 2 → 5 (1 000 kg); Mareks → Dia: Water 2 → 4
+// Mareks → Transit: Coltan 150 → 220 (100 kg), Water 2 → 5 (1 000 kg); Mareks → Dia: Water 2 → 4;
+// qaytishda Transit → Mareks: Salt 3 → 4 (500 kg)
 const HUBS = [
-  hub('Mareks', [quote('Coltan', [order(150, 100)], []), quote('Water', [order(2, 1000)], [])]),
-  hub('Transit', [quote('Coltan', [], [order(220, 300)]), quote('Water', [], [order(5, 1000)])]),
+  hub('Mareks', [quote('Coltan', [order(150, 100)], []), quote('Water', [order(2, 1000)], []), quote('Salt', [], [order(4, 500)])]),
+  hub('Transit', [quote('Coltan', [], [order(220, 300)]), quote('Water', [], [order(5, 1000)]), quote('Salt', [order(3, 2000)], [])]),
   hub('Dia', [quote('Water', [], [order(4, 1000)])]),
 ]
 
@@ -109,7 +110,41 @@ describe('CargoPlanner', () => {
     act(() => root.unmount())
     localStorage.clear()
     root = createRoot(host)
-    render('Transit')
+    render('Dia')
     expect(host.textContent).toContain('No profitable run')
+  })
+
+  it("«Туда и обратно»: ikki reys yuki, umumiy foyda va eslab qolinadi", () => {
+    render()
+    const chip = (label: string) => [...host.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')].find((b) => b.textContent === label)!
+    expect(chip('One way').getAttribute('aria-pressed')).toBe('true')
+    act(() => chip('Round trip').click())
+    expect(localStorage.getItem('cargo.roundTrip')).toBe('1')
+    expect(host.querySelector('[data-testid="cargo-summary"]')).toBeNull()
+    const text = (sel: string) => (host.querySelector(sel)?.textContent ?? '').replace(/\s+/g, ' ')
+    // Borish +9 700, qaytishda tuz 500 kg × 1 = +500
+    expect(text('[data-testid="cargo-round-summary"]')).toContain('MareksTransit')
+    expect(text('[data-testid="cargo-round-summary"]')).toContain('profit for both runs +10,200 ₣')
+    expect(text('[data-testid="cargo-leg-out"]')).toContain('Out:MareksTransit')
+    expect(text('[data-testid="cargo-leg-out"]')).toContain('profit +9,700 ₣')
+    expect(text('[data-testid="cargo-leg-back"]')).toContain('Back:TransitMareks')
+    expect(text('[data-testid="cargo-leg-back"]')).toContain('load 500 of 1,000 kg')
+    expect(rows()).toContain('Salt500 kg3.004.001,500 ₣+500.00 ₣')
+    expect(host.textContent).toContain('The return cargo uses current orders')
+    // Boshqa juftlar: Mareks ⇄ Dia (+2 000, qaytish bo'sh)
+    const other = [...host.querySelectorAll('button')].find((b) => b.textContent?.startsWith('Mareks'))!
+    expect(other.textContent).toContain('Dia')
+    expect(other.textContent).toContain('+2,000 ₣')
+    act(() => other.click())
+    expect(onPick).toHaveBeenCalledWith('Mareks', 'Dia')
+  })
+
+  it("«Туда и обратно»: qaytishda yuk bo'lmasa — bo'sh uchiladi", () => {
+    localStorage.setItem('cargo.roundTrip', '1')
+    render('Mareks', 'Dia')
+    const back = (host.querySelector('[data-testid="cargo-leg-back"]')?.textContent ?? '').replace(/\s+/g, ' ')
+    expect(back).toContain('Back:DiaMareks')
+    expect(back).toContain('no profitable cargo — fly empty')
+    expect(rows()).toEqual(['Water1,000 kg2.004.002,000 ₣+2,000 ₣'])
   })
 })
