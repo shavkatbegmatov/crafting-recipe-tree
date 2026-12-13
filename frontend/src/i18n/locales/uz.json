@@ -861,9 +861,12 @@
       "ACCESS_REQUEST_APPROVED": "Admin huquqingiz tasdiqlandi 🎉",
       "ACCESS_REQUEST_REJECTED": "Admin huquqi arizangiz rad etildi",
       "CHAT_MENTION": "{{actor}} sizni chatda eslatdi",
-      "PRICE_ALERT": "{{item}}: {{side}} {{sign}} {{threshold}} ₣ — hozir {{price}} ₣ ({{hub}})"
+      "PRICE_ALERT": "{{item}}: {{side}} {{sign}} {{threshold}} ₣ — hozir {{price}} ₣ ({{hub}})",
+      "ROUTE_ALERT": "Foydali yo'l — {{item}}: {{from}} → {{to}}, {{profit}} ₣"
     },
-    "priceAlertGeneric": "Narx bildirishnomasi ishladi"
+    "priceAlertGeneric": "Narx bildirishnomasi ishladi",
+    "routeAlertGeneric": "Foydali yo'llar paydo bo'ldi",
+    "routeAlertMore": "· yana {{n}} ta yo'l"
   },
   "chatAdmin": {
     "title": "Chatni boshqarish",
@@ -1376,6 +1379,18 @@
     "colUpdated": "Yangilangan",
     "here": "shu yerda",
     "storageLink": "Qayerda qimmatroq?"
+  },
+  "routeAlerts": {
+    "title": "Foydali yo'llar haqida bildirishnoma",
+    "on": "Yoqilgan: {{min}} ₣ dan",
+    "off": "O'chiq",
+    "minProfit": "Foyda kamida",
+    "enable": "Yoqish",
+    "save": "Saqlash",
+    "disable": "O'chirish",
+    "savedToast": "Yo'llar haqida bildirishnoma saqlandi",
+    "disabledToast": "Yo'llar haqida bildirishnoma o'chirildi",
+    "hint": "Recorder narxlarni yangilaganda narxi yangi ({{hours}} soatdan eski bo'lmagan) hablar orasida shuncha foydali yo'l chiqsa, saytda va Telegram'da xabar keladi. Har bir yo'l haqida bir marta — foydasi chegaradan tushmaguncha."
   },
   "cargo": {
     "title": "Reys: nima yuklash kerak",

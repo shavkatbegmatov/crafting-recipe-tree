@@ -25,6 +25,7 @@ public final class TelegramTexts {
     /** Telegram'ga yuboriladigan bildirishnoma turlari ({@link #notification} shularni formatlaydi). */
     static final Set<String> NOTIFICATION_TYPES = Set.of(
             NotificationType.PRICE_ALERT,
+            NotificationType.ROUTE_ALERT,
             NotificationType.CHAT_MENTION,
             NotificationType.ACCESS_REQUEST_SUBMITTED,
             NotificationType.ACCESS_REQUEST_APPROVED,
@@ -37,6 +38,10 @@ public final class TelegramTexts {
 
     private static final Map<String, Map<String, String>> TEXTS = Map.of(
             "ru", Map.ofEntries(
+                    Map.entry("routeTitle", "Выгодные маршруты"),
+                    Map.entry("routeLine", "{item}: {from} → {to} — <b>+{profit} ₣</b>"),
+                    Map.entry("routeMore", "…и ещё {n}"),
+                    Map.entry("openTrade", "Открыть торговлю"),
                     Map.entry("alertTitle", "Уведомление о цене"),
                     Map.entry("alertLine", "{item}: {side} {sign} {threshold} ₣ — сейчас <b>{price} ₣</b> ({hub})"),
                     Map.entry("sideBid", "Покупка"),
@@ -58,6 +63,10 @@ public final class TelegramTexts {
                     Map.entry("unlinkedFromSite", "Telegram отключён на сайте. Уведомления больше не придут."),
                     Map.entry("test", "🔔 Тестовое сообщение. Уведомления ERZ Online приходят сюда.")),
             "uz", Map.ofEntries(
+                    Map.entry("routeTitle", "Foydali yo'llar"),
+                    Map.entry("routeLine", "{item}: {from} → {to} — <b>+{profit} ₣</b>"),
+                    Map.entry("routeMore", "…yana {n} ta"),
+                    Map.entry("openTrade", "Savdoni ochish"),
                     Map.entry("alertTitle", "Narx bildirishnomasi"),
                     Map.entry("alertLine", "{item}: {side} {sign} {threshold} ₣ — hozir <b>{price} ₣</b> ({hub})"),
                     Map.entry("sideBid", "Xarid"),
@@ -79,6 +88,10 @@ public final class TelegramTexts {
                     Map.entry("unlinkedFromSite", "Telegram saytda uzildi. Bildirishnomalar endi kelmaydi."),
                     Map.entry("test", "🔔 Sinov xabari. ERZ Online bildirishnomalari shu yerga keladi.")),
             "uz-cyr", Map.ofEntries(
+                    Map.entry("routeTitle", "Фойдали йўллар"),
+                    Map.entry("routeLine", "{item}: {from} → {to} — <b>+{profit} ₣</b>"),
+                    Map.entry("routeMore", "…яна {n} та"),
+                    Map.entry("openTrade", "Савдони очиш"),
                     Map.entry("alertTitle", "Нарх билдиришномаси"),
                     Map.entry("alertLine", "{item}: {side} {sign} {threshold} ₣ — ҳозир <b>{price} ₣</b> ({hub})"),
                     Map.entry("sideBid", "Харид"),
@@ -100,6 +113,10 @@ public final class TelegramTexts {
                     Map.entry("unlinkedFromSite", "Telegram сайтда узилди. Билдиришномалар энди келмайди."),
                     Map.entry("test", "🔔 Синов хабари. ERZ Online билдиришномалари шу ерга келади.")),
             "en", Map.ofEntries(
+                    Map.entry("routeTitle", "Profitable routes"),
+                    Map.entry("routeLine", "{item}: {from} → {to} — <b>+{profit} ₣</b>"),
+                    Map.entry("routeMore", "…and {n} more"),
+                    Map.entry("openTrade", "Open trade"),
                     Map.entry("alertTitle", "Price alert"),
                     Map.entry("alertLine", "{item}: {side} {sign} {threshold} ₣ — now <b>{price} ₣</b> ({hub})"),
                     Map.entry("sideBid", "Buy"),
@@ -209,6 +226,7 @@ public final class TelegramTexts {
         String who = esc(actor == null || actor.isBlank() ? "—" : actor);
         return switch (type) {
             case NotificationType.PRICE_ALERT -> priceAlert(l, params, url);
+            case NotificationType.ROUTE_ALERT -> routeAlert(l, params, url);
             case NotificationType.CHAT_MENTION ->
                     withLink(text(l, "chatMention", "actor", who) + quote(paramText(params, "text")), url, text(l, "openSite"));
             case NotificationType.ACCESS_REQUEST_SUBMITTED ->
@@ -236,14 +254,7 @@ public final class TelegramTexts {
             return null;
         }
         String l = normalizeLang(lang);
-        String nameField = switch (l) {
-            case "uz" -> "nameUz";
-            case "uz-cyr" -> "nameUzCyr";
-            case "en" -> "nameEn";
-            default -> "name";
-        };
-        String item = firstNonBlank(p.path(nameField).asText(null), p.path("name").asText(null),
-                humanizeCode(p.path("code").asText()));
+        String item = itemName(p, l);
         String hub = firstNonBlank(p.path("hub").asText(null), shortId(p.path("baseId").asText(null)), "—");
 
         String line = text(l, "alertLine",
@@ -254,6 +265,58 @@ public final class TelegramTexts {
                 "price", formatPrice(p.path("price").asDouble(), l),
                 "hub", esc(hub));
         return withLink("🔔 <b>" + text(l, "alertTitle") + "</b>\n" + line, url, text(l, "open"));
+    }
+
+    /**
+     * Foydali yo'llar xabari ({@code RouteAlertService} params JSON'idan): eng foydali yo'llar
+     * ro'yxati, qolganlari soni bilan. Params buzilgan yoki yo'l bo'lmasa null.
+     *
+     * @param url savdo sahifasi (to'liq manzil) yoki null
+     */
+    public static String routeAlert(String lang, String paramsJson, String url) {
+        JsonNode p;
+        try {
+            p = paramsJson == null ? null : JSON.readTree(paramsJson);
+        } catch (Exception e) {
+            return null;
+        }
+        if (p == null || !p.path("routes").isArray()) {
+            return null;
+        }
+        String l = normalizeLang(lang);
+        StringBuilder html = new StringBuilder("💰 <b>").append(text(l, "routeTitle")).append("</b>");
+        int listed = 0;
+        for (JsonNode r : p.path("routes")) {
+            if (!r.path("code").isTextual() || !r.path("profit").isNumber()) {
+                continue;
+            }
+            html.append("\n• ").append(text(l, "routeLine",
+                    "item", esc(itemName(r, l)),
+                    "from", esc(firstNonBlank(r.path("fromName").asText(null), shortId(r.path("from").asText(null)), "—")),
+                    "to", esc(firstNonBlank(r.path("toName").asText(null), shortId(r.path("to").asText(null)), "—")),
+                    "profit", formatPrice(r.path("profit").asDouble(), l)));
+            listed++;
+        }
+        if (listed == 0) {
+            return null;
+        }
+        int more = p.path("count").asInt(listed) - listed;
+        if (more > 0) {
+            html.append("\n").append(text(l, "routeMore", "n", more));
+        }
+        return withLink(html.toString(), url, text(l, "openTrade"));
+    }
+
+    /** Item nomi sayt tilida (params'da bo'lsa), aks holda o'yin kodidan. */
+    private static String itemName(JsonNode p, String lang) {
+        String nameField = switch (lang) {
+            case "uz" -> "nameUz";
+            case "uz-cyr" -> "nameUzCyr";
+            case "en" -> "nameEn";
+            default -> "name";
+        };
+        return firstNonBlank(p.path(nameField).asText(null), p.path("name").asText(null),
+                humanizeCode(p.path("code").asText()));
     }
 
     /** Xabar oxiriga sayt havolasi (url bo'lmasa — havolasiz). */

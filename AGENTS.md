@@ -2,7 +2,7 @@
 
 Bu fayl loyihani boshqa kompyuterdan (masalan, ishxonadan) yoki boshqa agent bilan davom ettirish
 uchun yozilgan. Avval shuni o'qing, keyin [README.md](README.md) va `docs/` ni.
-Oxirgi yangilanish: **2026-12-12**.
+Oxirgi yangilanish: **2026-12-14**.
 
 ## Muloqot va uslub
 
@@ -122,7 +122,7 @@ Bot: **@erz_online_uz_bot**. U ikki vazifani bajaradi:
    - **Webhook kaliti:** HMAC-SHA256, kalit sifatida token ishlatiladi; alohida env kerak emas.
    - **Yuborish:** `NotificationService.notifyUser` → `TelegramService.onNotification`,
      tranzaksiya commit bo'lgach alohida oqimda. Barcha turlar ketadi (`TelegramTexts.supports`):
-     `PRICE_ALERT`, `CHAT_MENTION` (xabar matni iqtibos sifatida — `params.text`),
+     `PRICE_ALERT`, `ROUTE_ALERT` (foydali yo'llar), `CHAT_MENTION` (xabar matni iqtibos sifatida — `params.text`),
      `ACCESS_REQUEST_SUBMITTED/APPROVED/REJECTED`. Yangi tur qo'shilsa — `TelegramTexts` ga
      4 tildagi matnini ham qo'shing, aks holda u Telegram'ga ketmaydi.
 
@@ -168,6 +168,7 @@ Oddiy kod o'zgarishlari (PR → CI → merge → avtomatik deploy) SSH'siz ham t
 | #125 | Eski narxli yo'llar ishonchliligi (`utils/routeRisk.ts`): `/api/market/stats` da og'irliksiz ko'rilgan oraliq (`seenLow/HighAsk/Bid`, `seenHours`); 30 kunda >10% o'zgargan — "колеблется", ≥24 soat kuzatilib o'zgarmagan — "стабильно", aks holda "мало истории". Yo'l ochilganda — narx oralig'i va eng yomon holatdagi foyda. Prod'da tranzit NPC narxlari tashriflar orasida ±30–200% o'zgargan |
 | #126 | Craft foydasida "Из разных хабов" (`/profit?cross=1`, `crossHubProfit`): har ingredient eng arzon habda olinadi, mahsulot eng qimmat habda sotiladi. ⇄ belgisi qatnashgan hablar soni, ochilganda ingredient habi va bitta habdagi foyda bilan solishtirish. Tashish hisobga olinmaydi |
 | #127 | "Рейс" panelida "Туда и обратно" (`roundTrips`, tanlov `localStorage` `cargo.roundTrip`): ikki hab orasidagi borish va qaytish yuki birga, birinchi reys foydasi qaytish byudjetiga qo'shiladi. Har juft bir marta, foydaliroq tomondan; «откуда» — boshlanish habi |
+| #128 | Foydali yo'llar haqida bildirishnoma (`ROUTE_ALERT`, migratsiya `V42__route_alerts.sql`): "Торговля" sahifasida minimal foyda (`/api/route-alerts`). Snapshot kelganda `RouteAlertService` shu habga tegadigan yo'llarni narxi yangi (≤6 soat) hablar orasida hisoblaydi (`RouteFinder` — frontend `tradeRoutes` bilan bir xil), chegaradan foydali yangilari bitta xabarda saytga va Telegram'ga ketadi. Har yo'l haqida bir marta (`route_alert_hits`): chegaradan tushsa yoki 6 soatdan ko'p tasdiqlanmasa — yana xabar |
 
 Ochiq g'oyalar (foydalanuvchi hali so'ramagan):
 

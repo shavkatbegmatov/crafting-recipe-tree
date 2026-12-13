@@ -861,9 +861,12 @@
       "ACCESS_REQUEST_APPROVED": "You've been granted admin access 🎉",
       "ACCESS_REQUEST_REJECTED": "Your admin access request was rejected",
       "CHAT_MENTION": "{{actor}} mentioned you in chat",
-      "PRICE_ALERT": "{{item}}: {{side}} {{sign}} {{threshold}} ₣ — now {{price}} ₣ ({{hub}})"
+      "PRICE_ALERT": "{{item}}: {{side}} {{sign}} {{threshold}} ₣ — now {{price}} ₣ ({{hub}})",
+      "ROUTE_ALERT": "Profitable route — {{item}}: {{from}} → {{to}}, {{profit}} ₣"
     },
-    "priceAlertGeneric": "A price alert fired"
+    "priceAlertGeneric": "A price alert fired",
+    "routeAlertGeneric": "New profitable routes",
+    "routeAlertMore": "· {{n}} more"
   },
   "chatAdmin": {
     "title": "Chat management",
@@ -1376,6 +1379,18 @@
     "colUpdated": "Updated",
     "here": "here",
     "storageLink": "Where is it pricier?"
+  },
+  "routeAlerts": {
+    "title": "Profitable route alerts",
+    "on": "On: from {{min}} ₣",
+    "off": "Off",
+    "minProfit": "Profit from",
+    "enable": "Enable",
+    "save": "Save",
+    "disable": "Disable",
+    "savedToast": "Route alerts saved",
+    "disabledToast": "Route alerts disabled",
+    "hint": "When the recorder updates prices and a route with at least this profit appears between hubs with fresh prices (no older than {{hours}} h), you get a notification on the site and in Telegram. Once per route, until its profit drops below the threshold."
   },
   "cargo": {
     "title": "Cargo run: what to load",

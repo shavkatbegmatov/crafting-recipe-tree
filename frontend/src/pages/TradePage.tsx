@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useMemo, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
@@ -19,6 +19,7 @@ import {
 import CargoPlanner from '../components/trade/CargoPlanner'
 import HubCompare from '../components/trade/HubCompare'
 import MarketDeals from '../components/trade/MarketDeals'
+import RouteAlertSettings from '../components/trade/RouteAlertSettings'
 import Chip from '../components/ui/Chip'
 import ItemImageIcon from '../components/ui/ItemImageIcon'
 import SortHeader from '../components/ui/SortHeader'
@@ -70,7 +71,12 @@ export default function TradePage() {
   // ?fresh=1 — yo'llar faqat narxlari yangi hablar orasida (tranzitlar kamdan-kam yangilanadi)
   const fresh = params.get('fresh') === '1'
   // ?q= — item sahifasidan kelganda shu item bo'yicha qidiruv
-  const [search, setSearch] = useState(() => params.get('q') ?? '')
+  const urlQuery = params.get('q')
+  const [search, setSearch] = useState(() => urlQuery ?? '')
+  // Sahifada turganda bildirishnoma havolasi (?q=) bosilsa — qidiruv yangilanadi
+  useEffect(() => {
+    setSearch(urlQuery ?? '')
+  }, [urlQuery])
   const [routeSort, setRouteSort] = useState<{ key: RouteSort; desc: boolean }>({ key: 'profit', desc: true })
   const [saleSort, setSaleSort] = useState<{ key: SaleSort; desc: boolean }>({ key: 'gain', desc: true })
   const [onlyGain, setOnlyGain] = useState(true)
@@ -254,6 +260,7 @@ export default function TradePage() {
             <MarketDeals hubs={hubs} storages={storages.data ?? []} nameOf={nameOf} matches={matches} locale={locale} />
           ) : mode === 'routes' ? (
             <>
+              <RouteAlertSettings locale={locale} />
               <CargoPlanner
                 hubs={routeHubs}
                 from={from}

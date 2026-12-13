@@ -6,6 +6,7 @@ export type NotificationType =
   | 'ACCESS_REQUEST_REJECTED'
   | 'CHAT_MENTION'
   | 'PRICE_ALERT'
+  | 'ROUTE_ALERT'
 
 export interface AppNotification {
   id: number

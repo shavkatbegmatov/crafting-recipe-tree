@@ -37,4 +37,21 @@ describe('notificationText', () => {
     expect(notificationText({ ...base, type: 'CHAT_MENTION', actorUsername: 'bob' }, i18n.t, 'ru-RU', getField))
       .toBe('bob упомянул вас в чате')
   })
+
+  it("ROUTE_ALERT: eng foydali yo'l, qolganlari soni; nomsiz hab — #id oxiri; params buzuq — umumiy matn", () => {
+    const route = (over: object) => ({
+      code: 'Ammonia', from: 'mareks', fromName: 'Хаб «Марекс»', to: 'dia', toName: 'Хаб «Диа»', profit: 5995.4, qty: 200,
+      name: 'Аммиак', nameEn: 'Ammonia', ...over,
+    })
+    const n = { ...base, type: 'ROUTE_ALERT' as const, link: '/trade?fresh=1' }
+    const many = JSON.stringify({ baseId: 'dia', hub: 'Хаб «Диа»', count: 3, routes: [route({}), route({ code: 'Salt', profit: 500 })] })
+    expect(notificationText({ ...n, params: many }, i18n.t, 'ru-RU', getField).replace(/\s/g, ' '))
+      .toBe('Выгодный маршрут — Аммиак: Хаб «Марекс» → Хаб «Диа», +5 995 ₣ · ещё маршрутов: 2')
+
+    const one = JSON.stringify({ count: 1, routes: [route({ name: null, code: 'RockSalt', from: 'base-123456789', fromName: null, profit: 12.5 })] })
+    expect(notificationText({ ...n, params: one }, i18n.t, 'ru-RU', getField))
+      .toBe('Выгодный маршрут — Rock Salt: #456789 → Хаб «Диа», +12,50 ₣')
+    expect(notificationText({ ...n, params: '{"routes":[]}' }, i18n.t, 'ru-RU', getField)).toBe('Появились выгодные маршруты')
+    expect(notificationText({ ...n, params: null }, i18n.t, 'ru-RU', getField)).toBe('Появились выгодные маршруты')
+  })
 })
