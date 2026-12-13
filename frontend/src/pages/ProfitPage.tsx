@@ -2,7 +2,7 @@ import { Fragment, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
-  AlertTriangle, ArrowLeft, ChevronDown, ChevronRight, Clock, Coins, ExternalLink, LogIn, Search,
+  AlertTriangle, ArrowLeft, ArrowLeftRight, ChevronDown, ChevronRight, Clock, Coins, ExternalLink, LogIn, Search,
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useContentWidth } from '../hooks/useContentWidth'
@@ -26,8 +26,8 @@ import {
 import { useNow } from '../hooks/useNow'
 import { hubLabel, isStale, STALE_HOURS } from '../utils/trade'
 import {
-  bestHubRows, hubProfit, ingredientLines, sortRows, WIDE_SPREAD,
-  type BestHubRow, type HubProfit, type ItemCost, type PriceSide, type ProfitItem, type ProfitRow, type SortKey,
+  bestHubRows, crossHubProfit, hubProfit, ingredientLines, sortRows, WIDE_SPREAD,
+  type BestHubRow, type CrossHubProfit, type HubProfit, type ItemCost, type PriceSide, type ProfitItem, type ProfitRow, type SortKey,
 } from '../utils/craftProfit'
 
 const side = (v: string | null, fallback: PriceSide): PriceSide => (v === 'ask' || v === 'bid' ? v : fallback)
@@ -35,8 +35,14 @@ const side = (v: string | null, fallback: PriceSide): PriceSide => (v === 'ask' 
 /** `?base=all` (yoki base berilmasa) — barcha hablar: har item uchun eng foydali hab. */
 const ALL_HUBS = 'all'
 
-/** Bitta habda — oddiy qator; "Все хабы"da — qaysi habdan olingani bilan. */
-type Row = ProfitRow & Partial<Pick<BestHubRow, 'hubId' | 'profitableHubs'>>
+/**
+ * Bitta habda — oddiy qator; "Все хабы"da — qaysi habdan olingani bilan; "Из разных хабов"da —
+ * sotish habi va ingredientlar olinadigan hablar bilan.
+ */
+type Row = ProfitRow & { hubId?: string | null; profitableHubs?: number; buyHubs?: string[] }
+
+/** Qator hisobida qatnashgan hablar: ingredientlar olinadigan va mahsulot sotiladigan. */
+const involvedHubs = (r: Row): string[] => [...new Set([...(r.buyHubs ?? []), ...(r.hubId ? [r.hubId] : [])])]
 
 /**
  * Craft foydasi: market narxlari va retseptlar bo'yicha har bir yasaladigan item tannarxi,
@@ -69,6 +75,8 @@ export default function ProfitPage() {
   const freshOnly = params.get('fresh') === '1'
   /** Sotish va xarid narxi juda farq qiladigan (shubhali) qatorlarni yashirish */
   const hideSuspicious = params.get('sure') === '1'
+  /** Ingredientlar eng arzon habdan, mahsulot eng qimmat habda (faqat "Все хабы"da) */
+  const cross = allHubs && params.get('cross') === '1'
   const latest = useMarketLatest(user && !allHubs ? baseId : null)
   const market = useMarketHubs(!!user && allHubs)
   const items = useItems()
@@ -102,20 +110,32 @@ export default function ProfitPage() {
     return it ? getField(it, 'name') || it.name : `#${id}`
   }
 
+  // "Все хабы"da hisobga olinadigan hablar ("Только свежие" bo'lsa — faqat yangilari)
+  const usedHubs = useMemo(
+    () => market.hubs.filter((h) => !freshOnly || !isStale(h.capturedAt)),
+    [market.hubs, freshOnly],
+  )
   // Bitta hab — bitta hisob; "Все хабы" — har hab alohida, keyin har item uchun eng foydalisi
   const calcs = useMemo<HubProfit[]>(() => {
     const its = items.data ?? []
     const recs = recipes.data ?? []
-    if (allHubs) {
-      return market.hubs
-        .filter((h) => !freshOnly || !isStale(h.capturedAt))
-        .map((h) => hubProfit(h.id, its, recs, h.items, buySide, sellSide))
-    }
+    if (allHubs) return usedHubs.map((h) => hubProfit(h.id, its, recs, h.items, buySide, sellSide))
     return baseId ? [hubProfit(baseId, its, recs, latest.data?.items ?? [], buySide, sellSide)] : []
-  }, [allHubs, market.hubs, baseId, latest.data, items.data, recipes.data, buySide, sellSide, freshOnly])
+  }, [allHubs, usedHubs, baseId, latest.data, items.data, recipes.data, buySide, sellSide])
   const calcByHub = useMemo(() => new Map(calcs.map((c) => [c.hubId, c])), [calcs])
-  const rows = useMemo<Row[]>(() => (allHubs ? bestHubRows(calcs) : calcs[0]?.rows ?? []), [allHubs, calcs])
+  const bestRows = useMemo(() => (allHubs ? bestHubRows(calcs) : []), [allHubs, calcs])
+  const crossCalc = useMemo<CrossHubProfit | null>(
+    () => (cross ? crossHubProfit(usedHubs, items.data ?? [], recipes.data ?? [], buySide, sellSide) : null),
+    [cross, usedHubs, items.data, recipes.data, buySide, sellSide],
+  )
+  const rows = useMemo<Row[]>(
+    () => (crossCalc ? crossCalc.rows : allHubs ? bestRows : calcs[0]?.rows ?? []),
+    [crossCalc, allHubs, bestRows, calcs],
+  )
+  // "Из разных хабов"da solishtirish uchun: shu item bitta habda qancha foyda berardi
+  const singleById = useMemo(() => new Map(bestRows.map((r) => [r.id, r])), [bestRows])
   const hubById = useMemo(() => new Map(market.hubs.map((h) => [h.id, h])), [market.hubs])
+  const hubName = (id: string) => hubLabel(hubById.get(id))
 
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -160,7 +180,16 @@ export default function ProfitPage() {
   const hiddenSuspicious = hideSuspicious
     ? rows.filter((r) => r.spread != null && r.spread >= WIDE_SPREAD).length
     : 0
+  // Hablararo yo'l bitta habdagidan foydaliroq bo'lgan itemlar
+  const crossBetter = cross
+    ? rows.filter((r) => {
+      if (r.profit == null || r.profit <= 0 || involvedHubs(r).length < 2) return false
+      const single = singleById.get(r.id)?.profit
+      return single == null || r.profit > single + 0.005
+    }).length
+    : 0
   const summary = t('profit.summary', { count: rows.length, priced, profitable })
+    + (cross ? ` · ${t('profit.crossBetter', { n: crossBetter })}` : '')
     + (hiddenSuspicious > 0 ? ` · ${t('profit.hiddenSuspicious', { count: hiddenSuspicious })}` : '')
   const freshHubs = market.hubs.filter((h) => !isStale(h.capturedAt)).length
   const newest = market.hubs.reduce<string | null>(
@@ -253,6 +282,12 @@ export default function ProfitPage() {
                   {t('profit.freshOnly')}
                 </Chip>
               )}
+              {allHubs && (
+                <Chip active={cross} onClick={() => toggleParam('cross', !cross)} title={t('profit.crossHubsHint')}>
+                  <ArrowLeftRight size={11} className="inline mr-1 -mt-0.5" aria-hidden="true" />
+                  {t('profit.crossHubs')}
+                </Chip>
+              )}
               <Chip
                 active={hideSuspicious}
                 onClick={() => toggleParam('sure', !hideSuspicious)}
@@ -314,8 +349,8 @@ export default function ProfitPage() {
                     <tr className="text-skin-muted border-b border-dark-border">
                       <th className="text-left font-normal px-3 py-2">{t('market.colItem')}</th>
                       {allHubs && (
-                        <th className="text-left font-normal px-2 py-2" title={t('profit.hubColHint')}>
-                          {t('trade.colBestHub')}
+                        <th className="text-left font-normal px-2 py-2" title={t(cross ? 'profit.colSellHubHint' : 'profit.hubColHint')}>
+                          {t(cross ? 'profit.colSellHub' : 'trade.colBestHub')}
                         </th>
                       )}
                       <SortHeader label={t('profit.colCost')} hint={t('profit.costHint')} active={sort.key === 'craft'} desc={sort.desc} onClick={() => toggleSort('craft')} />
@@ -338,9 +373,10 @@ export default function ProfitPage() {
                       const expanded = open === r.id
                       const unit = it?.pieces ? t('market.unitPcs') : t('market.unit')
                       const rowHubId = allHubs ? r.hubId ?? null : baseId
-                      const calc = rowHubId ? calcByHub.get(rowHubId) : undefined
+                      const calc = crossCalc ?? (rowHubId ? calcByHub.get(rowHubId) : undefined)
                       const hub = allHubs && r.hubId ? hubById.get(r.hubId) : undefined
                       const hasPrices = r.profit != null || r.craft != null || r.sell != null
+                      const involved = cross ? involvedHubs(r) : []
                       return (
                         <Fragment key={r.id}>
                           <tr
@@ -385,6 +421,19 @@ export default function ProfitPage() {
                                     >
                                       {ageLabel(hub.capturedAt)}
                                     </span>
+                                    {involved.length > 1 && (
+                                      <span
+                                        className="inline-flex items-center gap-0.5 text-[10px] text-sky-400"
+                                        title={t('profit.crossHubsTitle', {
+                                          buy: (r.buyHubs ?? []).map(hubName).join(', '),
+                                          sell: hubLabel(hub),
+                                        })}
+                                        data-testid="cross-hubs"
+                                      >
+                                        <ArrowLeftRight size={10} aria-hidden="true" />
+                                        {involved.length}
+                                      </span>
+                                    )}
                                     {(r.profitableHubs ?? 0) > 1 && (
                                       <span
                                         className="text-[10px] text-skin-dark"
@@ -451,6 +500,11 @@ export default function ProfitPage() {
                                   baseId={rowHubId}
                                   sellSide={sellSide}
                                   locale={locale}
+                                  cross={crossCalc && involved.length > 1 ? {
+                                    buyHub: crossCalc.buyHub,
+                                    hubName,
+                                    single: singleById.get(r.id) ?? null,
+                                  } : null}
                                 />
                               </td>
                             </tr>
@@ -471,7 +525,7 @@ export default function ProfitPage() {
             </div>
           )}
           <p className="text-[11px] text-skin-dark">
-            {t(allHubs ? 'profit.footnoteAll' : 'profit.footnote')} {t('profit.autoRefresh')}
+            {t(cross ? 'profit.footnoteCross' : allHubs ? 'profit.footnoteAll' : 'profit.footnote')} {t('profit.autoRefresh')}
           </p>
         </>
       )}
@@ -479,7 +533,14 @@ export default function ProfitPage() {
   )
 }
 
-function Breakdown({ row, item, craftItem, costs, itemById, nameOf, colorOf, baseId, sellSide, locale }: {
+/** "Из разных хабов": ingredient qaysi habdan olinadi va bitta habdagi natija. */
+interface CrossInfo {
+  buyHub: Map<number, string>
+  hubName: (id: string) => string
+  single: BestHubRow | null
+}
+
+function Breakdown({ row, item, craftItem, costs, itemById, nameOf, colorOf, baseId, sellSide, locale, cross }: {
   row: ProfitRow
   item: ProfitItem
   craftItem: CraftItem | undefined
@@ -490,6 +551,7 @@ function Breakdown({ row, item, craftItem, costs, itemById, nameOf, colorOf, bas
   baseId: string | null
   sellSide: PriceSide
   locale: string
+  cross: CrossInfo | null
 }) {
   const { t } = useTranslation()
   const lines = ingredientLines(item, costs)
@@ -526,7 +588,16 @@ function Breakdown({ row, item, craftItem, costs, itemById, nameOf, colorOf, bas
                   {formatKg(l.quantity, locale)} {unitOf(ing)}
                 </td>
                 <td className="py-1 pl-3 text-skin-muted">
-                  {l.source === 'craft' ? t('profit.sourceCraft') : l.source === 'buy' ? t('profit.sourceBuy') : (
+                  {l.source === 'craft' ? t('profit.sourceCraft') : l.source === 'buy' ? (
+                    <>
+                      {t('profit.sourceBuy')}
+                      {cross?.buyHub.get(l.itemId) && (
+                        <span className="text-skin-base" data-testid="ingredient-hub">
+                          {' · '}{cross.hubName(cross.buyHub.get(l.itemId)!)}
+                        </span>
+                      )}
+                    </>
+                  ) : (
                     <span className="text-amber-400">{t('profit.noPrice')}</span>
                   )}
                 </td>
@@ -556,6 +627,16 @@ function Breakdown({ row, item, craftItem, costs, itemById, nameOf, colorOf, bas
         )}
       </div>
 
+      {cross && (
+        <p className="text-[11px] text-skin-muted" data-testid="cross-single">
+          {cross.single?.profit != null
+            ? t('profit.crossSingle', {
+              profit: formatSigned(cross.single.profit, locale),
+              hub: cross.hubName(cross.single.hubId),
+            })
+            : t('profit.crossSingleNone')}
+        </p>
+      )}
       {row.craft == null && row.craftMissing.length > 0 && (
         <p className="text-[11px] text-amber-400">{t('profit.missing', { items: row.craftMissing.map(nameOf).join(', ') })}</p>
       )}

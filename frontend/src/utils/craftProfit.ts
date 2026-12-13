@@ -285,6 +285,97 @@ export function bestHubRows(hubs: HubProfit[]): BestHubRow[] {
   return [...best.values()]
 }
 
+/** Hablararo hisob uchun bitta habning narxlari. */
+export interface HubPrices {
+  id: string
+  items: MarketItemPrice[]
+}
+
+export interface CrossHubRow extends ProfitRow {
+  /** Mahsulot sotiladigan hab (sotish narxi eng yuqori); narx bo'lmasa null */
+  hubId: string | null
+  /** Ingredientlar (yasaladiganlarining ichidagilari ham) sotib olinadigan hablar */
+  buyHubs: string[]
+}
+
+export interface CrossHubProfit {
+  itemById: Map<number, ProfitItem>
+  costs: Map<number, ItemCost>
+  /** Bozordan olinadigan har item qaysi habda eng arzon (ingredient olish tomoni bo'yicha) */
+  buyHub: Map<number, string>
+  rows: CrossHubRow[]
+}
+
+/**
+ * Har item uchun narxi eng yaxshi habning to'liq kotirovkasi: olishga — eng arzoni, sotishga —
+ * eng qimmati. Kotirovka bitta habdan butunligicha olinadi: hajm, sutkalik o'zgarish va
+ * ask/bid farqi shu habning kitobi bo'yicha qoladi. Teng narxda ro'yxatda oldin kelgan hab.
+ */
+function pickQuotes(perHub: { id: string; items: ProfitItem[] }[], base: ProfitItem[], side: PriceSide, best: 'min' | 'max') {
+  const hubOf = new Map<number, string>()
+  const items = base.map((it, i) => {
+    let quote: MarketQuote | null = null
+    let price: number | null = null
+    for (const h of perHub) {
+      const q = h.items[i].quote
+      const v = sidePrice(q, side)
+      if (v == null) continue
+      if (price == null || (best === 'min' ? v < price : v > price)) {
+        price = v
+        quote = q
+        hubOf.set(it.id, h.id)
+      }
+    }
+    return { ...it, quote }
+  })
+  return { items, hubOf }
+}
+
+/**
+ * "Из разных хабов": har ingredient o'zi eng arzon bo'lgan habda olinadi (yoki yasaladi — qaysi
+ * biri arzon bo'lsa), mahsulot esa eng qimmat habda sotiladi. Hablar orasida tashish narxi, vaqti
+ * va xavfi hisobga olinmaydi. Foyda hech qachon bitta habdagidan kam bo'lmaydi: tanlov kengroq.
+ */
+export function crossHubProfit(
+  hubs: HubPrices[],
+  items: CraftItem[],
+  recipes: RecipeBookEntry[],
+  buySide: PriceSide,
+  sellSide: PriceSide,
+): CrossHubProfit {
+  const base = buildProfitItems(items, recipes, [])
+  const perHub = hubs.map((h) => ({ id: h.id, items: buildProfitItems(items, recipes, h.items) }))
+  const buy = pickQuotes(perHub, base, buySide, 'min')
+  const sell = pickQuotes(perHub, base, sellSide, 'max')
+  const costs = computeCosts(buy.items, buySide)
+  const itemById = new Map(sell.items.map((p) => [p.id, p]))
+
+  /** Yasash yo'lida bozordan olinadigan ingredientlarning hablari (rekursiv) */
+  const boughtIn = (id: number, acc: Set<string>, seen: Set<number>) => {
+    for (const ing of itemById.get(id)?.ingredients ?? []) {
+      const c = costs.get(ing.itemId)
+      if (c?.source === 'buy') {
+        const hub = buy.hubOf.get(ing.itemId)
+        if (hub) acc.add(hub)
+      } else if (c?.source === 'craft' && !seen.has(ing.itemId)) {
+        seen.add(ing.itemId)
+        boughtIn(ing.itemId, acc, seen)
+      }
+    }
+    return acc
+  }
+
+  const order = new Map(hubs.map((h, i) => [h.id, i]))
+  const rows = profitRows(sell.items, costs, sellSide).map((r) => ({
+    ...r,
+    hubId: r.sell != null ? sell.hubOf.get(r.id) ?? null : null,
+    buyHubs: r.craft != null
+      ? [...boughtIn(r.id, new Set(), new Set([r.id]))].sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0))
+      : [],
+  }))
+  return { itemById, costs, buyHub: buy.hubOf, rows }
+}
+
 /** Itemni yasash tarkibi: har ingredient qanday olinadi va qancha turadi. */
 export function ingredientLines(item: ProfitItem, costs: Map<number, ItemCost>): IngredientLine[] {
   return item.ingredients.map((ing) => {
