@@ -4,7 +4,8 @@ import {
   paintChunk, paintColor,
 } from './mapCells'
 import {
-  clampScale, fitBounds, fitView, mapClusters, MAX_SCALE, occupiedTiles, parseView, visibleTiles, zoomAt,
+  clampScale, fitBounds, fitView, mapClusters, MAX_SCALE, occupiedTiles, parseView, scaleBar, visibleTiles,
+  zoomAt,
 } from './mapView'
 
 const geology = { mode: 'geology' as const, highlight: new Set<number>() }
@@ -65,6 +66,27 @@ describe('mapCells', () => {
     expect(out[3]).toBe(0)      // chunk'dan tashqari — shaffof
   })
 
+  it('relyef: tunnel ustidagi jins qirrasi soyada, tagidagisi yorug\', tunnelga soya tushadi', () => {
+    const terrain = new Uint8Array(CELLS).fill(23)
+    const visible = new Uint8Array(CELLS).fill(23)
+    const hole = 5 * 32 + 5
+    terrain[hole] = 11
+    visible[hole] = 7
+    const out = new Uint8ClampedArray(32 * 32 * 4)
+    const relief = { ...geology, relief: true }
+    paintChunk(out, 32, 0, 0, terrain, visible, relief)
+    const g = (x: number, y: number) => out[(y * 32 + x) * 4 + 1]   // yashil kanal (asl qiymati 135)
+    expect(g(5, 6)).toBeGreaterThan(145)         // tunnel tagidagi jins — yuqori qirra yorug'
+    expect(g(5, 4)).toBeLessThan(105)            // tunnel ustidagi jins — pastki qirra soyada
+    expect(g(20, 20)).toBeGreaterThanOrEqual(128) // ichkarisi — faqat yengil tekstura
+    expect(g(20, 20)).toBeLessThanOrEqual(142)
+    expect(g(5, 5)).toBeLessThan(SPACE_COLOR[1])  // tunnelga soya tushadi
+    // barqaror: qayta chizilsa — xuddi shu
+    const again = new Uint8ClampedArray(out.length)
+    paintChunk(again, 32, 0, 0, terrain, visible, relief)
+    expect([...again]).toEqual([...out])
+  })
+
   it('overview: ajratilgan jins bor chunk shu jins rangida', () => {
     const mask = codesMask([26])
     expect(overviewColor(23, 50, codesMask([23, 26]), geology, mask)).toEqual([75, 150, 240])
@@ -75,6 +97,17 @@ describe('mapCells', () => {
 describe('mapView', () => {
   it('masshtab chegarasi', () => {
     expect(clampScale(1000)).toBe(MAX_SCALE)
+  })
+
+  it('masshtab chizg\'ichi: 1·2·5 × 10ⁿ, 130 px dan oshmaydi, eng yaqinida kamida 5', () => {
+    expect(scaleBar(MAX_SCALE)).toEqual({ n: 5, px: 5 * MAX_SCALE })
+    expect(scaleBar(1)).toEqual({ n: 100, px: 100 })
+    expect(scaleBar(0.004).n).toBe(20000)
+    for (const s of [0.004, 0.03, 0.75, 1.38, 6, 24]) {
+      const b = scaleBar(s)
+      expect(b.px).toBeLessThanOrEqual(130)
+      expect(b.px).toBeGreaterThanOrEqual(48)
+    }
   })
 
   it('zoomAt kursor ostidagi nuqtani joyida qoldiradi', () => {

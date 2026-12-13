@@ -84,7 +84,7 @@ def storage_total(items: dict[str, float]) -> str:
 
 
 class Recorder:
-    def __init__(self, db, verbose=True, pusher=None, raw_dir: str | None = RAW_DIR):
+    def __init__(self, db, verbose=True, pusher=None, raw_dir: str | None = RAW_DIR, live=None):
         self.db = db
         self.bases = load_bases()
         self.verbose = verbose
@@ -102,6 +102,7 @@ class Recorder:
         self._lock_warned = 0.0
         self._name_frame: bytes | None = None   # kirish freymi — yangi bot aniqlanganda nomini shundan olish
         self.pusher = pusher
+        self.live = live           # site_sync.LivePusher: botlar joyi saytga real vaqtda
         self.raw_dir = raw_dir
         self.name_hints = set()  # o'yindagi nomi bases.json'dagidan farq qilgan hablar (bir marta aytiladi)
         self.home_base_id = market_db.get_meta(db, 'home_base_id')
@@ -154,6 +155,14 @@ class Recorder:
         for bot_id, x, y in positions:
             points += self.tracks.observe(bot_id, ts, x, y)
             self._moves_since[bot_id] = self._moves_since.get(bot_id, 0) + 1
+        if self.live:
+            # real vaqt: faqat o'z botlari (qadamlar boshqalarning botlari uchun ham keladi)
+            for bot_id, _, _, x, y in moves:
+                if bot_id in self.own_bots:
+                    self.live.update(bot_id, ts, x, y, self.own_bots.get(bot_id))
+            for bot_id, x, y in positions:
+                if bot_id in self.own_bots:
+                    self.live.update(bot_id, ts, x, y, self.own_bots.get(bot_id))
         self.bot_moves += len(moves) + len(positions)
         if ts - self._tracks_flushed >= 30:
             points += self.tracks.flush()
@@ -340,12 +349,14 @@ def cmd_run(a):
     db = open_db(a.db)
     cfg = None if a.no_push else site_sync.load_config(SITE_FILE)
     pusher = site_sync.Pusher(a.db, cfg, base_names=load_bases) if cfg else None
-    rec = Recorder(db, pusher=pusher)
+    live = site_sync.LivePusher(cfg) if cfg else None
+    rec = Recorder(db, pusher=pusher, live=live)
     demux = erz_capture.Demux(a.server, rec.on_binary)
     print(f'Yozish boshlandi (server {", ".join(a.server)}). O\'yinda market oynasini oching. To\'xtatish: Ctrl+C')
     if pusher:
         print(f'Saytga yuborish yoqilgan: {cfg["url"]}')
         pusher.start()
+        live.start()
     try:
         for pkt, ts in erz_capture.sniff(a.server):
             demux.ip_packet(pkt, ts)

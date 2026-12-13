@@ -2,6 +2,7 @@ package com.crafttree.service;
 
 import com.crafttree.dto.MapBotsDto;
 import com.crafttree.dto.MapBotsIngestRequest;
+import com.crafttree.dto.MapBotsLiveDto;
 import com.crafttree.dto.MapIngestResultDto;
 import com.crafttree.entity.User;
 import lombok.RequiredArgsConstructor;
@@ -43,6 +44,7 @@ public class GameBotTrackService {
     static final long MAX_CELL = 65_536L * CHUNK_SIZE - 1;
 
     private final JdbcTemplate jdbc;
+    private final GameBotLiveService liveService;
 
     @Transactional
     public MapIngestResultDto ingest(User uploader, MapBotsIngestRequest req) {
@@ -135,14 +137,28 @@ public class GameBotTrackService {
                                     rs.getBoolean(5) ? 1 : 0});
                 },
                 user.getId(), Timestamp.from(from));
+        // Recorder har necha soniyada yuborgan joy bazadagidan (yo'l bilan kechikib keladi) yangiroq bo'lishi mumkin
+        Map<UUID, MapBotsLiveDto.Bot> live = liveService.latest(user.getId());
         List<MapBotsDto.Bot> bots = jdbc.query("""
                         SELECT id, name, last_seen_at, last_x, last_y FROM game_bots
                         WHERE owner_id = ? ORDER BY name NULLS LAST, id""",
                 (rs, i) -> {
                     UUID id = rs.getObject(1, UUID.class);
                     Timestamp seen = rs.getTimestamp(3);
-                    return new MapBotsDto.Bot(id, rs.getString(2), seen == null ? null : seen.toInstant(),
-                            (Integer) rs.getObject(4), (Integer) rs.getObject(5),
+                    Instant seenAt = seen == null ? null : seen.toInstant();
+                    Integer x = (Integer) rs.getObject(4);
+                    Integer y = (Integer) rs.getObject(5);
+                    String name = rs.getString(2);
+                    MapBotsLiveDto.Bot now = live.get(id);
+                    if (now != null && (seenAt == null || now.t() > seenAt.toEpochMilli())) {
+                        seenAt = Instant.ofEpochMilli(now.t());
+                        x = now.x();
+                        y = now.y();
+                        if (name == null) {
+                            name = now.name();
+                        }
+                    }
+                    return new MapBotsDto.Bot(id, name, seenAt, x, y,
                             thin(points.getOrDefault(id, List.of()), MAX_RESPONSE_POINTS));
                 },
                 user.getId());

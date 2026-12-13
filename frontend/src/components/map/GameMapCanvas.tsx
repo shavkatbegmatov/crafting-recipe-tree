@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Maximize, Minus, Plus, ZoomIn } from 'lucide-react'
+import { Maximize, Minimize2, Minus, Plus, Scan, ZoomIn } from 'lucide-react'
 import type { BotTrackPoint, MapOverview } from '../../api/map'
 import { useMapTiles } from '../../hooks/useMap'
 import type { MapChunkCells, MapTile, TileRequest } from '../../hooks/useMap'
@@ -9,10 +9,10 @@ import {
   BACKGROUND, CHUNK, cellKey, codesMask, isExplored, knownCell, overviewColor, paintChunk, rgbCss,
 } from '../../utils/mapCells'
 import type { MapMode } from '../../utils/mapCells'
-import { trackAlpha, trackSegments } from '../../utils/mapBots'
+import { botHeading, formatCoord, isBotLive, trackAlpha, trackSegments } from '../../utils/mapBots'
 import { intlLocale, relativeTime } from '../../utils/market'
 import {
-  DETAIL_SCALE, TILE, fitBounds, fitView, occupiedTiles, screenToWorld, visibleTiles, zoomAt,
+  DETAIL_SCALE, TILE, fitBounds, fitView, occupiedTiles, scaleBar, screenToWorld, visibleTiles, zoomAt,
 } from '../../utils/mapView'
 import type { ChunkBounds, MapView } from '../../utils/mapView'
 import Spinner from '../ui/Spinner'
@@ -52,6 +52,12 @@ interface Props {
   trackTo?: number
   /** Tarix rejimi belgisi — kanvas ustida (chap yuqorida), sahifa joyidan siljimaydi. */
   historyBadge?: ReactNode
+  /** Holat belgisi (real vaqt, kuzatish) — chap yuqorida. */
+  statusBadge?: ReactNode
+  /** Kuzatilayotgan bot: xarita u bilan birga suriladi. */
+  follow?: string | null
+  /** Foydalanuvchi xaritani o'zi surdi — kuzatish to'xtaydi. */
+  onFollowCancel?: () => void
 }
 
 export interface AreaLabel {
@@ -61,33 +67,100 @@ export interface AreaLabel {
 
 const NO_BOTS: readonly CanvasBot[] = []
 const NO_LABELS: readonly AreaLabel[] = []
+const NO_HIGHLIGHT: ReadonlySet<number> = new Set()
 /** Bir xil shaffoflikda chiziladigan yo'l bo'lagi (nuqtalar soni). */
 const TRACK_RUN = 48
-const BOT_RADIUS = 5.5
+const BOT_RADIUS = 6.5
 
 const SPAN = TILE * CHUNK
 const BUTTON_ZOOM = 1.6
 const TILE_CACHE = 64
+/** Bot yangi joyga shuncha vaqtda silliq o'tadi (recorder ~2 s da yuboradi — harakat uzilmaydi). */
+const ANIM_MS = 2000
+/** Bundan uzoq sakrash animatsiyasiz (teleport, boshqa yo'ldosh). */
+const TELEPORT_CELLS = 120
+/** Jonli qatlam kadri: ~30 kadr/s yetarli. */
+const FRAME_MS = 33
+const PULSE_MS = 1600
+/** Kuzatish boshlanganda shundan uzoq bo'lsa — yaqinlashtiriladi. */
+const FOLLOW_SCALE = 6
+const MINI_W = 176
+const MINI_H = 116
+
+interface Anim {
+  from: [number, number]
+  to: [number, number]
+  start: number
+}
+
+function animPos(a: Anim, now: number): [number, number] {
+  const k = Math.min(1, Math.max(0, (now - a.start) / ANIM_MS))
+  return [a.from[0] + (a.to[0] - a.from[0]) * k, a.from[1] + (a.to[1] - a.from[1]) * k]
+}
+
+/** Yulduzli fon: bir marta chiziladigan takrorlanuvchi naqsh (chunk yo'q joylarda ko'rinadi). */
+let starPattern: HTMLCanvasElement | null = null
+function stars(): HTMLCanvasElement | null {
+  if (starPattern || typeof document === 'undefined') return starPattern
+  const c = document.createElement('canvas')
+  c.width = 256
+  c.height = 256
+  const ctx = c.getContext('2d')
+  if (!ctx) return null
+  let seed = 1234567
+  const rnd = () => {
+    seed = (Math.imul(seed, 1103515245) + 12345) >>> 0
+    return seed / 4294967296
+  }
+  for (let i = 0; i < 70; i++) {
+    const b = 90 + rnd() * 140
+    const tint = rnd()
+    ctx.fillStyle = `rgba(${b * (tint > 0.7 ? 0.85 : 1)},${b},${b * (tint < 0.3 ? 0.85 : 1.05)},${0.35 + rnd() * 0.5})`
+    const r = rnd() < 0.12 ? 1.4 : 0.8
+    ctx.beginPath()
+    ctx.arc(rnd() * 256, rnd() * 256, r, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  starPattern = c
+  return c
+}
+
+function pill(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath()
+  if (typeof ctx.roundRect === 'function') {
+    ctx.roundRect(x, y, w, h, r)
+  } else {
+    ctx.rect(x, y, w, h)
+  }
+}
 
 /**
  * O'yin xaritasi kanvasi: uzoqdan — chunk'lar asosiy jins rangida (overview), yaqinlashganda —
- * hujayralar (16×16 chunk'lik tile'lar bilan yuklanadi). Sichqoncha bilan surish, g'ildirak/pinch
- * bilan masshtab, hover'da hujayra ma'lumoti. Ustida — botlar yo'li va oxirgi joyi.
+ * hujayralar relyef bilan (16×16 chunk'lik tile'lar bilan yuklanadi). Sichqoncha bilan surish,
+ * g'ildirak/pinch bilan masshtab, hover'da hujayra ma'lumoti.
+ * <p>
+ * Ikki qatlam: pastkisi — xarita va yo'llar (ko'rinish yoki ma'lumot o'zgarganda chiziladi),
+ * ustkisi — botlar (real vaqtda silliq harakat, "jonli" halqa) va hover; u ~30 kadr/s da faqat
+ * kerak bo'lganda (animatsiya, jonli bot, kuzatish) chiziladi.
  */
 export default function GameMapCanvas({
   overview, mode, highlight, initialView, home, focus, onViewChange, bots = NO_BOTS, trackFrom = 0,
-  areaLabels = NO_LABELS, tileAt, trackTo, historyBadge,
+  areaLabels = NO_LABELS, tileAt, trackTo, historyBadge, statusBadge, follow = null, onFollowCancel,
 }: Props) {
   const { t, i18n } = useTranslation()
   const wrapRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const liveRef = useRef<HTMLCanvasElement>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
   const [view, setView] = useState<MapView | null>(initialView)
   const [hover, setHover] = useState<[number, number] | null>(null)
+  const [full, setFull] = useState(false)
   const pointers = useRef(new Map<number, { x: number; y: number }>())
   const pinchDist = useRef<number | null>(null)
   const moved = useRef(false)
   const tileCanvases = useRef(new Map<string, { sig: string; canvas: HTMLCanvasElement }>())
+  const anims = useRef(new Map<string, Anim>())
+  const history = trackTo != null
 
   useEffect(() => {
     const el = wrapRef.current
@@ -97,6 +170,12 @@ export default function GameMapCanvas({
     })
     ro.observe(el)
     return () => ro.disconnect()
+  }, [])
+
+  useEffect(() => {
+    const on = () => setFull(!!wrapRef.current && document.fullscreenElement === wrapRef.current)
+    document.addEventListener('fullscreenchange', on)
+    return () => document.removeEventListener('fullscreenchange', on)
   }, [])
 
   // Birinchi marta — asosiy hudud ekranga sig'sin
@@ -121,7 +200,7 @@ export default function GameMapCanvas({
 
   // G'ildirak: React'ning onWheel passiv — sahifa aylanmasligi uchun o'zimiz ulaymiz
   useEffect(() => {
-    const el = canvasRef.current
+    const el = liveRef.current
     if (!el) return
     const onWheel = (e: WheelEvent) => {
       e.preventDefault()
@@ -132,6 +211,38 @@ export default function GameMapCanvas({
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)
   }, [])
+
+  // Bot yangi joyga sakramasdan, silliq o'tadi (tarix rejimida — darhol)
+  useEffect(() => {
+    const now = performance.now()
+    const seen = new Set<string>()
+    for (const b of bots) {
+      if (!b.pos) continue
+      seen.add(b.id)
+      const to: [number, number] = [b.pos[0], b.pos[1]]
+      const a = anims.current.get(b.id)
+      if (!a || history) {
+        anims.current.set(b.id, { from: to, to, start: 0 })
+        continue
+      }
+      if (a.to[0] === to[0] && a.to[1] === to[1]) continue
+      const cur = animPos(a, now)
+      const far = Math.max(Math.abs(cur[0] - to[0]), Math.abs(cur[1] - to[1])) > TELEPORT_CELLS
+      anims.current.set(b.id, { from: far ? to : cur, to, start: now })
+    }
+    for (const id of [...anims.current.keys()]) if (!seen.has(id)) anims.current.delete(id)
+  }, [bots, history])
+
+  // Kuzatish boshlanganda — botga o'tib, kerak bo'lsa yaqinlashtirish
+  useEffect(() => {
+    if (!follow) return
+    const b = bots.find((x) => x.id === follow)
+    if (!b?.pos) return
+    const [x, y] = b.pos
+    setView((v) => (v ? { x: x + 0.5, y: y + 0.5, s: Math.max(v.s, FOLLOW_SCALE) } : v))
+    // faqat kuzatish yoqilganda
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [follow])
 
   const overviewIndex = useMemo(() => {
     const m = new Map<string, MapOverview['chunks'][number]>()
@@ -160,7 +271,18 @@ export default function GameMapCanvas({
 
   const hlKey = [...highlight].sort((a, b) => a - b).join(',')
 
-  // Chizish
+  /**
+   * Jonli bot yo'lining oxirgi nuqtasi (bot hozir boradigan joy) pastki qatlamda chizilmaydi —
+   * uni ustki qatlam bot belgisi bilan birga silliq "cho'zadi".
+   */
+  const trimLive = (b: CanvasBot, now: number): BotTrackPoint[] => {
+    const last = b.points[b.points.length - 1]
+    if (history || !b.pos || !last || last[1] !== b.pos[0] || last[2] !== b.pos[1]) return b.points
+    if (!isBotLive(b.lastSeenAt, now) || last[3] === 1) return b.points
+    return b.points.slice(0, -1)
+  }
+
+  // Pastki qatlam: xarita, to'r, hudud nomlari, yo'llar
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas || !view || size.w === 0 || size.h === 0) return
@@ -180,9 +302,25 @@ export default function GameMapCanvas({
       const { s } = view
       const left = view.x - size.w / 2 / s
       const top = view.y - size.h / 2 / s
+
+      // Yulduzlar — sekin parallaks bilan (xarita ostida "chuqurlik")
+      const st = stars()
+      if (st) {
+        const pattern = ctx.createPattern(st, 'repeat')
+        if (pattern) {
+          const ox = ((left * s * 0.12) % 256 + 256) % 256
+          const oy = ((top * s * 0.12) % 256 + 256) % 256
+          ctx.save()
+          ctx.translate(-ox, -oy)
+          ctx.fillStyle = pattern
+          ctx.fillRect(ox, oy, size.w, size.h)
+          ctx.restore()
+        }
+      }
+
       const sx = (wx: number) => Math.floor((wx - left) * s)
       const sy = (wy: number) => Math.floor((wy - top) * s)
-      const opts = { mode, highlight }
+      const opts = { mode, highlight, relief: true }
       const hlMask = codesMask(highlight)
 
       for (const c of overview.chunks) {
@@ -265,7 +403,7 @@ export default function GameMapCanvas({
         ctx.lineCap = 'round'
         for (const b of bots) {
           const runs: { path: Path2D; alpha: number }[] = []
-          for (const seg of trackSegments(b.points)) {
+          for (const seg of trackSegments(trimLive(b, Date.now()))) {
             for (let i = 0; i < seg.length - 1; i += TRACK_RUN) {
               const end = Math.min(seg.length - 1, i + TRACK_RUN)
               const path = new Path2D()
@@ -289,42 +427,109 @@ export default function GameMapCanvas({
           }
           ctx.globalAlpha = 1
         }
-        ctx.font = '600 11px system-ui, sans-serif'
-        ctx.textBaseline = 'middle'
-        for (const b of bots) {
-          if (!b.pos) continue
-          const x = px(b.pos[0])
-          const y = py(b.pos[1])
-          if (x < -80 || y < -20 || x > size.w + 20 || y > size.h + 20) continue
-          ctx.beginPath()
-          ctx.arc(x, y, BOT_RADIUS, 0, Math.PI * 2)
-          ctx.fillStyle = b.color
-          ctx.fill()
-          ctx.lineWidth = 2
-          ctx.strokeStyle = '#000'
-          ctx.stroke()
-          ctx.lineWidth = 3
-          ctx.strokeStyle = 'rgba(0,0,0,0.85)'
-          ctx.strokeText(b.label, x + BOT_RADIUS + 4, y)
-          ctx.fillStyle = '#fff'
-          ctx.fillText(b.label, x + BOT_RADIUS + 4, y)
-        }
       }
+    })
+    return () => cancelAnimationFrame(frame)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, size, overview.chunks, mode, hlKey, tilesSig, detail, bots, trackFrom, trackTo, areaLabels])
+
+  // Ustki qatlam: botlar (silliq harakat, jonli halqa, yo'nalish), yo'lning jonli uchi va hover
+  useEffect(() => {
+    const canvas = liveRef.current
+    if (!canvas || !view || size.w === 0 || size.h === 0) return
+    let raf = 0
+    let last = -Infinity
+
+    const draw = (tNow: number): boolean => {
+      const dpr = window.devicePixelRatio || 1
+      const W = Math.round(size.w * dpr)
+      const H = Math.round(size.h * dpr)
+      if (canvas.width !== W) canvas.width = W
+      if (canvas.height !== H) canvas.height = H
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return false
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      ctx.clearRect(0, 0, size.w, size.h)
+      const { s } = view
+      const left = view.x - size.w / 2 / s
+      const top = view.y - size.h / 2 / s
+      const px = (wx: number) => (wx + 0.5 - left) * s
+      const py = (wy: number) => (wy + 0.5 - top) * s
+      const wall = Date.now()
+      let busy = false
 
       if (hover) {
         const [hx, hy] = hover
         ctx.strokeStyle = 'rgba(255,255,255,0.85)'
         ctx.lineWidth = 1
         const cs = Math.max(s, 3)
-        ctx.strokeRect(sx(hx) - 0.5, sy(hy) - 0.5, cs + 1, cs + 1)
+        ctx.strokeRect(Math.floor((hx - left) * s) - 0.5, Math.floor((hy - top) * s) - 0.5, cs + 1, cs + 1)
       }
-    })
-    return () => cancelAnimationFrame(frame)
+
+      const lw = Math.min(3.5, Math.max(1.5, s * 0.35))
+      const pulse = (tNow % PULSE_MS) / PULSE_MS
+      for (const b of bots) {
+        if (!b.pos) continue
+        const a = anims.current.get(b.id)
+        const [wx, wy] = a ? animPos(a, tNow) : b.pos
+        if (a && tNow - a.start < ANIM_MS) busy = true
+        const x = px(wx)
+        const y = py(wy)
+        const live = !history && isBotLive(b.lastSeenAt, wall)
+
+        // yo'lning jonli uchi: oxirgi chizilgan nuqtadan bot belgisigacha
+        const trimmed = trimLive(b, wall)
+        if (trimmed !== b.points && trimmed.length > 0) {
+          const p = trimmed[trimmed.length - 1]
+          ctx.lineCap = 'round'
+          ctx.strokeStyle = 'rgba(0,0,0,0.75)'
+          ctx.lineWidth = lw + 2
+          ctx.beginPath()
+          ctx.moveTo(px(p[1]), py(p[2]))
+          ctx.lineTo(x, y)
+          ctx.stroke()
+          ctx.strokeStyle = b.color
+          ctx.lineWidth = lw
+          ctx.stroke()
+        }
+
+        if (x < -160 || y < -30 || x > size.w + 30 || y > size.h + 30) continue
+        if (live) busy = true
+        drawBot(ctx, x, y, b, botHeading(b.points, b.pos), live, b.id === follow, pulse)
+      }
+
+      // Kuzatish: xarita bot bilan birga suriladi
+      if (follow) {
+        const a = anims.current.get(follow)
+        if (a) {
+          const [fx, fy] = animPos(a, tNow)
+          if (Math.abs(fx + 0.5 - view.x) * s > 0.5 || Math.abs(fy + 0.5 - view.y) * s > 0.5) {
+            setView((v) => (v ? { ...v, x: fx + 0.5, y: fy + 0.5 } : v))
+          }
+          if (tNow - a.start < ANIM_MS) busy = true
+        }
+      }
+      return busy
+    }
+
+    const loop = (tNow: number) => {
+      raf = 0
+      let busy = true
+      if (tNow - last >= FRAME_MS) {
+        last = tNow
+        busy = draw(tNow)
+      }
+      if (busy) raf = requestAnimationFrame(loop)
+    }
+    raf = requestAnimationFrame(loop)
+    return () => {
+      if (raf) cancelAnimationFrame(raf)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, size, overview.chunks, mode, hlKey, tilesSig, detail, hover, bots, trackFrom, trackTo, areaLabels])
+  }, [view, size, bots, hover, follow, history])
 
   const local = (e: ReactPointerEvent) => {
-    const r = canvasRef.current!.getBoundingClientRect()
+    const r = liveRef.current!.getBoundingClientRect()
     return { x: e.clientX - r.left, y: e.clientY - r.top }
   }
 
@@ -346,7 +551,10 @@ export default function GameMapCanvas({
     const prev = pointers.current.get(e.pointerId)
     if (prev) {
       pointers.current.set(e.pointerId, p)
-      if (Math.abs(p.x - prev.x) + Math.abs(p.y - prev.y) > 0) moved.current = true
+      if (Math.abs(p.x - prev.x) + Math.abs(p.y - prev.y) > 0) {
+        if (!moved.current && follow) onFollowCancel?.()
+        moved.current = true
+      }
       if (pointers.current.size === 1) {
         setView((v) => v && { ...v, x: v.x - (p.x - prev.x) / v.s, y: v.y - (p.y - prev.y) / v.s })
       } else if (pointers.current.size === 2) {
@@ -373,15 +581,28 @@ export default function GameMapCanvas({
     setView((v) => v && zoomAt(v, factor, size.w / 2, size.h / 2, size.w, size.h))
 
   const fit = () => {
+    onFollowCancel?.()
     const f = fitView(overview.chunks, size.w, size.h)
     if (f) setView(f)
+  }
+
+  const toggleFull = () => {
+    const el = wrapRef.current
+    if (!el) return
+    if (document.fullscreenElement) void document.exitFullscreen?.()
+    else void el.requestFullscreen?.().catch(() => {})
+  }
+
+  const jump = (wx: number, wy: number) => {
+    onFollowCancel?.()
+    setView((v) => v && { ...v, x: wx, y: wy })
   }
 
   // Hover ma'lumoti: bot belgisi ustida — bot, aks holda hujayra
   let info: { title: string; sub: string | null } | null = null
   const nearBot = hover && view
     ? bots.find((b) => b.pos && Math.max(Math.abs(b.pos[0] - hover[0]), Math.abs(b.pos[1] - hover[1]))
-      <= Math.max(0, (BOT_RADIUS + 2) / view.s))
+      <= Math.max(0, (BOT_RADIUS + 3) / view.s))
     : undefined
   if (nearBot) {
     info = {
@@ -415,17 +636,20 @@ export default function GameMapCanvas({
   }
 
   const btn = `w-8 h-8 flex items-center justify-center rounded-md bg-dark-card/90 border border-dark-border
-    text-skin-muted hover:text-dark-gold hover:border-dark-border-hover transition-colors`
+    text-skin-muted hover:text-dark-gold hover:border-dark-border-hover transition-colors shadow-panel`
+  const bar = view ? scaleBar(view.s) : null
 
   return (
     <div
       ref={wrapRef}
-      className={`relative h-[66vh] min-h-[420px] rounded-xl overflow-hidden border ${
-        historyBadge ? 'border-amber-500/50' : 'border-dark-border'
-      }`}
+      className={`relative overflow-hidden bg-[#0b0b10] ${
+        // sarlavha va rejim tugmalari (~15rem) bilan bir ekranga sig'adi
+        full ? 'h-screen w-screen' : 'h-[calc(100dvh-15rem)] min-h-[460px] rounded-xl border'
+      } ${historyBadge ? 'border-amber-500/50' : 'border-dark-border'}`}
     >
+      <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" aria-hidden="true" />
       <canvas
-        ref={canvasRef}
+        ref={liveRef}
         className="absolute inset-0 w-full h-full touch-none cursor-grab active:cursor-grabbing"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -448,11 +672,17 @@ export default function GameMapCanvas({
           <Minus size={15} />
         </button>
         <button type="button" className={btn} onClick={fit} title={t('map.fit')} aria-label={t('map.fit')}>
-          <Maximize size={14} />
+          <Scan size={14} />
+        </button>
+        <button type="button" className={btn} onClick={toggleFull}
+          title={t(full ? 'map.exitFullscreen' : 'map.fullscreen')}
+          aria-label={t(full ? 'map.exitFullscreen' : 'map.fullscreen')}>
+          {full ? <Minimize2 size={14} /> : <Maximize size={14} />}
         </button>
       </div>
 
       <div className="absolute top-2 left-2 right-12 flex flex-wrap items-center gap-2 pointer-events-none">
+        {statusBadge}
         {historyBadge}
         {!detail && view && (
           <span className="flex items-center gap-1.5 text-[11px] px-2 py-1 rounded-md bg-dark-card/85
@@ -469,13 +699,194 @@ export default function GameMapCanvas({
       </div>
 
       {hover && info && (
-        <div className="absolute bottom-2 left-2 max-w-[calc(100%-1rem)] text-xs px-2.5 py-1.5 rounded-md
-          bg-dark-card/90 border border-dark-border pointer-events-none space-y-0.5">
-          <div className="font-mono text-[11px] text-skin-muted">X {hover[0]} · Y {hover[1]}</div>
+        <div className="absolute bottom-2 left-2 max-w-[calc(100%-13rem)] text-xs px-2.5 py-1.5 rounded-md
+          bg-dark-card/90 border border-dark-border pointer-events-none space-y-0.5 shadow-panel">
+          <div className="font-mono text-[11px] text-dark-gold/90 tabular-nums">{formatCoord(hover[0], hover[1])}</div>
           <div className="text-skin-base">{info.title}</div>
           {info.sub && <div className="text-[11px] text-skin-dark">{info.sub}</div>}
         </div>
       )}
+
+      <div className="absolute bottom-2 right-2 flex flex-col items-end gap-1.5 pointer-events-none">
+        {bar && (
+          <div className="flex flex-col items-end text-[10px] text-skin-muted tabular-nums" data-testid="map-scale">
+            <span className="px-1">{t('map.scaleCells', { n: bar.n.toLocaleString(intlLocale(i18n.language)) })}</span>
+            <span
+              className="h-1.5 border-x border-b border-skin-muted/80"
+              style={{ width: Math.round(bar.px) }}
+              aria-hidden="true"
+            />
+          </div>
+        )}
+        {view && (
+          <MiniMap
+            chunks={overview.chunks}
+            mode={mode}
+            view={view}
+            size={size}
+            bots={bots}
+            onJump={jump}
+            title={t('map.minimap')}
+          />
+        )}
+      </div>
     </div>
+  )
+}
+
+/** Bot belgisi: jonli halqa, yo'nalish strelkasi, tana va nom yorlig'i. */
+function drawBot(
+  ctx: CanvasRenderingContext2D, x: number, y: number, b: CanvasBot, heading: number | null,
+  live: boolean, followed: boolean, pulse: number,
+) {
+  if (live) {
+    ctx.beginPath()
+    ctx.arc(x, y, BOT_RADIUS + 2 + pulse * 14, 0, Math.PI * 2)
+    ctx.strokeStyle = b.color
+    ctx.globalAlpha = 0.6 * (1 - pulse)
+    ctx.lineWidth = 2
+    ctx.stroke()
+    ctx.globalAlpha = 1
+  }
+  if (heading != null) {
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(heading)
+    ctx.beginPath()
+    ctx.moveTo(BOT_RADIUS + 8, 0)
+    ctx.lineTo(BOT_RADIUS + 1.5, -5)
+    ctx.lineTo(BOT_RADIUS + 1.5, 5)
+    ctx.closePath()
+    ctx.lineWidth = 2
+    ctx.strokeStyle = '#0b0b10'
+    ctx.stroke()
+    ctx.fillStyle = b.color
+    ctx.fill()
+    ctx.restore()
+  }
+  ctx.beginPath()
+  ctx.arc(x, y, BOT_RADIUS, 0, Math.PI * 2)
+  ctx.fillStyle = b.color
+  ctx.globalAlpha = live ? 1 : 0.75
+  ctx.fill()
+  ctx.globalAlpha = 1
+  ctx.lineWidth = 2.5
+  ctx.strokeStyle = followed ? '#e8c878' : '#0b0b10'
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.arc(x, y, 2.2, 0, Math.PI * 2)
+  ctx.fillStyle = '#0b0b10'
+  ctx.fill()
+
+  ctx.font = '600 11px system-ui, sans-serif'
+  ctx.textBaseline = 'middle'
+  const tw = ctx.measureText(b.label).width
+  const lx = x + BOT_RADIUS + 9
+  const pad = live ? 17 : 7
+  pill(ctx, lx, y - 9, tw + pad + 7, 18, 5)
+  ctx.fillStyle = 'rgba(11,11,16,0.86)'
+  ctx.fill()
+  ctx.lineWidth = 1
+  ctx.strokeStyle = followed ? 'rgba(232,200,120,0.9)' : 'rgba(255,255,255,0.16)'
+  ctx.stroke()
+  if (live) {
+    ctx.beginPath()
+    ctx.arc(lx + 8.5, y, 3, 0, Math.PI * 2)
+    ctx.fillStyle = '#34d399'
+    ctx.fill()
+  }
+  ctx.fillStyle = live ? '#ffffff' : 'rgba(255,255,255,0.7)'
+  ctx.fillText(b.label, lx + pad, y + 0.5)
+}
+
+/** Mini-xarita: butun xarita kichik ko'rinishda, ekrandagi qism ramkada; bosilsa — o'sha joyga. */
+function MiniMap({ chunks, mode, view, size, bots, onJump, title }: {
+  chunks: MapOverview['chunks']
+  mode: MapMode
+  view: MapView
+  size: { w: number; h: number }
+  bots: readonly CanvasBot[]
+  onJump: (wx: number, wy: number) => void
+  title: string
+}) {
+  const ref = useRef<HTMLCanvasElement>(null)
+
+  // Xaritaning o'zi bir marta (chunk'lar yoki rejim o'zgarganda) chiziladi
+  const base = useMemo(() => {
+    if (chunks.length === 0 || typeof document === 'undefined') return null
+    let x0 = Infinity
+    let y0 = Infinity
+    let x1 = -Infinity
+    let y1 = -Infinity
+    for (const c of chunks) {
+      if (c[0] < x0) x0 = c[0]
+      if (c[1] < y0) y0 = c[1]
+      if (c[0] > x1) x1 = c[0]
+      if (c[1] > y1) y1 = c[1]
+    }
+    const pad = 4
+    const k = Math.min((MINI_W - pad * 2) / ((x1 - x0 + 1) * CHUNK), (MINI_H - pad * 2) / ((y1 - y0 + 1) * CHUNK))
+    const ox = (MINI_W - (x1 - x0 + 1) * CHUNK * k) / 2
+    const oy = (MINI_H - (y1 - y0 + 1) * CHUNK * k) / 2
+    const canvas = document.createElement('canvas')
+    canvas.width = MINI_W
+    canvas.height = MINI_H
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return null
+    const opts = { mode, highlight: NO_HIGHLIGHT }
+    const cs = Math.max(1, CHUNK * k)
+    for (const c of chunks) {
+      ctx.fillStyle = rgbCss(overviewColor(c[2], c[3], c[4], opts, 0))
+      ctx.fillRect(ox + (c[0] - x0) * CHUNK * k, oy + (c[1] - y0) * CHUNK * k, cs, cs)
+    }
+    return { canvas, wx0: x0 * CHUNK, wy0: y0 * CHUNK, k, ox, oy }
+  }, [chunks, mode])
+
+  useEffect(() => {
+    const c = ref.current
+    if (!c || !base) return
+    const dpr = window.devicePixelRatio || 1
+    c.width = MINI_W * dpr
+    c.height = MINI_H * dpr
+    const ctx = c.getContext('2d')
+    if (!ctx) return
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    ctx.clearRect(0, 0, MINI_W, MINI_H)
+    ctx.imageSmoothingEnabled = false
+    ctx.drawImage(base.canvas, 0, 0)
+    const mx = (wx: number) => base.ox + (wx - base.wx0) * base.k
+    const my = (wy: number) => base.oy + (wy - base.wy0) * base.k
+    for (const b of bots) {
+      if (!b.pos) continue
+      ctx.beginPath()
+      ctx.arc(mx(b.pos[0]), my(b.pos[1]), 2.2, 0, Math.PI * 2)
+      ctx.fillStyle = b.color
+      ctx.fill()
+    }
+    const w = Math.max(4, (size.w / view.s) * base.k)
+    const h = Math.max(4, (size.h / view.s) * base.k)
+    ctx.strokeStyle = 'rgba(232,200,120,0.95)'
+    ctx.lineWidth = 1.25
+    ctx.strokeRect(mx(view.x) - w / 2, my(view.y) - h / 2, w, h)
+  }, [base, view, size, bots])
+
+  if (!base) return null
+  return (
+    <canvas
+      ref={ref}
+      title={title}
+      aria-label={title}
+      data-testid="map-minimap"
+      className="hidden sm:block pointer-events-auto cursor-pointer rounded-md border border-dark-border
+        bg-[#0b0b10]/90 shadow-panel"
+      style={{ width: MINI_W, height: MINI_H }}
+      onClick={(e) => {
+        const r = e.currentTarget.getBoundingClientRect()
+        onJump(
+          base.wx0 + (e.clientX - r.left - base.ox) / base.k,
+          base.wy0 + (e.clientY - r.top - base.oy) / base.k,
+        )
+      }}
+    />
   )
 }

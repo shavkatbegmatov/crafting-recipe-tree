@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Bot as BotIcon, History, LocateFixed, LogIn, Map as MapIcon, Radio, X } from 'lucide-react'
+import {
+  ArrowLeft, Bot as BotIcon, History, LocateFixed, LogIn, Map as MapIcon, Navigation, Radio, X,
+} from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useContentWidth } from '../hooks/useContentWidth'
 import { useGoBack } from '../hooks/useGoBack'
+import { useLiveBots } from '../hooks/useLiveBots'
 import { useMapBots, useMapHistory, useMapOverview } from '../hooks/useMap'
+import { useNow } from '../hooks/useNow'
 import { useThrottledValue } from '../hooks/useThrottledValue'
 import GameMapCanvas from '../components/map/GameMapCanvas'
 import type { CanvasBot } from '../components/map/GameMapCanvas'
@@ -17,7 +21,8 @@ import Spinner from '../components/ui/Spinner'
 import { CELL_GROUPS, CHUNK, SPACE_COLOR, codesMask, isSpace, rgbCss } from '../utils/mapCells'
 import type { MapMode } from '../utils/mapCells'
 import {
-  BOT_PERIODS, DEFAULT_BOT_PERIOD, botColor, botFocus, botLabel, botPosition, parseBotPeriod,
+  BOT_PERIODS, DEFAULT_BOT_PERIOD, botColor, botFocus, botLabel, botPosition, formatCoord, isBotLive,
+  parseBotPeriod, withLive,
 } from '../utils/mapBots'
 import { mapClusters, parseView } from '../utils/mapView'
 import { mapAreas, satelliteAtCell, satelliteName, withUnexplored } from '../utils/mapSatellites'
@@ -41,7 +46,11 @@ export default function MapPage() {
   const overview = useMapOverview(!!user)
   const period = parseBotPeriod(params.get('bh'))
   const botsQuery = useMapBots(period, !!user)
+  const live = useLiveBots(!!user)
+  // "jonli" belgisi o'z vaqtida o'chsin (xabar kelmasa ham)
+  const now = useNow(10_000)
   const [hiddenBots, setHiddenBots] = useState<ReadonlySet<string>>(new Set())
+  const [follow, setFollow] = useState<string | null>(null)
 
   const mode: MapMode = params.get('mode') === 'explored' ? 'explored' : 'geology'
   const hlParam = params.get('hl') ?? ''
@@ -88,12 +97,17 @@ export default function MapPage() {
     return p
   }, { replace: true })
 
-  const toggleBot = (id: string) => setHiddenBots((prev) => {
-    const next = new Set(prev)
-    if (next.has(id)) next.delete(id)
-    else next.add(id)
-    return next
-  })
+  const toggleBot = (id: string) => {
+    // yashirilgan botni kuzatib bo'lmaydi
+    if (!hiddenBots.has(id) && follow === id) setFollow(null)
+    setHiddenBots((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+  const stopFollow = useCallback(() => setFollow(null), [])
 
   // --- Vaqt mashinasi: ?t=<unix ms> — xarita va botlar o'sha paytdagidek (davr — botlar davri) ---
   const historyQuery = useMapHistory(period, !!user)
@@ -173,15 +187,33 @@ export default function MapPage() {
   )
 
   const botsData = botsQuery.data
-  // rang ro'yxatdagi o'ringa bog'liq — yashirilganlar boshqalarini qayta bo'yamaydi
-  const allBots: CanvasBot[] = useMemo(() => (botsData?.bots ?? []).map((b, i) => ({
-    id: b.id,
-    label: botLabel(b),
-    color: botColor(i),
-    points: b.points,
-    pos: botPosition(b),
-    lastSeenAt: b.lastSeenAt,
-  })), [botsData])
+  // rang ro'yxatdagi o'ringa bog'liq — yashirilganlar boshqalarini qayta bo'yamaydi.
+  // Jonli joy (WebSocket) bazadagidan yangi bo'lsa — undan; bazada hali yo'q bot oxiriga qo'shiladi.
+  const allBots: CanvasBot[] = useMemo(() => {
+    const list = botsData?.bots ?? []
+    const known = new Set(list.map((b) => b.id))
+    const fresh = [...live.bots.entries()].filter(([id]) => !known.has(id))
+    return [
+      ...list.map((b, i) => withLive({
+        id: b.id,
+        label: botLabel(b),
+        color: botColor(i),
+        points: b.points,
+        pos: botPosition(b),
+        lastSeenAt: b.lastSeenAt,
+      }, live.bots.get(b.id))),
+      ...fresh.map(([id, l], i) => ({
+        id,
+        label: botLabel({ id, name: l.name }),
+        color: botColor(list.length + i),
+        points: l.trail,
+        pos: [l.x, l.y] as [number, number],
+        lastSeenAt: new Date(l.t).toISOString(),
+      })),
+    ]
+  }, [botsData, live.bots])
+  const liveCount = allBots.filter((b) => !hiddenBots.has(b.id) && isBotLive(b.lastSeenAt, now)).length
+  const followed = follow ? allBots.find((b) => b.id === follow) ?? null : null
   const visibleBots = useMemo(() => allBots.filter((b) => !hiddenBots.has(b.id)), [allBots, hiddenBots])
   const shownBots = useMemo(() => (at == null ? visibleBots : visibleBots.map((b) => {
     const s = botAt(b.points, at, { at: b.lastSeenAt ? Date.parse(b.lastSeenAt) : null, pos: b.pos })
@@ -352,6 +384,40 @@ export default function MapPage() {
                     </button>
                   </div>
                 )}
+                statusBadge={time == null && (liveCount > 0 || followed) && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {liveCount > 0 && (
+                      <span
+                        className="flex items-center gap-1.5 rounded-md border border-emerald-500/40 bg-[#0d1f18]/90
+                          px-2 py-1 text-[11px] text-emerald-200 shadow-panel"
+                        title={t('map.liveHint')}
+                        data-testid="map-live-badge"
+                      >
+                        <span className="relative flex w-2 h-2" aria-hidden="true">
+                          <span className="absolute inline-flex w-full h-full rounded-full bg-emerald-400 opacity-75 animate-ping" />
+                          <span className="relative inline-flex w-2 h-2 rounded-full bg-emerald-400" />
+                        </span>
+                        {t('map.live', { count: liveCount })}
+                      </span>
+                    )}
+                    {followed && (
+                      <span className="pointer-events-auto flex items-center gap-1.5 rounded-md border border-dark-gold/40
+                        bg-dark-card/90 px-2 py-1 text-[11px] text-dark-gold shadow-panel">
+                        <Navigation size={11} aria-hidden="true" />
+                        {t('map.following', { name: followed.label })}
+                        <button
+                          type="button"
+                          onClick={stopFollow}
+                          title={t('map.botUnfollow')}
+                          aria-label={t('map.botUnfollow')}
+                          className="rounded p-px hover:bg-dark-gold/15 transition-colors"
+                        >
+                          <X size={11} />
+                        </button>
+                      </span>
+                    )}
+                  </div>
+                )}
                 overview={shown}
                 mode={mode}
                 highlight={highlight}
@@ -364,6 +430,8 @@ export default function MapPage() {
                 trackTo={at ?? undefined}
                 tileAt={tileAt}
                 areaLabels={areaLabels}
+                follow={time == null ? follow : null}
+                onFollowCancel={stopFollow}
               />
               <MapTimeline
                 index={index}
@@ -414,9 +482,11 @@ export default function MapPage() {
                     <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-0.5">
                       {allBots.map((b) => {
                         const shown = !hiddenBots.has(b.id)
+                        const isLive = isBotLive(b.lastSeenAt, now)
                         const seen = b.lastSeenAt
                           ? relativeTime(b.lastSeenAt, intlLocale(i18n.language))
                           : null
+                        const following = follow === b.id
                         const sat = b.pos ? satelliteAtCell(b.pos[0], b.pos[1]) : null
                         const where = sat ? satelliteName(sat, lang) : null
                         return (
@@ -439,7 +509,15 @@ export default function MapPage() {
                                 {b.label}
                                 {where && <span className="text-skin-dark"> · {where}</span>}
                               </span>
-                              {seen && (
+                              {isLive ? (
+                                <span
+                                  className="flex items-center gap-1 text-[10px] text-emerald-300 shrink-0"
+                                  title={t('map.botLastSeen', { time: seen })}
+                                >
+                                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
+                                  {t('map.botLiveNow')}
+                                </span>
+                              ) : seen && (
                                 <span
                                   className="text-[10px] text-skin-dark truncate max-w-[45%]"
                                   title={t('map.botLastSeen', { time: seen })}
@@ -458,6 +536,22 @@ export default function MapPage() {
                                   transition-colors"
                               >
                                 <LocateFixed size={12} />
+                              </button>
+                            )}
+                            {b.pos && shown && time == null && (
+                              <button
+                                type="button"
+                                onClick={() => setFollow(following ? null : b.id)}
+                                aria-pressed={following}
+                                title={t(following ? 'map.botUnfollow' : 'map.botFollow')}
+                                aria-label={`${t(following ? 'map.botUnfollow' : 'map.botFollow')}: ${b.label}`}
+                                className={`p-1 rounded-md transition-colors ${
+                                  following
+                                    ? 'bg-dark-gold/20 text-dark-gold'
+                                    : 'text-dark-gold/80 hover:text-dark-gold hover:bg-dark-hover/60'
+                                }`}
+                              >
+                                <Navigation size={12} />
                               </button>
                             )}
                           </li>
@@ -516,8 +610,7 @@ export default function MapPage() {
                   <ul className="flex flex-wrap lg:flex-col gap-0.5">
                     {areas.map((c) => {
                       const s = c.satellite
-                      const where = `X ${Math.round(((c.x0 + c.x1 + 1) / 2) * CHUNK)} · Y ${
-                        Math.round(((c.y0 + c.y1 + 1) / 2) * CHUNK)}`
+                      const where = formatCoord(((c.x0 + c.x1 + 1) / 2) * CHUNK, ((c.y0 + c.y1 + 1) / 2) * CHUNK)
                       const title = [
                         c.count > 0 ? where : t('map.satelliteUnexplored'),
                         s?.gravity != null ? t('mining.gravity', { value: s.gravity }) : null,
