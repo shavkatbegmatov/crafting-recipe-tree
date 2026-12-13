@@ -45,25 +45,36 @@ const STATS = [
   { baseId: 'transit', from: '', hours: 168, snapshots: 20, items: [stat('CarbonMass', null, 100)] },
 ]
 
+// Hab narxlari necha soat oldin olingani (sukut — hozir); test o'zgartiradi, afterEach tozalaydi
+const AGE_HOURS: Record<string, number> = {}
+
 vi.mock('../hooks/useMarket', () => ({
   useMarketHubs: () => ({
     bases: { data: HUBS, isLoading: false, isError: false, isSuccess: true },
-    hubs: HUBS.map((h) => ({ ...h, capturedAt: new Date().toISOString(), items: BOOKS[h.id] })),
+    hubs: HUBS.map((h) => ({
+      ...h,
+      capturedAt: new Date(Date.now() - (AGE_HOURS[h.id] ?? 0) * 3600_000).toISOString(),
+      items: BOOKS[h.id],
+    })),
     loading: false,
     someFailed: false,
   }),
   useMarketStats: () => ({ data: STATS, isLoading: false, isError: false }),
 }))
 
+const storage = (baseId: string, baseName: string, amountKg: number) => ({
+  baseId,
+  baseName,
+  home: baseId === 'mareks',
+  capturedAt: new Date().toISOString(),
+  items: [{ code: 'CarbonMass', amountKg, pieces: false, itemId: null, name: null, nameUz: null, nameEn: null, nameUzCyr: null, imageUrl: null }],
+})
+// Bozor narxi olinmagan bazalardagi omborlar (sukut — yo'q)
+const EXTRA_STORAGES: ReturnType<typeof storage>[] = []
+
 vi.mock('../hooks/useGameStorage', () => ({
   useGameStorage: () => ({
-    data: [{
-      baseId: 'mareks',
-      baseName: 'Mareks',
-      home: true,
-      capturedAt: new Date().toISOString(),
-      items: [{ code: 'CarbonMass', amountKg: 600, pieces: false, itemId: null, name: null, nameUz: null, nameEn: null, nameUzCyr: null, imageUrl: null }],
-    }],
+    data: [storage('mareks', 'Mareks', 600), ...EXTRA_STORAGES],
     isLoading: false,
   }),
 }))
@@ -81,6 +92,8 @@ beforeEach(async () => {
 afterEach(() => {
   act(() => root.unmount())
   host.remove()
+  for (const k of Object.keys(AGE_HOURS)) delete AGE_HOURS[k]
+  EXTRA_STORAGES.length = 0
 })
 
 const render = (url = '/trade') =>
@@ -130,6 +143,24 @@ describe('TradePage', () => {
     expect(rows()).toEqual(['No profitable routes found'])
   })
 
+  it('faqat yangilari: narxi eski tranzitga yo\'l chiqmaydi, URL bilan', () => {
+    AGE_HOURS.transit = 7 * 24
+    render('/trade?to=transit')
+    expect(rows()[0]).toContain('Transit')
+    expect(text()).toContain('Profitable routes: 1')
+    act(() => button('Fresh only').click())
+    expect(rows()).toEqual(['No profitable routes found'])
+    expect(text()).toContain('Profitable routes: 0')
+    // Eski hab tanlovdan ham chiqadi, "Куда" filtri qo'llanmaydi
+    const selects = [...host.querySelectorAll('select')]
+    expect(selects.every((s) => ![...s.options].some((o) => o.value === 'transit'))).toBe(true)
+    expect(selects[1].value).toBe('')
+    // O'chirilsa "Куда" (URL'da qolgan) qaytadi
+    act(() => button('Fresh only').click())
+    expect(rows()[0]).toContain('Transit')
+    expect(selects[1].value).toBe('transit')
+  })
+
   it('omborimdagilar: tranzitda joyida sotishdan qancha ortiq', () => {
     render()
     act(() => button('My storage').click())
@@ -143,6 +174,17 @@ describe('TradePage', () => {
     act(() => host.querySelector<HTMLButtonElement>('tbody button[aria-expanded]')!.click())
     expect(text()).toContain('Mareks · here')
     expect(text()).toContain(`${fmt(revenue)}`.replace('+', ''))
+    expect(text()).not.toContain('no local prices')
+  })
+
+  it('omborimdagilar: bozori olinmagan bazadagi ombor alohida sanaladi va yashirilmaydi', () => {
+    EXTRA_STORAGES.push(storage('valetudo', 'Valetudo Deep', 50))
+    render('/trade?mode=storage')
+    expect(text()).toContain('Sellable items: 2 · pricier elsewhere: 1 · no local prices: 1')
+    // "Faqat qimmatroq joylar" yoqilgan (sukut), lekin bu item ham ko'rinadi — oxirida
+    const all = rows()
+    expect(all).toHaveLength(2)
+    expect(all[1]).toContain('Valetudo Deep')
   })
 
   it('hablarni solishtirish: xulosa va narx matritsasi', () => {

@@ -22,7 +22,7 @@ import {
   formatKg, formatPrice, formatSigned, formatSignedPct, humanizeCode, intlLocale, relativeTime,
 } from '../utils/market'
 import {
-  hubLabel, isStale, sortByKey, storageSales, tradeRoutes,
+  hubLabel, isStale, sortByKey, STALE_HOURS, storageSales, tradeRoutes,
   type HubBook, type StorageSale, type TradeRoute,
 } from '../utils/trade'
 
@@ -62,8 +62,8 @@ export default function TradePage() {
   const goBack = useGoBack('/')
   const [params, setParams] = useSearchParams()
   const mode: Mode = MODES.find((m) => m === params.get('mode')) ?? 'routes'
-  const from = params.get('from') ?? ''
-  const to = params.get('to') ?? ''
+  // ?fresh=1 — yo'llar faqat narxlari yangi hablar orasida (tranzitlar kamdan-kam yangilanadi)
+  const fresh = params.get('fresh') === '1'
   // ?q= — item sahifasidan kelganda shu item bo'yicha qidiruv
   const [search, setSearch] = useState(() => params.get('q') ?? '')
   const [routeSort, setRouteSort] = useState<{ key: RouteSort; desc: boolean }>({ key: 'profit', desc: true })
@@ -75,7 +75,12 @@ export default function TradePage() {
   const storages = useGameStorage(!!user)
 
   const hubById = useMemo(() => new Map(hubs.map((h) => [h.id, h])), [hubs])
-  const routes = useMemo(() => tradeRoutes(hubs), [hubs])
+  const routeHubs = useMemo(() => (fresh ? hubs.filter((h) => !isStale(h.capturedAt)) : hubs), [hubs, fresh])
+  // Tanlangan hab "faqat yangilari"da yo'q bo'lsa — filtr qo'llanmaydi (URL'da qoladi, o'chirilsa qaytadi)
+  const pick = (id: string | null) => (id && routeHubs.some((h) => h.id === id) ? id : '')
+  const from = pick(params.get('from'))
+  const to = pick(params.get('to'))
+  const routes = useMemo(() => tradeRoutes(routeHubs), [routeHubs])
   const sales = useMemo(() => storageSales(storages.data ?? [], hubs), [storages.data, hubs])
 
   // useCallback: solishtirish va savdolar komponentlari ularga qarab hisobni qayta qiladi
@@ -135,6 +140,8 @@ export default function TradePage() {
   const loading = hubsLoading || (mode === 'storage' && storages.isLoading)
   const noBases = bases.isSuccess && bases.data.length === 0
   const better = sales.filter((s) => s.gain != null && s.gain > 0.005).length
+  // Ombor narxi olinmagan bazada: joyida sotish bilan solishtirib bo'lmaydi, filtr ularni yashirmaydi
+  const noLocal = sales.filter((s) => s.gain == null).length
 
   return (
     <div className={`space-y-4 ${contentWidth}`}>
@@ -171,9 +178,16 @@ export default function TradePage() {
             </div>
             {mode === 'routes' && (
               <div className="flex flex-wrap items-center gap-2">
-                <HubSelect label={t('trade.from')} value={from} hubs={hubs} onChange={(v) => setParam('from', v)} />
+                <HubSelect label={t('trade.from')} value={from} hubs={routeHubs} onChange={(v) => setParam('from', v)} />
                 <ArrowRight size={12} className="text-skin-dark" aria-hidden="true" />
-                <HubSelect label={t('trade.to')} value={to} hubs={hubs} onChange={(v) => setParam('to', v)} />
+                <HubSelect label={t('trade.to')} value={to} hubs={routeHubs} onChange={(v) => setParam('to', v)} />
+                <Chip
+                  active={fresh}
+                  onClick={() => setParam('fresh', fresh ? '' : '1')}
+                  title={t('trade.freshOnlyHint', { hours: STALE_HOURS })}
+                >
+                  {t('trade.freshOnly')}
+                </Chip>
               </div>
             )}
             {mode === 'storage' && (
@@ -218,6 +232,9 @@ export default function TradePage() {
               {mode === 'routes'
                 ? t('trade.routesSummary', { routes: routes.length, items: new Set(routes.map((r) => r.code)).size })
                 : t('trade.storageSummary', { items: sales.length, better })}
+              {mode === 'storage' && noLocal > 0 && (
+                <span title={t('trade.storageNoLocalHint')}> · {t('trade.storageNoLocal', { n: noLocal })}</span>
+              )}
             </p>
           )}
 
@@ -230,7 +247,7 @@ export default function TradePage() {
           ) : mode === 'routes' ? (
             <>
               <CargoPlanner
-                hubs={hubs}
+                hubs={routeHubs}
                 from={from}
                 to={to}
                 nameOf={nameOf}
