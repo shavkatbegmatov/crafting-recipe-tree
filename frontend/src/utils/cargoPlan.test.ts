@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { cargoPlan, cargoPlans } from './cargoPlan'
+import { cargoPlan, cargoPlans, roundTrip, roundTrips } from './cargoPlan'
 import { matchSegments, type HubBook } from './trade'
 
 const order = (price: number, amountKg: number) => ({ price, amountKg, owner: null, npc: true })
@@ -78,5 +78,65 @@ describe('cargoPlans', () => {
     expect(plans.map((p) => `${p.from}>${p.to}:${p.profit}`)).toEqual(['a>b:300', 'a>c:200'])
     expect(cargoPlans([a, b, c], 100, null, '', 'c').map((p) => p.from)).toEqual(['a'])
     expect(cargoPlans([a, b, c], 100, null, 'b')).toEqual([])
+  })
+})
+
+describe('roundTrip', () => {
+  // A'da suv arzon, tuz qimmat olinadi; B'da aksincha. C faqat suv oladi
+  const a = hub('a', [quote('Water', [order(2, 1000)], []), quote('Salt', [], [order(9, 1000)])])
+  const b = hub('b', [quote('Water', [], [order(5, 1000)]), quote('Salt', [order(6, 1000)], [])])
+  const c = hub('c', [quote('Water', [], [order(4, 1000)])])
+
+  it("borish va qaytish yuki; ikki reys foydasi", () => {
+    const r = roundTrip(a, b, 100)!
+    expect(r.from).toBe('a')
+    expect(r.to).toBe('b')
+    expect(r.out!.lines.map((l) => l.code)).toEqual(['Water'])
+    expect(r.back!.lines.map((l) => l.code)).toEqual(['Salt'])
+    expect(r.out!.profit).toBeCloseTo(300)
+    expect(r.back!.profit).toBeCloseTo(300)
+    expect(r.profit).toBeCloseTo(600)
+  })
+
+  it("byudjet: birinchi reys foydasi qaytish yukiga qo'shiladi", () => {
+    // 300 ₣: suv 100 kg (200 ₣) → +300; qaytishda 600 ₣ bilan tuz 100 kg → +300
+    const r = roundTrip(a, b, 100, 300)!
+    expect(r.out!.cost).toBeCloseTo(200)
+    expect(r.back!.cost).toBeCloseTo(600)
+    expect(r.back!.profit).toBeCloseTo(300)
+  })
+
+  it("qaytishda foydali yuk yo'q — bo'sh uchiladi; ikkalasida ham yo'q — null", () => {
+    const r = roundTrip(a, c, 100)!
+    expect(r.out!.profit).toBeCloseTo(200)
+    expect(r.back).toBeNull()
+    expect(r.profit).toBeCloseTo(200)
+    expect(roundTrip(b, c, 100)).toBeNull()
+  })
+})
+
+describe('roundTrips', () => {
+  const a = hub('a', [quote('Water', [order(2, 1000)], []), quote('Salt', [], [order(9, 1000)])])
+  const b = hub('b', [quote('Water', [], [order(5, 1000)]), quote('Salt', [order(6, 1000)], [])])
+  const c = hub('c', [quote('Water', [], [order(4, 1000)])])
+
+  it("har juft bir marta; teng foydada borish yuki kattasidan boshlanadi", () => {
+    const trips = roundTrips([a, b, c], 100)
+    expect(trips.map((r) => `${r.from}>${r.to}:${Math.round(r.profit)}`)).toEqual(['a>b:600', 'a>c:200'])
+    // c → a bo'sh, a → c yukli — a'dan boshlanadi
+    expect(roundTrips([c, a], 100)[0].from).toBe('a')
+  })
+
+  it("byudjet bilan foydaliroq tomondan boshlanadi", () => {
+    // 200 ₣: a'dan — +300, keyin 500 ₣ bilan tuz 83,3 kg → +250 (550); b'dan — +100, keyin +300 (400)
+    const [r] = roundTrips([b, a], 100, 200)
+    expect(r.from).toBe('a')
+    expect(r.profit).toBeCloseTo(550)
+  })
+
+  it("«откуда» — boshlanish habi, «куда» — ikkinchi hab", () => {
+    expect(roundTrips([a, b, c], 100, null, 'b').map((r) => `${r.from}>${r.to}`)).toEqual(['b>a'])
+    expect(roundTrips([a, b, c], 100, null, '', 'c').map((r) => `${r.from}>${r.to}`)).toEqual(['a>c'])
+    expect(roundTrips([a, b, c], 100, null, 'c', 'b')).toEqual([])
   })
 })

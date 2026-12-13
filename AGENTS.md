@@ -167,6 +167,7 @@ Oddiy kod o'zgarishlari (PR → CI → merge → avtomatik deploy) SSH'siz ham t
 | #124 | Hablar orasidagi yo'llarda "Только свежие" (`?fresh=1`): yo'llar va reys faqat narxi 6 soatdan yangi hablar orasida. Ombor xulosasida bozor narxi olinmagan bazalardagi itemlar soni ("нет цен на месте") |
 | #125 | Eski narxli yo'llar ishonchliligi (`utils/routeRisk.ts`): `/api/market/stats` da og'irliksiz ko'rilgan oraliq (`seenLow/HighAsk/Bid`, `seenHours`); 30 kunda >10% o'zgargan — "колеблется", ≥24 soat kuzatilib o'zgarmagan — "стабильно", aks holda "мало истории". Yo'l ochilganda — narx oralig'i va eng yomon holatdagi foyda. Prod'da tranzit NPC narxlari tashriflar orasida ±30–200% o'zgargan |
 | #126 | Craft foydasida "Из разных хабов" (`/profit?cross=1`, `crossHubProfit`): har ingredient eng arzon habda olinadi, mahsulot eng qimmat habda sotiladi. ⇄ belgisi qatnashgan hablar soni, ochilganda ingredient habi va bitta habdagi foyda bilan solishtirish. Tashish hisobga olinmaydi |
+| #127 | "Рейс" panelida "Туда и обратно" (`roundTrips`, tanlov `localStorage` `cargo.roundTrip`): ikki hab orasidagi borish va qaytish yuki birga, birinchi reys foydasi qaytish byudjetiga qo'shiladi. Har juft bir marta, foydaliroq tomondan; «откуда» — boshlanish habi |
 
 Ochiq g'oyalar (foydalanuvchi hali so'ramagan):
 

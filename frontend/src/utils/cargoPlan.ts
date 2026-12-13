@@ -146,3 +146,56 @@ export function cargoPlans(
   }
   return out.sort((x, y) => y.profit - x.profit)
 }
+
+/** Borib-qaytish: `from` habidan `to` ga yuk, keyin `to` dan `from` ga qaytish yuki. */
+export interface RoundTrip {
+  /** Boshlanish habi */
+  from: string
+  to: string
+  /** Borish va qaytish rejalari; foydali yuk bo'lmasa null — bo'sh uchiladi */
+  out: CargoPlan | null
+  back: CargoPlan | null
+  /** Ikki reys foydasi */
+  profit: number
+}
+
+/**
+ * Ikki reys rejasi. Byudjet berilsa, qaytish yukiga birinchi reys foydasi ham qo'shiladi:
+ * birinchi yuk `to` habida sotilgach, qaytish yuki sotib olinadi.
+ */
+export function roundTrip(a: HubBook, b: HubBook, capacity: number, budget: number | null = null): RoundTrip | null {
+  const out = cargoPlan(a, b, capacity, budget)
+  const back = cargoPlan(b, a, capacity, budget == null ? null : budget + (out?.profit ?? 0))
+  if (!out && !back) return null
+  return { from: a.id, to: b.id, out, back, profit: (out?.profit ?? 0) + (back?.profit ?? 0) }
+}
+
+/**
+ * Har ikki hab jufti uchun bitta borib-qaytish — foydasi bo'yicha. Qaysi habdan boshlash `fromId`
+ * (boshlanish) va `toId` (ikkinchi hab) bilan belgilanadi; berilmasa, foydasi kattaroq tomondan
+ * (teng bo'lsa — borish yuki kattarog'idan) boshlanadi.
+ */
+export function roundTrips(
+  hubs: readonly HubBook[],
+  capacity: number,
+  budget: number | null = null,
+  fromId = '',
+  toId = '',
+): RoundTrip[] {
+  const out: RoundTrip[] = []
+  const outProfit = (r: RoundTrip) => r.out?.profit ?? 0
+  for (let i = 0; i < hubs.length; i++) {
+    for (let j = i + 1; j < hubs.length; j++) {
+      let best: RoundTrip | null = null
+      for (const [a, b] of [[hubs[i], hubs[j]], [hubs[j], hubs[i]]]) {
+        if ((fromId && a.id !== fromId) || (toId && b.id !== toId)) continue
+        const r = roundTrip(a, b, capacity, budget)
+        if (!r) continue
+        if (!best || r.profit > best.profit + EPS
+          || (Math.abs(r.profit - best.profit) <= EPS && outProfit(r) > outProfit(best) + EPS)) best = r
+      }
+      if (best) out.push(best)
+    }
+  }
+  return out.sort((x, y) => y.profit - x.profit)
+}
