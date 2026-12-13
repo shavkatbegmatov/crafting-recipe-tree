@@ -194,6 +194,12 @@ Botlar yurganda o'yin atrofdagi xarita bo'laklarini yuboradi; recorder ularni sa
 (`/api/market/map/chunks`, o'sha recorder tokeni bilan). Saytda **Xarita** sahifasi chunklarni tog'
 jinslari bo'yicha ko'rsatadi: uzoqdan — har chunk asosiy jins rangida, yaqinlashganda — har hujayra.
 
+- **Botlar real vaqtda:** o'z botlaringizning hozirgi joyi alohida oqimda har ~2 soniyada
+  `/api/market/map/bots/live` ga ketadi (turgan bot — har 20 s). Sayt uni bot egasiga WebSocket orqali
+  darhol uzatadi: xaritada bot o'yin bilan birga yuradi, «Следить» bilan kamera uning ortidan boradi.
+  Yo'lning o'zi (`bot_track`) avvalgidek ~1 daqiqada bir yuboriladi. Sayt ishlamasa — kutish 60 s gacha
+  uzayadi, o'yin trafigini o'qish to'xtamaydi.
+
 - **Chunk xabari** (`SCFieldChunkFullData`, tur 46; odatda 44-tur `SCCameraMove` freymi ichida keladi):
   `2e | u16 cx | u16 cy | 80 08 + 1024 bayt (visible) | 80 08 + 1024 bayt (terrain)`. Chunk 32 × 32
   hujayra; dunyo hujayrasi = `(cx * 32 + i % 32, cy * 32 + i // 32)`.

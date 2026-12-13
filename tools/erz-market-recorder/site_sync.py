@@ -134,14 +134,14 @@ def build_map_payload(rows: list[dict]) -> dict:
 
 # --- HTTP ------------------------------------------------------------------
 
-def push(cfg: dict, payload: dict, path: str = '/api/market/snapshots') -> dict:
+def push(cfg: dict, payload: dict, path: str = '/api/market/snapshots', timeout: float = _TIMEOUT) -> dict:
     req = urllib.request.Request(
         cfg['url'].rstrip('/') + path,
         data=json.dumps(payload, ensure_ascii=False).encode('utf-8'),
         headers={'Content-Type': 'application/json', TOKEN_HEADER: cfg['token'], 'User-Agent': USER_AGENT},
         method='POST')
     try:
-        with urllib.request.urlopen(req, timeout=_TIMEOUT) as r:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.load(r)
     except urllib.error.HTTPError as e:
         detail = e.read()[:300].decode('utf-8', 'replace')
@@ -421,3 +421,86 @@ class Pusher(threading.Thread):
             except RetryLater as e:
                 delay = min(delay * 2, 600.0)
                 print(f'    [sayt] hozircha yuborib bo\'lmadi ({e}), {int(delay)} s dan keyin qayta uriniladi')
+
+
+# --- botlar joyi real vaqtda ------------------------------------------------
+
+LIVE_PATH = '/api/market/map/bots/live'
+LIVE_INTERVAL = 2.0       # joy o'zgargan bo'lsa — shuncha soniyada bir yuboriladi
+LIVE_KEEPALIVE = 20.0     # turgan bot ham shuncha soniyada bir (sayt uni "jonli" deb bilsin)
+LIVE_MAX_AGE = 60.0       # bundan eski kuzatuv yuborilmaydi (o'yin yopilgan / trafik to'xtagan)
+_LIVE_TIMEOUT = 5
+_LIVE_MAX_DELAY = 60.0
+
+
+class LivePusher(threading.Thread):
+    """Botlarning hozirgi joyini saytga yuboradi — xaritada bot real vaqtda yuradi.
+
+    Asosiy oqim (`update`) faqat oxirgi joyni xotiraga yozadi, tarmoqni kutmaydi. Bu oqim har
+    `LIVE_INTERVAL` da o'zgarganlarini bitta kichik so'rovda yuboradi. Sayt ishlamasa (yoki eski
+    versiyasida endpoint yo'q — 404) kutish `_LIVE_MAX_DELAY` gacha uzayadi; log faqat holat
+    o'zgarganda yoziladi.
+    """
+
+    def __init__(self, cfg: dict):
+        super().__init__(daemon=True, name='site-live')
+        self.cfg = cfg
+        self.stopped = False
+        self._lock = threading.Lock()
+        self._latest: dict[str, tuple[float, int, int, str | None]] = {}   # bot -> (unix, x, y, nom)
+        self._sent: dict[str, tuple[float, int, int]] = {}                 # bot -> (yuborilgan payt, x, y)
+        self._failing = False
+
+    def update(self, bot_id: str, ts: float, x: int, y: int, name: str | None = None) -> None:
+        with self._lock:
+            cur = self._latest.get(bot_id)
+            if cur is None or ts >= cur[0]:
+                self._latest[bot_id] = (ts, x, y, name or (cur[3] if cur else None))
+
+    def due(self, now: float) -> list[dict]:
+        """Yuboriladiganlar: joyi o'zgargan yoki `LIVE_KEEPALIVE` dan beri yuborilmagan botlar."""
+        with self._lock:
+            latest = list(self._latest.items())
+        out = []
+        for bot, (ts, x, y, name) in latest:
+            if now - ts > LIVE_MAX_AGE:
+                continue
+            sent = self._sent.get(bot)
+            if sent and (sent[1], sent[2]) == (x, y) and now - sent[0] < LIVE_KEEPALIVE:
+                continue
+            out.append({'id': bot, 'name': name, 't': int(round(ts * 1000)), 'x': x, 'y': y})
+        return out
+
+    def mark_sent(self, bots: list[dict], now: float) -> None:
+        for b in bots:
+            self._sent[b['id']] = (now, b['x'], b['y'])
+
+    def run(self):
+        delay = LIVE_INTERVAL
+        while not self.stopped:
+            time.sleep(delay)
+            now = time.time()
+            bots = self.due(now)
+            if not bots:
+                continue
+            try:
+                push(self.cfg, {'bots': bots}, LIVE_PATH, timeout=_LIVE_TIMEOUT)
+            except AuthError as e:
+                print(f'    [sayt] botlar joyi: token qabul qilinmadi ({e}) — jonli yuborish to\'xtatildi')
+                return
+            except Rejected as e:
+                # bu joylar qayta yuborilmaydi; keyingi kuzatuv yangi so'rovda ketadi
+                print(f'    [sayt] botlar joyi rad etildi: {e}')
+                self.mark_sent(bots, now)
+                continue
+            except RetryLater as e:
+                if not self._failing:
+                    print(f'    [sayt] botlar joyini yuborib bo\'lmadi ({e}) — keyinroq qayta uriniladi')
+                    self._failing = True
+                delay = min(max(delay * 2, 5.0), _LIVE_MAX_DELAY)
+                continue
+            if self._failing:
+                print('    [sayt] botlar joyi yana real vaqtda yuborilmoqda')
+                self._failing = False
+            self.mark_sent(bots, now)
+            delay = LIVE_INTERVAL

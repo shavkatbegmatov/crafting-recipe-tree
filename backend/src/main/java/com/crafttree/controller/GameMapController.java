@@ -2,12 +2,14 @@ package com.crafttree.controller;
 
 import com.crafttree.dto.MapBotsDto;
 import com.crafttree.dto.MapBotsIngestRequest;
+import com.crafttree.dto.MapBotsLiveRequest;
 import com.crafttree.dto.MapChunkDto;
 import com.crafttree.dto.MapChunksIngestRequest;
 import com.crafttree.dto.MapHistoryDto;
 import com.crafttree.dto.MapIngestResultDto;
 import com.crafttree.dto.MapOverviewDto;
 import com.crafttree.entity.User;
+import com.crafttree.service.GameBotLiveService;
 import com.crafttree.service.GameBotTrackService;
 import com.crafttree.service.GameMapService;
 import com.crafttree.service.MarketTokenService;
@@ -33,6 +35,7 @@ public class GameMapController {
 
     private final GameMapService mapService;
     private final GameBotTrackService botService;
+    private final GameBotLiveService liveService;
     private final MarketTokenService tokenService;
 
     @PostMapping("/chunks")
@@ -74,6 +77,16 @@ public class GameMapController {
             @Valid @RequestBody MapBotsIngestRequest request) {
         User uploader = tokenService.authenticate(token);
         return botService.ingest(uploader, request);
+    }
+
+    @PostMapping("/bots/live")
+    @Operation(summary = "Recorder'dan botlarning hozirgi joyi (har necha soniyada; X-Market-Token) — "
+            + "bot egasiga WebSocket orqali darhol boradi")
+    public MapIngestResultDto liveBots(
+            @RequestHeader(value = MarketController.TOKEN_HEADER, required = false) String token,
+            @Valid @RequestBody MapBotsLiveRequest request) {
+        User uploader = tokenService.authenticate(token);
+        return liveService.ingest(uploader, request);
     }
 
     @GetMapping("/bots")

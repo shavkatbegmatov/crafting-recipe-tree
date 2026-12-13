@@ -1,0 +1,142 @@
+package com.crafttree.service;
+
+import com.crafttree.dto.MapBotsLiveDto;
+import com.crafttree.dto.MapBotsLiveRequest;
+import com.crafttree.dto.MapBotsLiveRequest.Bot;
+import com.crafttree.dto.MapIngestResultDto;
+import com.crafttree.entity.User;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.startsWith;
+import static org.mockito.Mockito.*;
+
+/** {@link GameBotLiveService}: botlarning jonli joyi — egalik, eski/yangi joy, WebSocket'ga uzatish. */
+@ExtendWith(MockitoExtension.class)
+class GameBotLiveServiceTest {
+
+    @Mock
+    JdbcTemplate jdbc;
+
+    @Mock
+    SimpMessagingTemplate messaging;
+
+    @InjectMocks
+    GameBotLiveService service;
+
+    final User owner = User.builder().id(1L).username("owner").build();
+    final User stranger = User.builder().id(2L).username("stranger").build();
+    final UUID botId = UUID.fromString("3f09f548-7377-4210-8211-8f1b1ac15c80");
+    final long now = Instant.now().toEpochMilli();
+
+    private static MapBotsLiveRequest req(Bot... bots) {
+        return new MapBotsLiveRequest(List.of(bots));
+    }
+
+    private void ownedBy(long userId) {
+        when(jdbc.queryForObject(startsWith("SELECT owner_id"), eq(Long.class), eq(botId))).thenReturn(userId);
+    }
+
+    @Test
+    @DisplayName("o'z boti: joy saqlanadi va egasiga /queue/map-bots orqali boradi; egalik bir marta so'raladi")
+    void acceptsOwnBot() {
+        ownedBy(1L);
+
+        MapIngestResultDto r1 = service.ingest(owner, req(new Bot(botId, " Bot 3 ", now - 2000, 6689, 25409)));
+        MapIngestResultDto r2 = service.ingest(owner, req(new Bot(botId, null, now, 6690, 25410)));
+
+        assertThat(r1.saved()).isEqualTo(1);
+        assertThat(r2.saved()).isEqualTo(1);
+        // yangi bot bazaga egasi bilan yoziladi (ON CONFLICT — bor bo'lsa tegilmaydi), egalik keshlanadi
+        verify(jdbc, times(1)).update(startsWith("INSERT INTO game_bots"), eq(botId), eq(1L), eq("Bot 3"),
+                eq(6689), eq(25409), any());
+        verify(jdbc, times(1)).queryForObject(anyString(), eq(Long.class), eq(botId));
+
+        ArgumentCaptor<MapBotsLiveDto> sent = ArgumentCaptor.forClass(MapBotsLiveDto.class);
+        verify(messaging, times(2)).convertAndSendToUser(eq("owner"), eq(GameBotLiveService.USER_QUEUE), sent.capture());
+        MapBotsLiveDto.Bot last = sent.getAllValues().get(1).bots().get(0);
+        assertThat(last.x()).isEqualTo(6690);
+        // nom kelmasa — oldingisi qoladi
+        assertThat(last.name()).isEqualTo("Bot 3");
+
+        assertThat(service.latest(1L)).containsKey(botId);
+        assertThat(service.latest(1L).get(botId).t()).isEqualTo(now);
+        assertThat(service.latest(2L)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("kechikib kelgan eski joy yangisini bosib ketmaydi va yuborilmaydi")
+    void olderPositionIgnored() {
+        ownedBy(1L);
+        service.ingest(owner, req(new Bot(botId, "B", now, 10, 10)));
+
+        MapIngestResultDto r = service.ingest(owner, req(new Bot(botId, "B", now - 5000, 99, 99)));
+
+        assertThat(r.saved()).isZero();
+        assertThat(r.skipped()).isEqualTo(1);
+        assertThat(service.latest(1L).get(botId).x()).isEqualTo(10);
+        verify(messaging, times(1)).convertAndSendToUser(anyString(), anyString(), any(Object.class));
+    }
+
+    @Test
+    @DisplayName("boshqaning boti tashlanadi — hech kimga yuborilmaydi")
+    void foreignBotSkipped() {
+        ownedBy(1L);
+
+        MapIngestResultDto r = service.ingest(stranger, req(new Bot(botId, "B", now, 10, 10)));
+
+        assertThat(r.saved()).isZero();
+        assertThat(r.skipped()).isEqualTo(1);
+        assertThat(service.latest(2L)).isEmpty();
+        verifyNoInteractions(messaging);
+    }
+
+    @Test
+    @DisplayName("bir soatdan eski joy jonli emas — saqlanmaydi; bazaga ham tegilmaydi")
+    void staleSkipped() {
+        MapIngestResultDto r = service.ingest(owner, req(new Bot(botId, "B", now - 2 * 3600_000L, 10, 10)));
+
+        assertThat(r.skipped()).isEqualTo(1);
+        verifyNoInteractions(jdbc, messaging);
+    }
+
+    @Test
+    @DisplayName("noto'g'ri koordinata, kelajakdagi vaqt va takror bot — 400")
+    void rejectsInvalid() {
+        assertThatThrownBy(() -> service.ingest(owner, req(new Bot(botId, "B", now, -1, 5))))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.ingest(owner, req(new Bot(botId, "B", now + 3_600_000L, 1, 5))))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.ingest(owner, req(new Bot(botId, "B", now, 1, 5), new Bot(botId, "B", now, 2, 5))))
+                .isInstanceOf(IllegalArgumentException.class);
+        verifyNoInteractions(jdbc, messaging);
+    }
+
+    @Test
+    @DisplayName("so'rov tuzilishi: bot id, vaqt va koordinata shart; bo'sh ro'yxat — xato")
+    void requestValidation() {
+        Validator v = Validation.buildDefaultValidatorFactory().getValidator();
+        assertThat(v.validate(req(new Bot(botId, "B", now, 1, 2)))).isEmpty();
+        assertThat(v.validate(req(new Bot(null, "B", now, 1, 2)))).isNotEmpty();
+        assertThat(v.validate(req(new Bot(botId, "B", null, 1, 2)))).isNotEmpty();
+        assertThat(v.validate(new MapBotsLiveRequest(List.of()))).isNotEmpty();
+    }
+}

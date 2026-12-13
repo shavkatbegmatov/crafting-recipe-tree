@@ -160,6 +160,7 @@ Oddiy kod o'zgarishlari (PR → CI → merge → avtomatik deploy) SSH'siz ham t
 | #116 | Barcha bildirishnoma turlari Telegram'ga ham (chat eslatish, admin arizalari) |
 | #117 | Profil menyusida Telegram bo'limi (ulash, sinov xabari, uzish) |
 | #118, #119 | Recorder `setup.bat`: token kiritish chidamli — matnda token bo'lmasa (bo'sh Enter, Ctrl+V o'rniga `\x16`) clipboard'dan olinadi, 3 marta qayta so'raladi |
+| feat/map-live-bots | Xaritada botlar real vaqtda: recorder `LivePusher` (~2 s) → `POST /api/market/map/bots/live` → `GameBotLiveService` (xotirada, egasiga `/user/queue/map-bots`) → `useLiveBots`. Xarita: relyef, silliq harakat, kuzatish, mini-xarita, masshtab, to'liq ekran |
 
 Ochiq g'oyalar (foydalanuvchi hali so'ramagan):
 

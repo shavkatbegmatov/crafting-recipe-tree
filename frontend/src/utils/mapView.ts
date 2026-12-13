@@ -20,6 +20,17 @@ export function clampScale(s: number): number {
   return Math.min(MAX_SCALE, Math.max(MIN_SCALE, s))
 }
 
+/**
+ * Masshtab chizg'ichi: ekranda 130 px dan oshmaydigan eng katta "yumaloq" hujayra soni (1·2·5 × 10ⁿ).
+ * `MAX_SCALE` da ham kamida 5 — ruscha "клеток" shakli doim to'g'ri.
+ */
+export function scaleBar(s: number): { n: number; px: number } {
+  const pow = 10 ** Math.floor(Math.log10(110 / s))
+  let n = pow
+  for (const m of [1, 2, 5, 10]) if (m * pow * s <= 130) n = m * pow
+  return { n, px: n * s }
+}
+
 export function screenToWorld(v: MapView, sx: number, sy: number, w: number, h: number): [number, number] {
   return [v.x + (sx - w / 2) / v.s, v.y + (sy - h / 2) / v.s]
 }

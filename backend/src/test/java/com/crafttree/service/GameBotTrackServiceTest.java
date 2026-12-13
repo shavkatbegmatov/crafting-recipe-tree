@@ -1,7 +1,9 @@
 package com.crafttree.service;
 
+import com.crafttree.dto.MapBotsDto;
 import com.crafttree.dto.MapBotsIngestRequest;
 import com.crafttree.dto.MapBotsIngestRequest.Bot;
+import com.crafttree.dto.MapBotsLiveDto;
 import com.crafttree.dto.MapIngestResultDto;
 import com.crafttree.entity.User;
 import jakarta.validation.Validation;
@@ -14,12 +16,15 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 
+import java.sql.ResultSet;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -35,6 +40,9 @@ class GameBotTrackServiceTest {
 
     @Mock
     JdbcTemplate jdbc;
+
+    @Mock
+    GameBotLiveService liveService;
 
     @InjectMocks
     GameBotTrackService service;
@@ -131,6 +139,42 @@ class GameBotTrackServiceTest {
         assertThatThrownBy(() -> service.list(uploader, 0)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> service.list(uploader, 721)).isInstanceOf(IllegalArgumentException.class);
         verifyNoInteractions(jdbc);
+    }
+
+    @Test
+    @DisplayName("ro'yxat: jonli joy bazadagidan yangi bo'lsa — joy va vaqt jonlisidan, eskisi e'tiborsiz")
+    @SuppressWarnings("unchecked")
+    void listUsesNewerLivePosition() throws Exception {
+        UUID other = UUID.fromString("a1b2c3d4-0000-4000-8000-000000000002");
+        Instant dbSeen = Instant.ofEpochMilli(now - 60_000);
+        when(liveService.latest(1L)).thenReturn(Map.of(
+                botId, new MapBotsLiveDto.Bot(botId, "Live", now, 500, 600),
+                // bazadagidan eski — o'zgartirmaydi
+                other, new MapBotsLiveDto.Bot(other, null, now - 120_000, 1, 1)));
+        // lenient: nuqtalar so'rovi ham jdbc.query (RowCallbackHandler) — u bo'sh qoladi
+        lenient().when(jdbc.query(startsWith("SELECT id, name"), any(RowMapper.class), eq(1L))).thenAnswer(inv -> {
+            RowMapper<MapBotsDto.Bot> mapper = inv.getArgument(1);
+            List<MapBotsDto.Bot> out = new ArrayList<>();
+            for (UUID id : List.of(botId, other)) {
+                ResultSet rs = mock(ResultSet.class);
+                when(rs.getObject(1, UUID.class)).thenReturn(id);
+                when(rs.getString(2)).thenReturn(null);
+                when(rs.getTimestamp(3)).thenReturn(Timestamp.from(dbSeen));
+                when(rs.getObject(4)).thenReturn(10);
+                when(rs.getObject(5)).thenReturn(20);
+                out.add(mapper.mapRow(rs, out.size()));
+            }
+            return out;
+        });
+
+        List<MapBotsDto.Bot> bots = service.list(uploader, 24).bots();
+
+        assertThat(bots.get(0).lastSeenAt()).isEqualTo(Instant.ofEpochMilli(now));
+        assertThat(bots.get(0).lastX()).isEqualTo(500);
+        assertThat(bots.get(0).lastY()).isEqualTo(600);
+        assertThat(bots.get(0).name()).isEqualTo("Live");
+        assertThat(bots.get(1).lastSeenAt()).isEqualTo(dbSeen);
+        assertThat(bots.get(1).lastX()).isEqualTo(10);
     }
 
     @Test
