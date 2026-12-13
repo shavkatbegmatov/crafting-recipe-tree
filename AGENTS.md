@@ -164,6 +164,7 @@ Oddiy kod o'zgarishlari (PR → CI → merge → avtomatik deploy) SSH'siz ham t
 | #121 | Savdo sahifasida hablarni solishtirish (`/trade?mode=compare`: xulosa + item × hab narx matritsasi) va foydali savdolar (`?mode=deals`: odatdagidan arzon/qimmat, order bilan qayta sotish). Odatiy narx — `GET /api/market/stats` (vaqt bo'yicha og'irlikli mediana, `MarketStatsCalculator`) |
 | #122 | Qayta sotish: xarid narxi odatiy bid'dan past olinmaydi ("pastki" 1,00 lik bid'lar), odatiy ask odatiy bid'dan 3 baravardan ko'p bo'lgan "o'lik" kitoblar chiqmaydi (`MAX_FLIP_SPREAD`) |
 | #123 | Solishtirish matritsasida "Хабов" va "Разница" item nomidan keyin — 6 ta hab bilan ham surmasdan ko'rinadi |
+| #124 | Hablar orasidagi yo'llarda "Только свежие" (`?fresh=1`): yo'llar va reys faqat narxi 6 soatdan yangi hablar orasida. Ombor xulosasida bozor narxi olinmagan bazalardagi itemlar soni ("нет цен на месте") |
 
 Ochiq g'oyalar (foydalanuvchi hali so'ramagan):
 
