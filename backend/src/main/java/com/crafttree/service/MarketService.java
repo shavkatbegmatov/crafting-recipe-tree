@@ -410,6 +410,37 @@ public class MarketService {
         return new MarketLatestDto(baseDto, snap.getId(), snap.getCapturedAt(), seenAt, snap.getSource(), items);
     }
 
+    /**
+     * Hablarning eng oxirgi snapshotlaridagi order kitoblari: hab → item kaliti
+     * ({@link #normalize}) → kitob. Hajmi noma'lum order'lar miqdori 0 ({@link RouteFinder} ularni
+     * hisobga olmaydi).
+     */
+    @Transactional(readOnly = true)
+    public Map<String, Map<String, RouteFinder.Book>> latestBooks(Collection<String> baseIds) {
+        Map<String, Map<String, RouteFinder.Book>> out = new HashMap<>();
+        if (baseIds.isEmpty()) {
+            return out;
+        }
+        String in = String.join(",", Collections.nCopies(baseIds.size(), "?"));
+        jdbc.query("""
+                SELECT s.base_id, o.item_code, o.side, o.price, o.amount_kg
+                  FROM (SELECT DISTINCT ON (base_id) id, base_id
+                          FROM market_snapshots
+                         WHERE base_id IN (%s)
+                         ORDER BY base_id, captured_at DESC, id DESC) s
+                  JOIN market_orders o ON o.snapshot_id = s.id
+                 ORDER BY s.base_id, o.item_code, o.side, o.rank
+                """.formatted(in), rs -> {
+            String code = rs.getString("item_code");
+            RouteFinder.Book book = out.computeIfAbsent(rs.getString("base_id"), k -> new HashMap<>())
+                    .computeIfAbsent(normalize(code), k -> new RouteFinder.Book(code, new ArrayList<>(), new ArrayList<>()));
+            Double amount = dbl(rs, "amount_kg");
+            RouteFinder.Order o = new RouteFinder.Order(rs.getDouble("price"), amount != null ? amount : 0);
+            ("ask".equals(rs.getString("side")) ? book.asks() : book.bids()).add(o);
+        }, baseIds.toArray());
+        return out;
+    }
+
     private static Instant later(Instant a, Instant b) {
         if (a == null) {
             return b;

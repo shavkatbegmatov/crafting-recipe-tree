@@ -79,6 +79,33 @@ class TelegramTextsTest {
         assertThat(TelegramTexts.fromTelegram(null)).isEqualTo("ru");
     }
 
+    // ------------------------------------------------------------------ foydali yo'llar
+
+    private static final String ROUTE_PARAMS = """
+            {"baseId":"dia","hub":"Хаб «Диа»","count":3,"routes":[
+             {"code":"Ammonia","itemId":21,"name":"Аммиак","nameUz":"Ammiak","nameEn":"Ammonia",
+              "from":"mareks","fromName":"Хаб «Марекс»","to":"dia","toName":"Хаб «Диа»","profit":5995.4,"qty":200},
+             {"code":"RockSalt","from":"base-123456789","to":"dia","toName":"<Диа>","profit":1435,"qty":10}]}""";
+
+    @Test
+    @DisplayName("yo'llar: ro'yxat tilga mos nom bilan, qolganlari soni, savdo havolasi; nomsiz hab — #id oxiri")
+    void routeAlert() {
+        String html = TelegramTexts.notification("ru", NotificationType.ROUTE_ALERT, null, ROUTE_PARAMS,
+                "https://erz-online.uz/trade?fresh=1");
+        assertThat(html).isEqualTo("💰 <b>Выгодные маршруты</b>\n"
+                + "• Аммиак: Хаб «Марекс» → Хаб «Диа» — <b>+" + TelegramTexts.formatPrice(5995.4, "ru") + " ₣</b>\n"
+                + "• Rock Salt: #456789 → &lt;Диа&gt; — <b>+" + TelegramTexts.formatPrice(1435, "ru") + " ₣</b>\n"
+                + "…и ещё 1\n"
+                + "<a href=\"https://erz-online.uz/trade?fresh=1\">Открыть торговлю</a>");
+        assertThat(TelegramTexts.routeAlert("uz", ROUTE_PARAMS, null))
+                .startsWith("💰 <b>Foydali yo'llar</b>\n• Ammiak: ")
+                .endsWith("…yana 1 ta");
+        assertThat(TelegramTexts.routeAlert("en", ROUTE_PARAMS, null)).contains("<b>+5,995 ₣</b>");
+        assertThat(TelegramTexts.routeAlert("ru", "not json", null)).isNull();
+        assertThat(TelegramTexts.routeAlert("ru", "{\"routes\":[]}", null)).isNull();
+        assertThat(TelegramTexts.supports(NotificationType.ROUTE_ALERT)).isTrue();
+    }
+
     // ------------------------------------------------------------------ boshqa turlar
 
     @Test
@@ -86,7 +113,8 @@ class TelegramTextsTest {
     void allTypesInAllLanguages() {
         for (String lang : TelegramTexts.LANGS) {
             for (String type : TelegramTexts.NOTIFICATION_TYPES) {
-                String params = NotificationType.PRICE_ALERT.equals(type) ? PARAMS : null;
+                String params = NotificationType.PRICE_ALERT.equals(type) ? PARAMS
+                        : NotificationType.ROUTE_ALERT.equals(type) ? ROUTE_PARAMS : null;
                 assertThat(TelegramTexts.notification(lang, type, "pilot", params, null))
                         .as("%s / %s", lang, type).isNotBlank();
             }

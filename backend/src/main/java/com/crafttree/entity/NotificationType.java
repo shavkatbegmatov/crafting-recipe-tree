@@ -23,6 +23,9 @@ public final class NotificationType {
     /** Foydalanuvchiga: narx sharti bajarildi (parametrlar — {@code params} JSON'da). */
     public static final String PRICE_ALERT = "PRICE_ALERT";
 
+    /** Foydalanuvchiga: narxi yangi hablar orasida belgilangan foydadan katta yo'l chiqdi (params — JSON). */
+    public static final String ROUTE_ALERT = "ROUTE_ALERT";
+
     private NotificationType() {
         // utility klass — instansiya yaratilmaydi
     }

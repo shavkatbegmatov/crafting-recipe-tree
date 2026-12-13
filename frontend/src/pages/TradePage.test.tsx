@@ -11,6 +11,8 @@ import TradePage from './TradePage'
 vi.mock('../contexts/AuthContext', () => ({
   useAuth: () => ({ user: { id: 1 }, layoutWidth: 'CENTERED' }),
 }))
+// Bildirishnoma sozlamasi o'z sinovida (QueryClient talab qiladi)
+vi.mock('../components/trade/RouteAlertSettings', () => ({ default: () => <div data-testid="route-alerts" /> }))
 
 const order = (price: number, amountKg: number) => ({ price, amountKg, owner: null, npc: true })
 // bestAsk/bestBid — backend'dagidek order kitobining eng yaxshi narxi

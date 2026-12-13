@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { motion } from 'framer-motion'
-import { Bell, BellRing, ShieldQuestion, ShieldCheck, XCircle, Check, AtSign } from 'lucide-react'
+import { Bell, BellRing, ShieldQuestion, ShieldCheck, XCircle, Check, AtSign, TrendingUp } from 'lucide-react'
 import type { TFunction } from 'i18next'
 import {
   useNotifications,
@@ -14,8 +14,9 @@ import {
 } from '../../hooks/useNotifications'
 import type { AppNotification, NotificationType } from '../../api/notifications'
 import { parsePriceAlertParams } from '../../api/priceAlerts'
+import { parseRouteAlertParams } from '../../api/routeAlerts'
 import { useLocalizedField } from '../../hooks/useLanguage'
-import { formatPrice, humanizeCode, intlLocale } from '../../utils/market'
+import { formatPrice, formatSigned, humanizeCode, intlLocale } from '../../utils/market'
 
 const ICONS: Record<NotificationType, { Icon: typeof Bell; cls: string }> = {
   ACCESS_REQUEST_SUBMITTED: { Icon: ShieldQuestion, cls: 'text-dark-gold' },
@@ -23,9 +24,13 @@ const ICONS: Record<NotificationType, { Icon: typeof Bell; cls: string }> = {
   ACCESS_REQUEST_REJECTED: { Icon: XCircle, cls: 'text-red-400' },
   CHAT_MENTION: { Icon: AtSign, cls: 'text-dark-gold' },
   PRICE_ALERT: { Icon: BellRing, cls: 'text-green-400' },
+  ROUTE_ALERT: { Icon: TrendingUp, cls: 'text-green-400' },
 }
 
-/** Bildirishnoma matni. PRICE_ALERT — params'dagi item, shart, narx va hab bilan. */
+/**
+ * Bildirishnoma matni. PRICE_ALERT — params'dagi item, shart, narx va hab bilan; ROUTE_ALERT —
+ * eng foydali yangi yo'l va qolganlari soni.
+ */
 export function notificationText(
   n: AppNotification,
   t: TFunction,
@@ -43,6 +48,18 @@ export function notificationText(
       price: formatPrice(p.price, locale),
       hub: p.hub || p.baseId,
     })
+  }
+  if (n.type === 'ROUTE_ALERT') {
+    const p = parseRouteAlertParams(n.params)
+    if (!p) return t('notification.routeAlertGeneric')
+    const r = p.routes[0]
+    const text = t('notification.type.ROUTE_ALERT', {
+      item: getField(r, 'name') || humanizeCode(r.code),
+      from: r.fromName || `#${r.from.slice(-6)}`,
+      to: r.toName || `#${r.to.slice(-6)}`,
+      profit: formatSigned(r.profit, locale),
+    })
+    return p.count > 1 ? `${text} ${t('notification.routeAlertMore', { n: p.count - 1 })}` : text
   }
   return t(`notification.type.${n.type}`, { actor: n.actorUsername ?? '' })
 }
