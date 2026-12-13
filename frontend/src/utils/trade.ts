@@ -151,6 +151,15 @@ export interface MatchSegment {
   qty: number
   buy: number
   sell: number
+  /** Omboringizdan olingan ({@link stockSupply}): sotib olinmaydi, `buy` — joyida sotish narxi */
+  own: boolean
+}
+
+/** Taklif bo'lagi: shu miqdorni shu narxda olish mumkin. */
+export interface SupplyLot {
+  qty: number
+  price: number
+  own?: boolean
 }
 
 /**
@@ -158,21 +167,26 @@ export interface MatchSegment {
  * xaridorga, toki olish narxi sotishdan past ekan. Bo'laklar foydasi (sell − buy) kamayib boradi.
  */
 export function matchSegments(asks: MarketOrder[], bids: MarketOrder[]): MatchSegment[] {
-  const a = sortedAsks(asks)
+  return matchSupply(sortedAsks(asks).map((o) => ({ qty: amountOf(o), price: o.price })), bids)
+}
+
+/** {@link matchSegments} ixtiyoriy taklif bilan; `supply` narxi o'sib boradigan tartibda. */
+export function matchSupply(supply: readonly SupplyLot[], bids: MarketOrder[]): MatchSegment[] {
+  const a = supply.filter((l) => l.qty > EPS && Number.isFinite(l.price) && l.price >= 0)
   const b = sortedBids(bids)
   const out: MatchSegment[] = []
   let i = 0
   let j = 0
-  let remA = a.length > 0 ? amountOf(a[0]) : 0
+  let remA = a.length > 0 ? a[0].qty : 0
   let remB = b.length > 0 ? amountOf(b[0]) : 0
   while (i < a.length && j < b.length && a[i].price < b[j].price) {
     const q = Math.min(remA, remB)
-    if (q > EPS) out.push({ qty: q, buy: a[i].price, sell: b[j].price })
+    if (q > EPS) out.push({ qty: q, buy: a[i].price, sell: b[j].price, own: a[i].own === true })
     remA -= q
     remB -= q
     if (remA <= EPS) {
       i++
-      remA = i < a.length ? amountOf(a[i]) : 0
+      remA = i < a.length ? a[i].qty : 0
     }
     if (remB <= EPS) {
       j++
@@ -180,6 +194,25 @@ export function matchSegments(asks: MarketOrder[], bids: MarketOrder[]): MatchSe
     }
   }
   return out
+}
+
+/**
+ * Ombordagi `amount` ni olib ketish "narxi" — uni joyida sotishdan voz kechiladi. Joyida sotilsa
+ * avval qimmat xaridorlarga ketadi, shuning uchun olib ketilgan qism eng arzon sotiladigan qism
+ * o'rnini oladi: avval joydagi xaridorlarga sig'magan qism (0 ga), keyin joydagi narxlar pastidan
+ * yuqoriga. Natija narxi o'sib boradi, {@link matchSupply} ga beriladi.
+ */
+export function stockSupply(amount: number, localBids: MarketOrder[]): SupplyLot[] {
+  const sold: SupplyLot[] = []
+  let left = amount
+  for (const o of sortedBids(localBids)) {
+    if (left <= EPS) break
+    const q = Math.min(left, amountOf(o))
+    sold.push({ qty: q, price: o.price, own: true })
+    left -= q
+  }
+  const unsold: SupplyLot[] = left > EPS ? [{ qty: left, price: 0, own: true }] : []
+  return [...unsold, ...sold.reverse()]
 }
 
 /** `amount` miqdorni xaridorlarga sotish (qimmatidan boshlab); xaridor bo'lmasa null. */

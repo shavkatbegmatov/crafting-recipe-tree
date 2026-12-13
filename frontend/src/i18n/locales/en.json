@@ -1433,7 +1433,15 @@
     "colCost": "Invest",
     "colProfit": "Profit",
     "others": "Other routes:",
-    "footnote": "Based on the latest order books. Items counted in pieces are excluded — their weight is unknown. Travel time, fuel and risk are not included; orders may change while you travel."
+    "footnote": "Based on the latest order books. Items counted in pieces are excluded — their weight is unknown. Travel time, fuel and risk are not included; orders may change while you travel.",
+    "useStorage": "My storage",
+    "useStorageHint": "Also load goods from your storage at the departure hub. Their profit is on top of selling them there",
+    "fromStorage": "from storage {{qty}} kg",
+    "fromStorageHint": "Selling these goods on the spot would bring {{value}} ₣ — profit is counted on top of that",
+    "ownTag": "storage",
+    "ownHint": "From your storage: no need to buy",
+    "ownBuyHint": "Goods from your storage: you could sell them on the spot at this price (\"—\" means no buyers there)",
+    "storageFootnote": "Goods from storage are not bought: their profit is how much more you get than selling them on the spot."
   },
   "hubCompare": {
     "colHub": "Hub",

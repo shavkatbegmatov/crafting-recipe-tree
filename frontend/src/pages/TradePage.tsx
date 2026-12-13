@@ -277,6 +277,7 @@ export default function TradePage() {
               <RouteAlertSettings locale={locale} />
               <CargoPlanner
                 hubs={routeHubs}
+                storages={storages.data}
                 from={from}
                 to={to}
                 nameOf={nameOf}

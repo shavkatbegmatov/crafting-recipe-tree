@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import i18n from '../../i18n'
+import type { GameStorage } from '../../api/gameStorage'
 import type { HubBook } from '../../utils/trade'
 import CargoPlanner, { parseAmount } from './CargoPlanner'
 
@@ -43,10 +44,18 @@ afterEach(() => {
   host.remove()
 })
 
-const render = (from = '', to = '') =>
+const render = (from = '', to = '', storages?: GameStorage[]) =>
   act(() => {
-    root.render(<CargoPlanner hubs={HUBS} from={from} to={to} nameOf={(m) => m.code} onPick={onPick} locale="en" />)
+    root.render(
+      <CargoPlanner hubs={HUBS} storages={storages} from={from} to={to} nameOf={(m) => m.code} onPick={onPick} locale="en" />,
+    )
   })
+const storage = (baseId: string, items: [string, number][]): GameStorage => ({
+  baseId, baseName: baseId, home: false, capturedAt: fresh,
+  items: items.map(([code, amountKg]) => ({
+    code, amountKg, pieces: false, itemId: null, name: null, nameUz: null, nameEn: null, nameUzCyr: null, imageUrl: null,
+  })),
+})
 
 const rows = () => [...host.querySelectorAll('tbody tr')].map((r) => (r.textContent ?? '').replace(/\s+/g, ' ').trim())
 const summary = () => (host.querySelector('[data-testid="cargo-summary"]')?.textContent ?? '').replace(/\s+/g, ' ')
@@ -146,5 +155,30 @@ describe('CargoPlanner', () => {
     expect(back).toContain('Back:DiaMareks')
     expect(back).toContain('no profitable cargo — fly empty')
     expect(rows()).toEqual(['Water1,000 kg2.004.002,000 ₣+2,000 ₣'])
+  })
+
+  it("«Мой склад»: Mareks'dagi omboringiz reysga qo'shiladi, o'chirilsa — faqat sotib olinadigan", () => {
+    // Mareks'da Water'ni olishmaydi — ombordagi 800 kg joyida 0 ga baholanadi
+    render('', '', [storage('Mareks', [['Water', 800]]), storage('Valetudo', [['Water', 50]])])
+    expect(rows()).toEqual([
+      'Coltan100 kg150.00220.0015,000 ₣+7,000 ₣',
+      'Waterstorage800 kg—5.00—+4,000 ₣',
+      'Water100 kg2.005.00200.00 ₣+300.00 ₣',
+    ])
+    expect(summary()).toContain('profit +11,300 ₣')
+    expect(summary()).toContain('invest 15,200 ₣')
+    expect(summary()).toContain('from storage 800 kg')
+    expect(host.textContent).toContain('Goods from storage are not bought')
+
+    const chip = [...host.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')].find((b) => b.textContent === 'My storage')!
+    expect(chip.getAttribute('aria-pressed')).toBe('true')
+    act(() => chip.click())
+    expect(localStorage.getItem('cargo.useStorage')).toBe('0')
+    expect(summary()).toContain('profit +9,700 ₣')
+    expect(summary()).not.toContain('from storage')
+
+    // Ombor faqat bozori yo'q bazada — tugma chiqmaydi
+    render('', '', [storage('Valetudo', [['Water', 50]])])
+    expect(host.textContent).not.toContain('My storage')
   })
 })
