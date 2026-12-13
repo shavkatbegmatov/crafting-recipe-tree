@@ -9,6 +9,7 @@ import {
   fetchMarketHistory,
   fetchMarketLatest,
   fetchMarketSnapshot,
+  fetchMarketStats,
   fetchMarketTimeline,
   fetchMarketTokens,
   fetchMarketRecorders,
@@ -18,6 +19,7 @@ import {
 // Narx o'zgarganda WebSocket (`/topic/market`, useMarketLiveHandler) darhol xabar beradi;
 // bu davriy so'rov — ulanish uzilgan paytlar uchun zaxira.
 const REFRESH_MS = 60_000
+const STATS_REFRESH_MS = 5 * 60_000
 
 export function useMarketBases(enabled = true) {
   return useQuery({
@@ -143,6 +145,21 @@ export function useMarketHistory(base: string | null, item: string | null, days:
     staleTime: 30_000,
     refetchInterval: REFRESH_MS,
     // Davr yoki item almashganda eski grafik xira holda turadi — sakrash yo'q
+    placeholderData: keepPreviousData,
+  })
+}
+
+/**
+ * Barcha hablarning `days` kundagi odatiy narxlari. Odatiy narx sekin o'zgaradi — jonli xabarda
+ * qayta olinmaydi, 5 daqiqada bir yangilanadi (joriy narxlar useMarketHubs'dan keladi).
+ */
+export function useMarketStats(enabled: boolean, days: number) {
+  return useQuery({
+    queryKey: ['market', 'stats', days],
+    queryFn: () => fetchMarketStats(days),
+    enabled,
+    staleTime: STATS_REFRESH_MS,
+    refetchInterval: STATS_REFRESH_MS,
     placeholderData: keepPreviousData,
   })
 }

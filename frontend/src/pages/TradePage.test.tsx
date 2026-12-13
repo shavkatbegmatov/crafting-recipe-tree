@@ -13,9 +13,13 @@ vi.mock('../contexts/AuthContext', () => ({
 }))
 
 const order = (price: number, amountKg: number) => ({ price, amountKg, owner: null, npc: true })
+// bestAsk/bestBid — backend'dagidek order kitobining eng yaxshi narxi
 const item = (code: string, asks: ReturnType<typeof order>[], bids: ReturnType<typeof order>[]) => ({
   code, asks, bids, pieces: false, itemId: null, name: null, nameUz: null, nameEn: null, nameUzCyr: null, imageUrl: null,
-  index: null, bestAsk: null, bestBid: null, askVolumeKg: null, bidVolumeKg: null, prevAsk: null, prevBid: null,
+  index: null,
+  bestAsk: asks.length ? Math.min(...asks.map((o) => o.price)) : null,
+  bestBid: bids.length ? Math.max(...bids.map((o) => o.price)) : null,
+  askVolumeKg: null, bidVolumeKg: null, prevAsk: null, prevBid: null,
 })
 
 // Ikki hab: Mareks — arzon sotuvchilar, tranzit — qimmat NPC xaridorlar (2026-12-06 ga yaqin)
@@ -30,6 +34,17 @@ const HUBS = [
   { id: 'transit', name: 'Transit' },
 ]
 
+const stat = (code: string, typicalAsk: number | null, typicalBid: number | null) => ({
+  code, hours: 48, snapshots: 40, typicalAsk, lowAsk: typicalAsk, highAsk: typicalAsk,
+  typicalBid, lowBid: typicalBid, highBid: typicalBid, askMoves: 6, bidMoves: 4,
+})
+
+// Odatiy narxlar: Mareks'da CarbonMass odatda 2,50 — hozirgi 1,76 arzon; tranzitda odatda 100 ga olinadi
+const STATS = [
+  { baseId: 'mareks', from: '', hours: 168, snapshots: 300, items: [stat('CarbonMass', 2.5, 1.7)] },
+  { baseId: 'transit', from: '', hours: 168, snapshots: 20, items: [stat('CarbonMass', null, 100)] },
+]
+
 vi.mock('../hooks/useMarket', () => ({
   useMarketHubs: () => ({
     bases: { data: HUBS, isLoading: false, isError: false, isSuccess: true },
@@ -37,6 +52,7 @@ vi.mock('../hooks/useMarket', () => ({
     loading: false,
     someFailed: false,
   }),
+  useMarketStats: () => ({ data: STATS, isLoading: false, isError: false }),
 }))
 
 vi.mock('../hooks/useGameStorage', () => ({
@@ -127,5 +143,43 @@ describe('TradePage', () => {
     act(() => host.querySelector<HTMLButtonElement>('tbody button[aria-expanded]')!.click())
     expect(text()).toContain('Mareks · here')
     expect(text()).toContain(`${fmt(revenue)}`.replace('+', ''))
+  })
+
+  it('hablarni solishtirish: xulosa va narx matritsasi', () => {
+    render()
+    act(() => button('Compare hubs').click())
+    const summary = [...host.querySelectorAll('[data-testid="hub-summary"]')].map((r) => r.textContent ?? '')
+    expect(summary).toHaveLength(2)
+    expect(summary[0]).toContain('Mareks')
+    expect(summary[1]).toContain('Transit')
+    const [row] = [...host.querySelectorAll('[data-testid="compare-row"]')]
+    expect(row.textContent).toContain('Carbon Mass')
+    // Eng arzon olish — Mareks (1,76), eng qimmat sotish — tranzit (304,41)
+    expect(row.querySelector('[data-best-buy]')!.textContent).toBe('1.76')
+    expect(row.querySelector('[data-best-sell]')!.textContent).toContain('304.41')
+    const gap = ((304.41 - 1.76) / 1.76) * 100
+    expect(row.textContent).toContain(`+${Math.round(gap).toLocaleString('en-US')}%`)
+    // Katakcha shu habning marketiga olib boradi
+    expect(row.querySelector('a')!.getAttribute('href')).toBe('/market?base=mareks&item=CarbonMass')
+  })
+
+  it('foydali savdolar: odatdagidan arzon va qimmat, URL bilan', () => {
+    render('/trade?mode=deals')
+    const dealRows = () => [...host.querySelectorAll('[data-testid="deal-row"]')].map((r) => r.textContent ?? '')
+    // Mareks: 1,76 odatiy 2,50 dan 29,6% arzon, 7630 kg
+    expect(dealRows()).toHaveLength(1)
+    expect(dealRows()[0]).toContain('Mareks')
+    expect(dealRows()[0]).toContain('-29.6%')
+    expect(dealRows()[0]).toContain(fmt(7630 * (2.5 - 1.76)))
+    // Tranzit: 304,41 odatiy 100 dan qimmat — faqat 500 kg shu narxda olinadi
+    act(() => button('Pricier than usual').click())
+    expect(dealRows()).toHaveLength(1)
+    expect(dealRows()[0]).toContain('Transit')
+    expect(dealRows()[0]).toContain('+204%')
+    expect(dealRows()[0]).toContain(fmt(500 * (304.41 - 100)))
+    // Qayta sotish: Mareks'da spred bir pog'onadan kichik — foyda yo'q
+    act(() => button('Flip').click())
+    expect(dealRows()).toHaveLength(0)
+    expect(text()).toContain('No such deals right now')
   })
 })

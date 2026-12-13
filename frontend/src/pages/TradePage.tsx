@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from 'react'
+import { Fragment, useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
@@ -12,6 +12,8 @@ import { useLocalizedField } from '../hooks/useLanguage'
 import { useMarketHubs } from '../hooks/useMarket'
 import { normCode } from '../utils/craftProfit'
 import CargoPlanner from '../components/trade/CargoPlanner'
+import HubCompare from '../components/trade/HubCompare'
+import MarketDeals from '../components/trade/MarketDeals'
 import Chip from '../components/ui/Chip'
 import ItemImageIcon from '../components/ui/ItemImageIcon'
 import SortHeader from '../components/ui/SortHeader'
@@ -24,7 +26,14 @@ import {
   type HubBook, type StorageSale, type TradeRoute,
 } from '../utils/trade'
 
-type Mode = 'routes' | 'storage'
+type Mode = 'routes' | 'storage' | 'compare' | 'deals'
+const MODES: Mode[] = ['routes', 'storage', 'compare', 'deals']
+const MODE_LABELS: Record<Mode, string> = {
+  routes: 'trade.modeRoutes',
+  storage: 'trade.modeStorage',
+  compare: 'trade.modeCompare',
+  deals: 'trade.modeDeals',
+}
 type RouteSort = 'profit' | 'roi' | 'perUnit'
 type SaleSort = 'gain' | 'revenue'
 
@@ -40,8 +49,9 @@ const marketLink = (base: string, code: string) =>
   `/market?base=${encodeURIComponent(base)}&item=${encodeURIComponent(code)}`
 
 /**
- * Savdo yo'llari: barcha hablarning oxirgi order kitoblari bo'yicha qayerda sotib olib qayerda
- * sotish foydali va ombordagi mollarni qayerda qimmatroq sotish mumkin (hisob: utils/trade.ts).
+ * Savdo: barcha hablarning oxirgi order kitoblari bo'yicha qayerda sotib olib qayerda sotish
+ * foydali, ombordagi mollarni qayerda qimmatroq sotish mumkin (hisob: utils/trade.ts), hablarni
+ * solishtirish (utils/hubCompare.ts) va odatiy narxga nisbatan foydali savdolar (utils/deals.ts).
  */
 export default function TradePage() {
   const { t, i18n } = useTranslation()
@@ -51,7 +61,7 @@ export default function TradePage() {
   const contentWidth = useContentWidth()
   const goBack = useGoBack('/')
   const [params, setParams] = useSearchParams()
-  const mode: Mode = params.get('mode') === 'storage' ? 'storage' : 'routes'
+  const mode: Mode = MODES.find((m) => m === params.get('mode')) ?? 'routes'
   const from = params.get('from') ?? ''
   const to = params.get('to') ?? ''
   // ?q= — item sahifasidan kelganda shu item bo'yicha qidiruv
@@ -68,12 +78,15 @@ export default function TradePage() {
   const routes = useMemo(() => tradeRoutes(hubs), [hubs])
   const sales = useMemo(() => storageSales(storages.data ?? [], hubs), [storages.data, hubs])
 
-  const nameOf = (x: Named) => getField(x, 'name') || humanizeCode(x.code)
+  // useCallback: solishtirish va savdolar komponentlari ularga qarab hisobni qayta qiladi
+  const nameOf = useCallback((x: Named) => getField(x, 'name') || humanizeCode(x.code), [getField])
   const q = search.trim().toLowerCase()
   // Kod belgilarsiz: hablarda "Carbon Mass" va "CarbonMass" — bitta item
   const qCode = normCode(q)
-  const matches = (x: Named) =>
-    !q || nameOf(x).toLowerCase().includes(q) || (!!qCode && normCode(x.code).includes(qCode))
+  const matches = useCallback(
+    (x: Named) => !q || nameOf(x).toLowerCase().includes(q) || (!!qCode && normCode(x.code).includes(qCode)),
+    [q, qCode, nameOf],
+  )
 
   const visibleRoutes = useMemo(
     () => sortByKey(
@@ -149,17 +162,21 @@ export default function TradePage() {
         <>
           {/* Rejim va filtrlar — bitta qator, jadvaldan yuqorida */}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <div className="flex items-center gap-1.5">
-              <Chip active={mode === 'routes'} onClick={() => setParam('mode', '')}>{t('trade.modeRoutes')}</Chip>
-              <Chip active={mode === 'storage'} onClick={() => setParam('mode', 'storage')}>{t('trade.modeStorage')}</Chip>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {MODES.map((m) => (
+                <Chip key={m} active={mode === m} onClick={() => setParam('mode', m === 'routes' ? '' : m)}>
+                  {t(MODE_LABELS[m])}
+                </Chip>
+              ))}
             </div>
-            {mode === 'routes' ? (
+            {mode === 'routes' && (
               <div className="flex flex-wrap items-center gap-2">
                 <HubSelect label={t('trade.from')} value={from} hubs={hubs} onChange={(v) => setParam('from', v)} />
                 <ArrowRight size={12} className="text-skin-dark" aria-hidden="true" />
                 <HubSelect label={t('trade.to')} value={to} hubs={hubs} onChange={(v) => setParam('to', v)} />
               </div>
-            ) : (
+            )}
+            {mode === 'storage' && (
               <Chip active={onlyGain} onClick={() => setOnlyGain((v) => !v)} title={t('trade.onlyGainHint')}>
                 {t('trade.onlyGain')}
               </Chip>
@@ -196,7 +213,7 @@ export default function TradePage() {
             {someFailed && <span className="text-red-400">{t('trade.hubFailed')}</span>}
           </div>
 
-          {!loading && (
+          {!loading && (mode === 'routes' || mode === 'storage') && (
             <p className="text-[11px] text-skin-muted">
               {mode === 'routes'
                 ? t('trade.routesSummary', { routes: routes.length, items: new Set(routes.map((r) => r.code)).size })
@@ -206,6 +223,10 @@ export default function TradePage() {
 
           {loading ? (
             <div className="flex justify-center py-16"><Spinner /></div>
+          ) : mode === 'compare' ? (
+            <HubCompare hubs={hubs} nameOf={nameOf} matches={matches} locale={locale} />
+          ) : mode === 'deals' ? (
+            <MarketDeals hubs={hubs} storages={storages.data ?? []} nameOf={nameOf} matches={matches} locale={locale} />
           ) : mode === 'routes' ? (
             <>
               <CargoPlanner
@@ -247,7 +268,9 @@ export default function TradePage() {
               locale={locale}
             />
           )}
-          <p className="text-[11px] text-skin-dark">{t(mode === 'routes' ? 'trade.footnoteRoutes' : 'trade.footnoteStorage')}</p>
+          {(mode === 'routes' || mode === 'storage') && (
+            <p className="text-[11px] text-skin-dark">{t(mode === 'routes' ? 'trade.footnoteRoutes' : 'trade.footnoteStorage')}</p>
+          )}
         </>
       )}
     </div>
