@@ -106,6 +106,34 @@ class TelegramTextsTest {
         assertThat(TelegramTexts.supports(NotificationType.ROUTE_ALERT)).isTrue();
     }
 
+    // ------------------------------------------------------------------ orderlar raqobati
+
+    private static final String ORDER_PARAMS = """
+            {"baseId":"base-123456789","hub":null,"count":7,"orders":[
+             {"code":"Alumite","itemId":5,"name":"Алюмит","nameEn":"Alumite","side":"ask","myPrice":2.0,"rivalPrice":1.95},
+             {"code":"CarbonMass","side":"bid","myPrice":1500,"rivalPrice":1510.5}]}""";
+
+    @Test
+    @DisplayName("orderlar: tomon, item, sizning va raqib narxi; qolganlari soni; nomsiz hab — #id oxiri")
+    void orderUndercut() {
+        String html = TelegramTexts.notification("ru", NotificationType.ORDER_UNDERCUT, null, ORDER_PARAMS,
+                "https://erz-online.uz/trade?mode=orders");
+        assertThat(html).isEqualTo("📉 <b>Ваши ордера перебили</b> (#456789)\n"
+                + "• Продажа Алюмит: ваша 2,00 ₣ → <b>1,95 ₣</b>\n"
+                + "• Покупка Carbon Mass: ваша " + TelegramTexts.formatPrice(1500, "ru") + " ₣ → <b>"
+                + TelegramTexts.formatPrice(1510.5, "ru") + " ₣</b>\n"
+                + "…и ещё 5\n"
+                + "<a href=\"https://erz-online.uz/trade?mode=orders\">Открыть мои ордера</a>");
+        assertThat(TelegramTexts.orderUndercut("uz", ORDER_PARAMS, null))
+                .startsWith("📉 <b>Orderlaringizdan yaxshiroq narx qo'yishdi</b> (#456789)\n• Sotish Алюмит: sizniki "
+                        + TelegramTexts.formatPrice(2.0, "uz") + " ₣")
+                .endsWith("…yana 5 ta");
+        assertThat(TelegramTexts.orderUndercut("en", ORDER_PARAMS, null)).contains("• Buy Carbon Mass: yours 1,500 ₣ → <b>" + TelegramTexts.formatPrice(1510.5, "en") + " ₣</b>");
+        assertThat(TelegramTexts.orderUndercut("ru", "not json", null)).isNull();
+        assertThat(TelegramTexts.orderUndercut("ru", "{\"orders\":[{\"code\":\"X\"}]}", null)).isNull();
+        assertThat(TelegramTexts.supports(NotificationType.ORDER_UNDERCUT)).isTrue();
+    }
+
     // ------------------------------------------------------------------ boshqa turlar
 
     @Test
@@ -114,7 +142,8 @@ class TelegramTextsTest {
         for (String lang : TelegramTexts.LANGS) {
             for (String type : TelegramTexts.NOTIFICATION_TYPES) {
                 String params = NotificationType.PRICE_ALERT.equals(type) ? PARAMS
-                        : NotificationType.ROUTE_ALERT.equals(type) ? ROUTE_PARAMS : null;
+                        : NotificationType.ROUTE_ALERT.equals(type) ? ROUTE_PARAMS
+                        : NotificationType.ORDER_UNDERCUT.equals(type) ? ORDER_PARAMS : null;
                 assertThat(TelegramTexts.notification(lang, type, "pilot", params, null))
                         .as("%s / %s", lang, type).isNotBlank();
             }

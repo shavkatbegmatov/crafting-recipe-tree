@@ -26,6 +26,9 @@ public final class NotificationType {
     /** Foydalanuvchiga: narxi yangi hablar orasida belgilangan foydadan katta yo'l chiqdi (params — JSON). */
     public static final String ROUTE_ALERT = "ROUTE_ALERT";
 
+    /** Foydalanuvchiga: o'yindagi orderidan yaxshiroq narx qo'yildi (params — JSON). */
+    public static final String ORDER_UNDERCUT = "ORDER_UNDERCUT";
+
     private NotificationType() {
         // utility klass — instansiya yaratilmaydi
     }
