@@ -169,6 +169,7 @@ Oddiy kod o'zgarishlari (PR → CI → merge → avtomatik deploy) SSH'siz ham t
 | #126 | Craft foydasida "Из разных хабов" (`/profit?cross=1`, `crossHubProfit`): har ingredient eng arzon habda olinadi, mahsulot eng qimmat habda sotiladi. ⇄ belgisi qatnashgan hablar soni, ochilganda ingredient habi va bitta habdagi foyda bilan solishtirish. Tashish hisobga olinmaydi |
 | #127 | "Рейс" panelida "Туда и обратно" (`roundTrips`, tanlov `localStorage` `cargo.roundTrip`): ikki hab orasidagi borish va qaytish yuki birga, birinchi reys foydasi qaytish byudjetiga qo'shiladi. Har juft bir marta, foydaliroq tomondan; «откуда» — boshlanish habi |
 | #128 | Foydali yo'llar haqida bildirishnoma (`ROUTE_ALERT`, migratsiya `V42__route_alerts.sql`): "Торговля" sahifasida minimal foyda (`/api/route-alerts`). Snapshot kelganda `RouteAlertService` shu habga tegadigan yo'llarni narxi yangi (≤6 soat) hablar orasida hisoblaydi (`RouteFinder` — frontend `tradeRoutes` bilan bir xil), chegaradan foydali yangilari bitta xabarda saytga va Telegram'ga ketadi. Har yo'l haqida bir marta (`route_alert_hits`): chegaradan tushsa yoki 6 soatdan ko'p tasdiqlanmasa — yana xabar |
+| #129 | "Торговля" sahifasida «Куда слетать за ценами» (`utils/refreshPlan.ts`, `RefreshPlan`): narxi 6 soatdan eski hablar — ularga tayangan yo'llar foydasi bo'yicha (har item bo'yicha eng yaxshi yo'l), keyin omboringiz bor, lekin bozor narxi olinmagan bazalar — ombor qiymati bo'yicha. Yo'llar va ombor rejimlarida, yig'iladi (`localStorage` `trade.refreshOpen`) |
 
 Ochiq g'oyalar (foydalanuvchi hali so'ramagan):
 

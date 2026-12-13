@@ -1380,6 +1380,18 @@
     "here": "here",
     "storageLink": "Where is it pricier?"
   },
+  "refresh": {
+    "title": "Where to fly for fresh prices",
+    "subtitle": "Prices at these hubs are old or not captured yet, so routes through them use old prices. Open the market there with the recorder running and the prices will update.",
+    "noPrices": "no prices yet",
+    "routes": "routes: {{n}}",
+    "atStake": "profit up to {{value}} ₣",
+    "atStakeHint": "Sum of the best route per item through this hub, at old prices. Routes of one item share the same sellers and buyers, so only the best one counts.",
+    "best": "best: {{item}}, {{from}} → {{to}}, {{profit}} ₣",
+    "storage": "in storage: {{n}} items, ≈{{value}} ₣",
+    "storageHint": "Your storage at this base: revenue if sold at the best hub at known prices",
+    "footnote": "A route counts as fresh when both hubs’ prices are under {{hours}} h old. To get it into “Fresh only” and alerts, open the market at both hubs within {{hours}} h."
+  },
   "routeAlerts": {
     "title": "Profitable route alerts",
     "on": "On: from {{min}} ₣",
