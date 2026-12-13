@@ -48,6 +48,8 @@ public class MarketService {
     static final int MAX_TIMELINE = 20_000;
     /** O'zgarish qaysi davr bo'yicha hisoblanadi. */
     static final Duration CHANGE_WINDOW = Duration.ofHours(24);
+    /** Odatiy narx statistikasining eng uzun davri — barcha hablar bir so'rovda o'qiladi. */
+    static final int MAX_STATS_DAYS = 30;
 
     private final MarketBaseRepository baseRepository;
     private final MarketSnapshotRepository snapshotRepository;
@@ -459,6 +461,73 @@ public class MarketService {
                 baseId, itemCode, from, MAX_HISTORY_POINTS));
         Collections.reverse(points);
         return points;
+    }
+
+    /**
+     * Barcha hablar bo'yicha so'nggi {@code days} kundagi odatiy narxlar va savdo faolligi (hisob:
+     * {@link MarketStatsCalculator}). Davr boshidagi holat uchun har habning davrdan oldingi
+     * oxirgi snapshoti ham o'qiladi; oxirgi narxlar hab oxirgi marta kuzatilgan vaqtgacha amal
+     * qiladi. Davrda kuzatilmagan hablar statistikasi bo'sh (soat 0) bo'ladi.
+     */
+    @Transactional(readOnly = true)
+    public List<MarketHubStatsDto> stats(int days) {
+        int d = Math.max(1, Math.min(days, MAX_STATS_DAYS));
+        Instant now = Instant.now();
+        Instant from = now.minus(Duration.ofDays(d));
+        OffsetDateTime fromTs = OffsetDateTime.ofInstant(from, ZoneOffset.UTC);
+
+        Map<String, Instant> seen = new HashMap<>();
+        jdbc.query("SELECT id, last_seen_at FROM market_bases",
+                rs -> {
+                    seen.put(rs.getString("id"), instant(rs, "last_seen_at"));
+                });
+
+        // Snapshot chegaralari muhim: bo'sh snapshot ham oldingi narxlarni "tugatadi" — LEFT JOIN
+        Map<String, List<MarketStatsCalculator.Snap>> byBase = new LinkedHashMap<>();
+        long[] lastId = {Long.MIN_VALUE};
+        jdbc.query("""
+                WITH s AS (
+                    SELECT id, base_id, captured_at
+                      FROM market_snapshots
+                     WHERE captured_at >= ?
+                    UNION ALL
+                    SELECT id, base_id, captured_at FROM (
+                        SELECT DISTINCT ON (base_id) id, base_id, captured_at
+                          FROM market_snapshots
+                         WHERE captured_at < ?
+                         ORDER BY base_id, captured_at DESC, id DESC
+                    ) pre
+                )
+                SELECT s.id, s.base_id, s.captured_at,
+                       p.item_code, p.best_ask, p.best_bid, p.ask_volume_kg, p.bid_volume_kg
+                  FROM s
+                  LEFT JOIN market_prices p ON p.snapshot_id = s.id
+                 ORDER BY s.base_id, s.captured_at, s.id
+                """, rs -> {
+            long id = rs.getLong("id");
+            List<MarketStatsCalculator.Snap> snaps =
+                    byBase.computeIfAbsent(rs.getString("base_id"), k -> new ArrayList<>());
+            if (id != lastId[0]) {
+                lastId[0] = id;
+                snaps.add(new MarketStatsCalculator.Snap(id, instant(rs, "captured_at"), new ArrayList<>()));
+            }
+            String code = rs.getString("item_code");
+            if (code != null) {
+                snaps.get(snaps.size() - 1).rows().add(new MarketStatsCalculator.Row(code,
+                        dbl(rs, "best_ask"), dbl(rs, "best_bid"), dbl(rs, "ask_volume_kg"), dbl(rs, "bid_volume_kg")));
+            }
+        }, fromTs, fromTs);
+
+        List<MarketHubStatsDto> out = new ArrayList<>(byBase.size());
+        byBase.forEach((baseId, snaps) -> {
+            Instant lastAt = snaps.get(snaps.size() - 1).at();
+            Instant end = later(seen.get(baseId), lastAt);
+            if (end.isAfter(now)) {
+                end = now;
+            }
+            out.add(MarketStatsCalculator.hub(baseId, snaps, from, end));
+        });
+        return out;
     }
 
     // ------------------------------------------------------------------ yordamchilar

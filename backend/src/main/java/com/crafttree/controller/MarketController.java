@@ -109,4 +109,10 @@ public class MarketController {
                                              @RequestParam(defaultValue = "30") int days) {
         return marketService.history(base, item, days);
     }
+
+    @GetMapping("/stats")
+    @Operation(summary = "Barcha hablar: so'nggi `days` kundagi odatiy narxlar (vaqt bo'yicha og'irlikli) va savdo faolligi")
+    public List<MarketHubStatsDto> stats(@RequestParam(defaultValue = "7") int days) {
+        return marketService.stats(days);
+    }
 }

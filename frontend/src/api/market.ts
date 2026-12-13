@@ -87,6 +87,36 @@ export interface MarketPricePoint {
   bidVolumeKg: number | null
 }
 
+/**
+ * Itemning davrdagi odatiy narxi va savdo faolligi (bitta habda). Narxlar vaqt bo'yicha
+ * og'irlikli: snapshotdagi narx keyingi snapshotgacha amal qilgan deb hisoblanadi.
+ */
+export interface MarketItemStats {
+  code: string
+  /** Item bozorda kuzatilgan vaqt, soat */
+  hours: number
+  snapshots: number
+  /** Odatiy narx — og'irlikli mediana; low/high — 10- va 90-persentil (chetki narxlarsiz) */
+  typicalAsk: number | null
+  lowAsk: number | null
+  highAsk: number | null
+  typicalBid: number | null
+  lowBid: number | null
+  highBid: number | null
+  /** Eng yaxshi narx yoki hajm o'zgargan holatlar soni — savdo faolligi */
+  askMoves: number
+  bidMoves: number
+}
+
+export interface MarketHubStats {
+  baseId: string
+  from: string
+  /** Davrda narxlar ma'lum bo'lgan vaqt, soat */
+  hours: number
+  snapshots: number
+  items: MarketItemStats[]
+}
+
 export interface MarketToken {
   id: number
   name: string
@@ -119,6 +149,12 @@ export async function fetchMarketSnapshot(id: number): Promise<MarketLatest> {
 
 export async function fetchMarketHistory(base: string, item: string, days: number): Promise<MarketPricePoint[]> {
   const { data } = await client.get('/market/history', { params: { base, item, days } })
+  return data
+}
+
+/** Barcha hablar: so'nggi `days` kundagi odatiy narxlar va savdo faolligi. */
+export async function fetchMarketStats(days: number): Promise<MarketHubStats[]> {
+  const { data } = await client.get('/market/stats', { params: { days } })
   return data
 }
 
