@@ -1449,10 +1449,11 @@
     "colStock": "Omborda",
     "stockHint": "Shu habdagi omboringizda bu itemdan qancha bor",
     "colBuyAt": "Order bilan olish",
-    "buyAtHint": "Sotib olish orderi — eng yaxshi xaridordan bir pog'ona (0,01 ₣) qimmat",
+    "buyAtHint": "Sotib olish orderi — eng yaxshi xaridordan bir pog'ona (0,01 ₣) qimmat, lekin xaridorlarning odatiy narxidan arzon emas",
     "colSellAt": "Order bilan sotish",
     "sellAtHint": "Sotish orderi — eng yaxshi sotuvchidan bir pog'ona arzon, lekin odatiy narxdan qimmat emas",
     "capped": "Eng yaxshi sotuvchi hozir {{ask}} so'ramoqda — odatdagidan ancha qimmat, shuning uchun odatiy narx olindi",
+    "raised": "Eng yaxshi xaridor hozir {{bid}} taklif qilmoqda — odatdagidan ancha arzon, bunday narxga sotishlari qiyin, shuning uchun xaridorlarning odatiy narxi olindi",
     "colMargin": "Marja",
     "marginHint": "Foyda sotib olish narxiga nisbatan, %",
     "colPerUnit": "1 birlikka",
@@ -1470,7 +1471,7 @@
     "footnote": "Odatiy narx — tanlangan davrdagi mediana, har narx qancha vaqt turgani hisobga olinadi, shuning uchun qisqa sakrashlar uni buzmaydi. Faqat narxi yangi (≤ {{hours}} soat) hablar va kamida {{minHours}} soat kuzatilgan itemlar hisobga olinadi.",
     "footnoteCheap": "Potensial — odatiy narxda order bilan yoki boshqa habda qayta sotilsa; bu taxmin, kafolat emas.",
     "footnoteRich": "Item shu habdagi omboringizda bo'lsa, hozir sotish uchun yaxshi payt.",
-    "footnoteFlip": "Orderlar darhol bajarilmaydi: foyda boshqa o'yinchilar qanchalik tez sotib-olishiga bog'liq. «Faollik» item bozori qanchalik jonli ekanini ko'rsatadi."
+    "footnoteFlip": "Orderlar darhol bajarilmaydi: foyda boshqa o'yinchilar qanchalik tez sotib-olishiga bog'liq. «Faollik» item bozori qanchalik jonli ekanini ko'rsatadi. Sotuvchilar odatda xaridorlardan uch baravardan ko'proq so'raydigan itemlar ko'rsatilmaydi — u yerda jonli savdo yo'q."
   },
   "itemMarket": {
     "title": "Hablardagi narxlar",

@@ -6,7 +6,8 @@
  *   (ordermen) yoki boshqa habda sotish mumkin.
  * - Дороже обычного — xaridorlar odatdagidan qimmat olmoqda: ombordagi molni hozir sotish payti.
  * - Перепродажа — bitta habda ordermen olib-sotish: eng yaxshi bid'dan bir pog'ona yuqori sotib
- *   olish va eng yaxshi ask'dan bir pog'ona past sotish (lekin odatiy narxdan qimmat emas).
+ *   olish (lekin odatiy bid'dan arzon emas) va eng yaxshi ask'dan bir pog'ona past sotish (lekin
+ *   odatiy ask'dan qimmat emas). "O'lik" kitoblar (odatiy ask odatiy bid'dan juda yuqori) chiqmaydi.
  *
  * Eskirgan hablar (narxlar STALE_HOURS dan eski) va tarixi kam itemlar hisobga olinmaydi.
  */
@@ -21,6 +22,12 @@ export const MIN_STATS_HOURS = 6
 export const MIN_STATS_SNAPSHOTS = 3
 /** O'yindagi narx qadami (₣) — boshqalardan bir pog'ona oldinga o'tish uchun. */
 export const TICK = 0.01
+/**
+ * Qayta sotish: odatiy ask odatiy bid'dan shuncha baravardan ko'p qimmat bo'lsa, kitob "o'lik" —
+ * ikki tomon bir-biriga yaqinlashmaydi (masalan ask 10 000, bid 3), haqiqiy savdo yo'q.
+ * Prod'da odatiy nisbat 1,2–1,5.
+ */
+export const MAX_FLIP_SPREAD = 3
 
 export interface DealBase {
   hubId: string
@@ -58,6 +65,8 @@ export interface FlipDeal extends DealBase {
   /** Sotib olish ordeni narxi va sotish ordeni narxi */
   buyAt: number
   sellAt: number
+  /** Sotib olish narxi odatiy bid'gacha ko'tarildi (joriy eng yaxshi bid odatdagidan past) */
+  raised: boolean
   /** Sotish narxi odatiy ask bilan cheklandi (joriy ask odatdagidan qimmat) */
   capped: boolean
   /** (sellAt − buyAt) / buyAt, % */
@@ -166,8 +175,12 @@ export function richBids(
 
 /**
  * Bitta habda ordermen olib-sotish: eng yaxshi bid'dan bir pog'ona yuqori olish va eng yaxshi
- * ask'dan bir pog'ona past (odatiy ask'dan qimmat emas) sotish. `activeOnly` — ikkala tomonda
- * ham davrda savdo bo'lgan itemlar (aks holda order to'lmay turib qolishi mumkin).
+ * ask'dan bir pog'ona past sotish. Ikkala narx ham odatiy narxlar bilan cheklanadi: kimdir hozir
+ * 1,00 lik "pastki" bid qo'ygan bo'lsa, o'shanga yaqin narxda hech kim sotmaydi — xarid odatiy
+ * bid'dan arzon hisoblanmaydi; sotish esa odatiy ask'dan qimmat hisoblanmaydi. Ikkala tomonning
+ * odatiy narxi bo'lishi va ular bir-biridan `MAX_FLIP_SPREAD` baravardan ko'p uzoq bo'lmasligi
+ * kerak. `activeOnly` — ikkala tomonda ham davrda savdo bo'lgan itemlar (aks holda order to'lmay
+ * turib qolishi mumkin).
  */
 export function flipDeals(
   hubs: readonly HubBook[], stats: readonly MarketHubStats[], minPct: number, activeOnly: boolean,
@@ -176,17 +189,22 @@ export function flipDeals(
   const out: FlipDeal[] = []
   for (const c of candidates(hubs, statsIndex(stats), now)) {
     const { bestAsk, bestBid } = c.item
-    if (bestAsk == null || bestBid == null) continue
+    const { typicalAsk, typicalBid } = c.stats
+    if (bestAsk == null || bestBid == null || typicalAsk == null || typicalBid == null || typicalBid <= 0) continue
+    if (typicalAsk > typicalBid * MAX_FLIP_SPREAD) continue
     if (activeOnly && (c.stats.askMoves < 1 || c.stats.bidMoves < 1)) continue
-    const buyAt = round2(bestBid + TICK)
+    const outbid = round2(bestBid + TICK)
+    const raised = typicalBid > outbid
+    const buyAt = raised ? round2(typicalBid) : outbid
     const undercut = round2(bestAsk - TICK)
-    const capped = c.stats.typicalAsk != null && c.stats.typicalAsk < undercut
-    const sellAt = capped ? c.stats.typicalAsk! : undercut
+    const capped = typicalAsk < undercut
+    const sellAt = capped ? round2(typicalAsk) : undercut
     if (sellAt <= buyAt) continue
     const margin = ((sellAt - buyAt) / buyAt) * 100
     if (margin < minPct) continue
     out.push({
-      ...c, buyAt, sellAt, capped, margin, perUnit: sellAt - buyAt, moves: c.stats.askMoves + c.stats.bidMoves,
+      ...c, buyAt, sellAt, raised, capped, margin, perUnit: sellAt - buyAt,
+      moves: c.stats.askMoves + c.stats.bidMoves,
     })
   }
   return out.sort((a, b) => b.margin - a.margin)
