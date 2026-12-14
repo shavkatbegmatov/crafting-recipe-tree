@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import type { BotTrackPoint, MapBot } from '../api/map'
 import {
-  BOT_COLORS, DEFAULT_BOT_PERIOD, applyLive, botColor, botFocus, botHeading, botLabel, botPosition, formatCoord,
-  isBotLive, mergeLiveTrack, parseBotPeriod, trackAlpha, trackSegments, withLive,
+  BOT_COLORS, DEFAULT_BOT_PERIOD, applyLive, botColor, botFocus, botHeading, botLabel, botPosition,
+  buildAnimPath, formatCoord, isBotLive, mergeLiveTrack, parseBotPeriod, polylineAt, trackAlpha,
+  trackSegments, withLive,
 } from './mapBots'
 
 const bot = (over: Partial<MapBot> = {}): MapBot => ({
@@ -92,14 +93,54 @@ describe('jonli botlar', () => {
     expect(s.get(ID)!.trail[1][3]).toBe(1)
   })
 
-  it('yo\'l davomi: bazadagidan keyingi jonli nuqtalar qo\'shiladi', () => {
+  it('xabarlar: bir nechta burilish nuqtasi bo\'lsa hammasi saqlanadi', () => {
+    let s = applyLive(new Map(), [{ id: ID, name: 'Bot 2', t: 1000, x: 10, y: 10 }])
+    s = applyLive(s, [{
+      id: ID,
+      name: null,
+      t: 2000,
+      x: 20,
+      y: 15,
+      points: [
+        [1300, 15, 10, 0],
+        [1700, 20, 10, 0],
+        [2000, 20, 15, 0],
+      ],
+    }])
+    expect(s.get(ID)!.trail).toEqual([
+      [1000, 10, 10, 1],
+      [1300, 15, 10, 0],
+      [1700, 20, 10, 0],
+      [2000, 20, 15, 0],
+    ])
+  })
+
+  it('yo\'l davomi: bazadagidan keyingi jonli nuqtalar qo\'shiladi va seg=1 saqlanadi', () => {
     const db: BotTrackPoint[] = [[1000, 0, 0, 1], [2000, 10, 0, 0]]
     const live: BotTrackPoint[] = [[1500, 5, 0, 1], [3000, 20, 0, 0], [4000, 30, 0, 0]]
     expect(mergeLiveTrack(db, live)).toEqual([...db, [3000, 20, 0, 0], [4000, 30, 0, 0]])
+    // birinchi jonli nuqta seg=1 bo'lsa saqlanadi
+    expect(mergeLiveTrack(db, [[2500, 11, 0, 1]])[2][3]).toBe(1)
     // jonli nuqta yetib bo'lmaydigan joyda — sakrash
     expect(mergeLiveTrack(db, [[2500, 9000, 0, 0]])[2][3]).toBe(1)
     expect(mergeLiveTrack(db, [])).toBe(db)
     expect(mergeLiveTrack([], live)[0]).toEqual([1500, 5, 0, 1])
+  })
+
+  it('animatsiya marshruti: oraliq burilishlarni oladi va masofa bo\'yicha yuradi', () => {
+    const pts: BotTrackPoint[] = [
+      [1000, 0, 0, 1],
+      [2000, 10, 0, 0],
+      [3000, 10, 10, 0],
+    ]
+    const built = buildAnimPath([0, 0], [0, 0], pts, [10, 10])
+    expect(built).toEqual({ path: [[0, 0], [10, 0], [10, 10]], cutTime: 1000 })
+
+    const mid = polylineAt(built.path, 0.75)
+    expect(mid.pos[0]).toBeCloseTo(10)
+    expect(mid.pos[1]).toBeCloseTo(5)
+    expect(mid.drawn).toEqual([[0, 0], [10, 0], [10, 5]])
+    expect(mid.heading).toBeCloseTo(Math.PI / 2)
   })
 
   it('withLive: yangiroq jonli joy ustun, eskirog\'i joyni o\'zgartirmaydi', () => {

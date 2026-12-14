@@ -55,11 +55,12 @@ export function trackSegments(points: readonly BotTrackPoint[]): BotTrackPoint[]
 
 // --- real vaqt -------------------------------------------------------------
 
-/** Bot shundan yangi ko'rilgan bo'lsa — "jonli" (recorder har ~2 s yuboradi, turgan bot — har 20 s). */
+/** Bot shundan yangi ko'rilgan bo'lsa — "jonli" (recorder har ~1 s yuboradi, turgan bot — har 20 s). */
 export const LIVE_MS = 60_000
-/** Bot tezligi ~8–17 hujayra/s; undan tezroq "yurish" — sakrash (yangi bo'lak). */
-const MAX_SPEED = 20
-const JUMP_SLACK = 2
+/** Bot tezligi ~8–17 hujayra/s (tez reaktivlar ~25–30); tarmoq kechikishi bilan birga sakrash chegarasi. */
+const MAX_SPEED = 35
+const JUMP_SLACK = 30
+const GAP_MS = 60_000
 /** Sahifa ochiq turganda yig'iladigan jonli nuqtalar chegarasi (bitta bot uchun). */
 export const LIVE_TRAIL_MAX = 3000
 
@@ -69,7 +70,9 @@ export function isBotLive(lastSeenAt: string | null, now = Date.now()): boolean 
 
 /** Ikki nuqta orasida bot yetib bora olmaydi — sakrash (yoki uzoq tanaffusdan keyin boshqa joy). */
 function isJump(a: BotTrackPoint, b: readonly [number, number, number, ...number[]]): boolean {
-  const dt = Math.max(0, (b[0] - a[0]) / 1000)
+  const dtMs = b[0] - a[0]
+  if (dtMs > GAP_MS) return true
+  const dt = Math.max(0, dtMs / 1000)
   return Math.max(Math.abs(b[1] - a[1]), Math.abs(b[2] - a[2])) > MAX_SPEED * dt + JUMP_SLACK
 }
 
@@ -95,29 +98,126 @@ export function applyLive(
     const cur = next.get(b.id)
     if (cur && b.t < cur.t) continue
     const trail = cur ? cur.trail : []
-    const last = trail[trail.length - 1]
     let nextTrail = trail
-    if (!last || last[1] !== b.x || last[2] !== b.y) {
-      const p: BotTrackPoint = [b.t, b.x, b.y, !last || isJump(last, [b.t, b.x, b.y]) ? 1 : 0]
-      nextTrail = [...trail, p]
-      if (nextTrail.length > LIVE_TRAIL_MAX) nextTrail = nextTrail.slice(nextTrail.length - LIVE_TRAIL_MAX)
+    const incoming: BotTrackPoint[] = Array.isArray(b.points) && b.points.length > 0
+      ? [...b.points].sort((a, c) => a[0] - c[0])
+      : [[b.t, b.x, b.y, 0]]
+    const lastIn = incoming[incoming.length - 1]
+    if (lastIn && (lastIn[1] !== b.x || lastIn[2] !== b.y) && b.t >= lastIn[0]) {
+      incoming.push([b.t > lastIn[0] ? b.t : lastIn[0] + 1, b.x, b.y, 0])
     }
+    for (const p of incoming) {
+      const last = nextTrail[nextTrail.length - 1]
+      if (last && p[0] <= last[0]) continue
+      if (!last || last[1] !== p[1] || last[2] !== p[2] || p[3] === 1) {
+        const seg = !last || p[3] === 1 || isJump(last, p) ? 1 : 0
+        if (nextTrail === trail) nextTrail = [...trail]
+        nextTrail.push([p[0], p[1], p[2], seg])
+      }
+    }
+    if (nextTrail.length > LIVE_TRAIL_MAX) nextTrail = nextTrail.slice(nextTrail.length - LIVE_TRAIL_MAX)
     next.set(b.id, { name: b.name ?? cur?.name ?? null, t: b.t, x: b.x, y: b.y, trail: nextTrail })
   }
   return next
 }
 
 /**
- * Bazadagi yo'l + jonli davomi. Bazadagi yo'l ~1 daqiqa kechikib keladi — undan keyingi jonli
- * nuqtalar qo'shiladi; bot yetib bora olmaydigan joyda bo'lsa — yangi bo'lak.
+ * Bazadagi yo'l + jonli davomi. Bazadagi yo'l ~30 s kechikib keladi — undan keyingi jonli
+ * nuqtalar qo'shiladi; bot yetib bora olmaydigan joyda bo'lsa yoki seg=1 kelsa — yangi bo'lak.
  */
 export function mergeLiveTrack(points: readonly BotTrackPoint[], live: readonly BotTrackPoint[]): BotTrackPoint[] {
   const last = points[points.length - 1]
   const tail = last ? live.filter((p) => p[0] > last[0]) : live
   if (tail.length === 0) return points as BotTrackPoint[]
-  const first = tail[0]
-  const joined: BotTrackPoint = [first[0], first[1], first[2], !last || isJump(last, first) ? 1 : 0]
-  return [...points, joined, ...tail.slice(1)]
+  const out = [...points]
+  for (const p of tail) {
+    const prev = out[out.length - 1]
+    out.push([p[0], p[1], p[2], !prev || p[3] === 1 || isJump(prev, p) ? 1 : 0])
+  }
+  return out
+}
+
+/**
+ * Jonli animatsiya marshruti: avvalgi nuqtadan hozirgi nuqtagacha oraliq burilishlarni saqlaydi.
+ * `cutTime` — pastki qatlamda chizilishi kerak bo'lgan oxirgi nuqta vaqti (qolganini ustki qatlam chizadi).
+ */
+export function buildAnimPath(
+  prevTo: readonly [number, number],
+  curPos: readonly [number, number],
+  points: readonly BotTrackPoint[],
+  to: readonly [number, number],
+): { path: [number, number][]; cutTime: number | null } {
+  const start: [number, number] = [curPos[0], curPos[1]]
+  const last = points[points.length - 1]
+  if (last && last[1] === to[0] && last[2] === to[1] && last[3] !== 1) {
+    const minIdx = Math.max(0, points.length - 64)
+    for (let i = points.length - 2; i >= minIdx; i--) {
+      if (points[i + 1][3] === 1) break
+      if (points[i][1] === prevTo[0] && points[i][2] === prevTo[1]) {
+        const tail = points.slice(i + 1).map((p): [number, number] => [p[1], p[2]])
+        return { path: [start, ...tail], cutTime: points[i][0] }
+      }
+    }
+    if (points.length >= 2) {
+      return { path: [start, [to[0], to[1]]], cutTime: points[points.length - 2][0] }
+    }
+  }
+  return { path: [start, [to[0], to[1]]], cutTime: null }
+}
+
+/** Siniq chiziq bo'ylab `k` (0..1) ulushdagi holat, chizilgan dum va harakat yo'nalishi. */
+export function polylineAt(
+  path: readonly [number, number][],
+  k: number,
+): { pos: [number, number]; drawn: [number, number][]; heading: number | null } {
+  if (path.length === 0) return { pos: [0, 0], drawn: [], heading: null }
+  if (path.length === 1) return { pos: [path[0][0], path[0][1]], drawn: [[path[0][0], path[0][1]]], heading: null }
+
+  let total = 0
+  const lens: number[] = []
+  let lastHeading: number | null = null
+  for (let i = 0; i < path.length - 1; i++) {
+    const dx = path[i + 1][0] - path[i][0]
+    const dy = path[i + 1][1] - path[i][1]
+    const len = Math.hypot(dx, dy)
+    lens.push(len)
+    total += len
+    if (len > 0) lastHeading = Math.atan2(dy, dx)
+  }
+
+  const clamped = Math.min(1, Math.max(0, k))
+  if (total === 0 || clamped >= 1) {
+    const end = path[path.length - 1]
+    return { pos: [end[0], end[1]], drawn: path.map(([x, y]) => [x, y]), heading: lastHeading }
+  }
+  if (clamped <= 0) {
+    let firstHeading: number | null = lastHeading
+    for (let i = 0; i < lens.length; i++) {
+      if (lens[i] > 0) {
+        firstHeading = Math.atan2(path[i + 1][1] - path[i][1], path[i + 1][0] - path[i][0])
+        break
+      }
+    }
+    return { pos: [path[0][0], path[0][1]], drawn: [[path[0][0], path[0][1]]], heading: firstHeading }
+  }
+
+  let rem = clamped * total
+  const drawn: [number, number][] = [[path[0][0], path[0][1]]]
+  for (let i = 0; i < lens.length; i++) {
+    const len = lens[i]
+    const a = path[i]
+    const b = path[i + 1]
+    if (len > 0 && rem <= len) {
+      const f = rem / len
+      const pos: [number, number] = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]
+      drawn.push(pos)
+      return { pos, drawn, heading: Math.atan2(b[1] - a[1], b[0] - a[0]) }
+    }
+    rem -= len
+    drawn.push([b[0], b[1]])
+  }
+  const end = path[path.length - 1]
+  return { pos: [end[0], end[1]], drawn, heading: lastHeading }
 }
 
 /** Jonli joy bazadagidan yangi bo'lsa — joy, vaqt va yo'l davomi undan. */

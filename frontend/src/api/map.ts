@@ -81,8 +81,8 @@ export interface MapBots {
 }
 
 /**
- * Botning hozirgi joyi — `/user/queue/map-bots` orqali real vaqtda keladi (recorder har ~2 s
- * yuboradi). `t` — kuzatilgan vaqt (unix ms).
+ * Botning hozirgi joyi — `/user/queue/map-bots` orqali real vaqtda keladi (recorder har ~1 s
+ * yuboradi). `t` — kuzatilgan vaqt (unix ms), `points` — oradagi burilish nuqtalari.
  */
 export interface MapBotLive {
   id: string
@@ -90,6 +90,7 @@ export interface MapBotLive {
   t: number
   x: number
   y: number
+  points?: BotTrackPoint[]
 }
 
 export interface MapBotsLiveMessage {

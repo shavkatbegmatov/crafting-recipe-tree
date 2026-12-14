@@ -507,9 +507,21 @@ _MAX_BOT_NAME = 32
 _MIN_BOT_NAME = 3
 _BOT_PATCH = bytes([TYPE_BOT_DYNAMIC_PATCH])
 _MAX_PATCH_BOTS = 16
-# SCBotListDynamicPatch yozuvi: uuid(16) | 01 | i32 x | i32 y | u8 m | f64 | f64 | f64 | u8 k | u32.
-# m yoki k noldan farq qilsa yozuv uzunroq (tuzilishi noma'lum) — undan keyingilari o'qilmaydi.
+# SCBotListDynamicPatch yozuvi: uuid(16) | has_pos(0/1) | [i32 x | i32 y] | u8 m | f64 | f64 | f64 | u8 k | u32.
+# m yoki k noldan farq qilsa yozuv uzunroq (tuzilishi noma'lum) — recovery scan bilan keyingi bot topiladi.
 _PATCH_ENTRY = 55
+_PATCH_TAIL_LEN = 30
+_PATCH_MAX_SKIP = 512
+_MAX_PATCH_FLOAT = 1e12
+
+
+def _is_bot_move_at(frame: bytes, i: int) -> bool:
+    if i < 0 or i + _BOT_MOVE_LEN > len(frame) or frame[i] != _BOT_MOVE or not _is_uuid4(frame, i + 2):
+        return False
+    x0, y0, a, b, x1, y1, c, d = struct.unpack_from('<8i', frame, i + 18)
+    return (0 <= min(x0, y0, x1, y1) and max(x0, y0, x1, y1) < _MAX_CELL_COORD
+            and abs(x1 - x0) <= 1 and abs(y1 - y0) <= 1 and (x0, y0) != (x1, y1)
+            and all(0 <= v < 16 for v in (a, b, c, d)))
 
 
 def find_bot_moves(frame: bytes) -> list[tuple[str, int, int, int, int]]:
@@ -518,55 +530,116 @@ def find_bot_moves(frame: bytes) -> list[tuple[str, int, int, int, int]]:
     seen: set[tuple] = set()
     i = frame.find(_BOT_MOVE)
     while 0 <= i <= len(frame) - _BOT_MOVE_LEN:
-        if _is_uuid4(frame, i + 2):
-            x0, y0, a, b, x1, y1, c, d = struct.unpack_from('<8i', frame, i + 18)
-            if (0 <= min(x0, y0, x1, y1) and max(x0, y0, x1, y1) < _MAX_CELL_COORD
-                    and abs(x1 - x0) <= 1 and abs(y1 - y0) <= 1 and (x0, y0) != (x1, y1)
-                    and all(0 <= v < 16 for v in (a, b, c, d))):
-                key = (frame[i + 2:i + 18], x0, y0, x1, y1)
-                if key not in seen:
-                    seen.add(key)
-                    out.append((str(uuid.UUID(bytes=bytes(key[0]))), x0, y0, x1, y1))
-                i = frame.find(_BOT_MOVE, i + _BOT_MOVE_LEN)
-                continue
+        if _is_bot_move_at(frame, i):
+            x0, y0, _, _, x1, y1, _, _ = struct.unpack_from('<8i', frame, i + 18)
+            key = (frame[i + 2:i + 18], x0, y0, x1, y1)
+            if key not in seen:
+                seen.add(key)
+                out.append((str(uuid.UUID(bytes=bytes(key[0]))), x0, y0, x1, y1))
+            i = frame.find(_BOT_MOVE, i + _BOT_MOVE_LEN)
+            continue
         i = frame.find(_BOT_MOVE, i + 1)
     return out
 
 
-def find_bot_positions(frame: bytes) -> list[tuple[str, int, int]]:
+def _valid_patch_floats(frame: bytes, off: int) -> bool:
+    if off + 24 > len(frame):
+        return False
+    vals = struct.unpack_from('<3d', frame, off)
+    return all(math.isfinite(v) and -_MAX_PATCH_FLOAT <= v <= _MAX_PATCH_FLOAT for v in vals)
+
+
+def _parse_patch_entry(
+    frame: bytes, p: int, known_bots: set[str] | frozenset[str] = frozenset(),
+) -> tuple[str, tuple[int, int] | None, int] | None:
+    if p + 17 > len(frame) or not _is_uuid4(frame, p):
+        return None
+    has_pos = frame[p + 16]
+    if has_pos not in (0, 1):
+        return None
+    if p >= 2 and _is_bot_move_at(frame, p - 2):
+        return None
+    bot_id = str(uuid.UUID(bytes=bytes(frame[p:p + 16])))
+    if has_pos == 1:
+        if p + 25 > len(frame):
+            return None
+        x, y = struct.unpack_from('<ii', frame, p + 17)
+        if not (0 <= x < _MAX_CELL_COORD and 0 <= y < _MAX_CELL_COORD):
+            return None
+        tail = p + 25
+        if tail < len(frame) and frame[tail] == 0 and tail + 25 <= len(frame):
+            if not _valid_patch_floats(frame, tail + 1):
+                return None
+        return bot_id, (x, y), tail
+    tail = p + 17
+    if bot_id not in known_bots:
+        if tail + _PATCH_TAIL_LEN > len(frame) or frame[tail] != 0 or not _valid_patch_floats(frame, tail + 1):
+            return None
+    return bot_id, None, tail
+
+
+def _iter_patch_entries(
+    frame: bytes, known_bots: set[str] | frozenset[str] = frozenset(),
+) -> list[tuple[str, tuple[int, int] | None]]:
+    out: list[tuple[str, tuple[int, int] | None]] = []
+    i = frame.find(_BOT_PATCH)
+    while i >= 0:
+        if i + 19 <= len(frame) and 1 <= frame[i + 1] <= _MAX_PATCH_BOTS:
+            n = frame[i + 1]
+            p = i + 2
+            first = _parse_patch_entry(frame, p, known_bots)
+            if first is not None:
+                end_p = p
+                for idx in range(n):
+                    parsed = first if idx == 0 else _parse_patch_entry(frame, p, known_bots)
+                    if parsed is None:
+                        break
+                    bot_id, pos, tail = parsed
+                    out.append((bot_id, pos))
+                    end_p = tail
+                    if idx + 1 >= n:
+                        break
+                    nxt = tail + _PATCH_TAIL_LEN
+                    if (tail + _PATCH_TAIL_LEN <= len(frame) and frame[tail] == 0
+                            and frame[tail + 25] == 0 and _parse_patch_entry(frame, nxt, known_bots) is not None):
+                        p = nxt
+                    else:
+                        scan_start = nxt if pos is not None else tail
+                        limit = min(len(frame) - 17, nxt + _PATCH_MAX_SKIP)
+                        found = None
+                        for q in range(scan_start, limit + 1):
+                            if _parse_patch_entry(frame, q, known_bots) is not None:
+                                found = q
+                                break
+                        if found is None:
+                            break
+                        p = found
+                i = frame.find(_BOT_PATCH, max(i + 1, end_p))
+                continue
+        i = frame.find(_BOT_PATCH, i + 1)
+    return out
+
+
+def find_bot_positions(
+    frame: bytes, known_bots: set[str] | frozenset[str] = frozenset(),
+) -> list[tuple[str, int, int]]:
     """O'z botlarining joyi: [(bot_id, x, y)] — bot ro'yxati patch'idan (SCBotListDynamicPatch).
 
     `11 | u8 n | n × yozuv` (ko'pincha 75-turdagi to'plam freym ichida). Server buni har bir bot uchun
     ~1 soniyada yuboradi va bot kamera ko'rmaydigan joyda bo'lsa ham keladi — qadamlar (`find_bot_moves`)
     faqat ko'rinayotgan chunk'lar uchun keladi.
     """
-    out: list[tuple[str, int, int]] = []
-    i = frame.find(_BOT_PATCH)
-    while i >= 0:
-        if (i + 27 <= len(frame) and 1 <= frame[i + 1] <= _MAX_PATCH_BOTS and _is_uuid4(frame, i + 2)
-                and frame[i + 18] == 1):
-            p = i + 2
-            for _ in range(frame[i + 1]):
-                if p + 26 > len(frame) or not _is_uuid4(frame, p) or frame[p + 16] != 1:
-                    break
-                x, y = struct.unpack_from('<ii', frame, p + 17)
-                if 0 <= x < _MAX_CELL_COORD and 0 <= y < _MAX_CELL_COORD:
-                    out.append((str(uuid.UUID(bytes=bytes(frame[p:p + 16]))), x, y))
-                if p + _PATCH_ENTRY > len(frame) or frame[p + 25] != 0 or frame[p + 50] != 0:
-                    break
-                p += _PATCH_ENTRY
-        i = frame.find(_BOT_PATCH, i + 1)
-    return out
+    return [(bot_id, pos[0], pos[1]) for bot_id, pos in _iter_patch_entries(frame, known_bots) if pos is not None]
 
 
-def own_bot_ids(frame: bytes) -> set[str]:
+def own_bot_ids(frame: bytes, known_bots: set[str] | frozenset[str] = frozenset()) -> set[str]:
     """O'yinchining o'z botlari id'lari.
 
     Belgilar: freym SCBotInventory / SCBotExtractionInfo bilan boshlanadi (`36|uuid`, `37|uuid`) yoki
     bot ro'yxati patch'ida joyi bor (`find_bot_positions`). Bot ro'yxati faqat o'z botlarini o'z ichiga
     oladi — begona botlar bu ikki joyda uchramaydi (yozuvlarda tekshirilgan).
     """
-    out = {bot for bot, _, _ in find_bot_positions(frame)}
+    out = {bot for bot, _ in _iter_patch_entries(frame, known_bots)}
     if len(frame) > 17 and frame[0] in (TYPE_BOT_INVENTORY, TYPE_BOT_EXTRACTION) and _is_uuid4(frame, 1):
         out.add(str(uuid.UUID(bytes=bytes(frame[1:17]))))
     return out

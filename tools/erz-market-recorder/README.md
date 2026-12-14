@@ -194,10 +194,10 @@ Botlar yurganda o'yin atrofdagi xarita bo'laklarini yuboradi; recorder ularni sa
 (`/api/market/map/chunks`, o'sha recorder tokeni bilan). Saytda **Xarita** sahifasi chunklarni tog'
 jinslari bo'yicha ko'rsatadi: uzoqdan — har chunk asosiy jins rangida, yaqinlashganda — har hujayra.
 
-- **Botlar real vaqtda:** o'z botlaringizning hozirgi joyi alohida oqimda har ~2 soniyada
+- **Botlar real vaqtda:** o'z botlaringizning hozirgi joyi va burilish nuqtalari alohida oqimda har ~1 soniyada
   `/api/market/map/bots/live` ga ketadi (turgan bot — har 20 s). Sayt uni bot egasiga WebSocket orqali
   darhol uzatadi: xaritada bot o'yin bilan birga yuradi, «Следить» bilan kamera uning ortidan boradi.
-  Yo'lning o'zi (`bot_track`) avvalgidek ~1 daqiqada bir yuboriladi. Sayt ishlamasa — kutish 60 s gacha
+  Yo'lning o'zi (`bot_track`) ~30 soniyada bir yuboriladi. Sayt ishlamasa — kutish 60 s gacha
   uzayadi, o'yin trafigini o'qish to'xtamaydi.
 
 - **Chunk xabari** (`SCFieldChunkFullData`, tur 46; odatda 44-tur `SCCameraMove` freymi ichida keladi):
@@ -225,10 +225,10 @@ o'z tokeni bilan yuborilgan botlarni ko'radi; saytda nuqtalar 30 kun saqlanadi.
   i32 x0 | i32 y0 | 3 | 3 | i32 x1 | i32 y1 | 3 | 3 | f32 qadam vaqti`. Faqat kamera ko'rayotgan
   chunk'lar uchun keladi, lekin har hujayra.
 - **Nomlar** — `uuid | u8 uzunlik | UTF-8 nom` (kirishdagi 8-freym, 43 va 51-xabarlar).
-- Ikkala manba bitta kuzatuvlar oqimiga qo'shiladi (`bot_tracks.py`): to'g'ri chiziqdan 1 hujayradan
-  uzoqlashmagan nuqtalar tashlanadi, kesma 30 s dan uzun bo'lmaydi, bot turib qolsa — kelgan va ketgan
-  vaqti saqlanadi. Bot yetib bora olmaydigan joyda paydo bo'lsa yoki uzoq tanaffusdan keyin boshqa joyda
-  ko'rinsa — yangi bo'lak (xaritada tutashtirilmaydi). Faol bot uchun soatiga bir necha yuz nuqta.
+- Ikkala manba bitta kuzatuvlar oqimiga qo'shiladi (`bot_tracks.py`): faqat bir to'g'ri chiziqda ketgan
+  oraliq nuqtalar tashlanadi (`TOLERANCE = 0.0` — barcha burilishlar saqlanadi), kesma 30 s dan uzun
+  bo'lmaydi, bot turib qolsa — kelgan va ketgan vaqti saqlanadi. Bot yetib bora olmaydigan joyda paydo
+  bo'lsa yoki uzoq tanaffusdan keyin boshqa joyda ko'rinsa — yangi bo'lak (xaritada tutashtirilmaydi).
 
 ## Eslatmalar
 

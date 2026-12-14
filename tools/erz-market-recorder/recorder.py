@@ -134,7 +134,7 @@ class Recorder:
         """Botlar: o'zinikilarini aniqlash, nomlari va yo'li (qadamlardan burilish nuqtalari)."""
         if not frame:
             return
-        for bot in own_bot_ids(frame) - self.own_bots.keys():
+        for bot in own_bot_ids(frame, self.own_bots.keys()) - self.own_bots.keys():
             market_db.mark_own_bot(self.db, bot, ts)
             self.own_bots[bot] = None
             if self._name_frame:
@@ -147,24 +147,39 @@ class Recorder:
             if self.own_bots:
                 self.on_bot_names(find_bot_names(frame, list(self.own_bots)), ts)
         moves = find_bot_moves(frame)
-        positions = find_bot_positions(frame)
-        points = []
+        positions = find_bot_positions(frame, self.own_bots.keys())
+        by_bot: dict[str, list[tuple[int, int, int, int]]] = {}
         for bot_id, x0, y0, x1, y1 in moves:
-            points += self.tracks.add(bot_id, ts, x0, y0, x1, y1)
-            self._moves_since[bot_id] = self._moves_since.get(bot_id, 0) + 1
+            by_bot.setdefault(bot_id, []).append((x0, y0, x1, y1))
+        points = []
+        touched_own: list[str] = []
+        seen_touched: set[str] = set()
+        for bot_id, steps in by_bot.items():
+            cur = self.tracks.current(bot_id)
+            ordered = bot_tracks.order_moves(steps, (cur[1], cur[2]) if cur else None)
+            for x0, y0, x1, y1 in ordered:
+                points += self.tracks.add(bot_id, ts, x0, y0, x1, y1)
+            self._moves_since[bot_id] = self._moves_since.get(bot_id, 0) + len(ordered)
+            if bot_id in self.own_bots and bot_id not in seen_touched:
+                seen_touched.add(bot_id)
+                touched_own.append(bot_id)
         for bot_id, x, y in positions:
             points += self.tracks.observe(bot_id, ts, x, y)
             self._moves_since[bot_id] = self._moves_since.get(bot_id, 0) + 1
+            if bot_id in self.own_bots and bot_id not in seen_touched:
+                seen_touched.add(bot_id)
+                touched_own.append(bot_id)
         if self.live:
-            # real vaqt: faqat o'z botlari (qadamlar boshqalarning botlari uchun ham keladi)
-            for bot_id, _, _, x, y in moves:
-                if bot_id in self.own_bots:
-                    self.live.update(bot_id, ts, x, y, self.own_bots.get(bot_id))
-            for bot_id, x, y in positions:
-                if bot_id in self.own_bots:
-                    self.live.update(bot_id, ts, x, y, self.own_bots.get(bot_id))
+            # real vaqt: faqat o'z botlari (burilish nuqtalari va hozirgi joy)
+            own_pts = [p for p in points if p[0] in self.own_bots]
+            if own_pts:
+                self.live.add_points(own_pts)
+            for bot_id in touched_own:
+                cur = self.tracks.current(bot_id)
+                if cur:
+                    self.live.update(bot_id, cur[0], cur[1], cur[2], self.own_bots.get(bot_id))
         self.bot_moves += len(moves) + len(positions)
-        if ts - self._tracks_flushed >= 30:
+        if ts - self._tracks_flushed >= 15:
             points += self.tracks.flush()
             self._tracks_flushed = ts
         self._save_points(points, ts)
@@ -629,12 +644,19 @@ def cmd_import_map(a):
                                               visible=c['visible'], unix=ts)
             if not frame:
                 continue
-            for bot in own_bot_ids(frame):
+            for bot in own_bot_ids(frame, own.keys()):
                 own.setdefault(bot, ts)
             if frame[0] in BOT_NAME_FRAME_TYPES:
                 name_frames.append((ts, frame))
-            pts = [p for m in find_bot_moves(frame) for p in tracks.add(m[0], ts, *m[1:])]
-            pts += [p for b, x, y in find_bot_positions(frame) for p in tracks.observe(b, ts, x, y)]
+            by_bot: dict[str, list[tuple[int, int, int, int]]] = {}
+            for bot_id, x0, y0, x1, y1 in find_bot_moves(frame):
+                by_bot.setdefault(bot_id, []).append((x0, y0, x1, y1))
+            pts = []
+            for bot_id, steps in by_bot.items():
+                cur = tracks.current(bot_id)
+                for x0, y0, x1, y1 in bot_tracks.order_moves(steps, (cur[1], cur[2]) if cur else None):
+                    pts += tracks.add(bot_id, ts, x0, y0, x1, y1)
+            pts += [p for b, x, y in find_bot_positions(frame, own.keys()) for p in tracks.observe(b, ts, x, y)]
             points += market_db.save_track_points(db, pts) if pts else 0
         db.commit()
         print(f'{path}: {n} chunk yozildi')
