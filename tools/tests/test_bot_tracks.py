@@ -71,6 +71,40 @@ class TestErzProtocolBotPatch(unittest.TestCase):
         frame = bytes([erz_protocol.TYPE_BOT_DYNAMIC_PATCH, 1]) + move
         self.assertEqual(erz_protocol.find_bot_positions(frame), [])
 
+    def test_find_bot_moves_returns_center_for_3x3_and_1x1(self):
+        b0, u0 = _uid(10)
+        b1, u1 = _uid(11)
+        m3 = bytearray([4, 0]) + u0 + struct.pack('<8i', 4779, 19522, 3, 3, 4779, 19521, 3, 3) + struct.pack('<f', 0.06)
+        m1 = bytearray([4, 0]) + u1 + struct.pack('<8i', 100, 200, 1, 1, 101, 200, 1, 1) + struct.pack('<f', 0.06)
+        frame = bytes([44]) + m3 + m1
+        self.assertEqual(
+            erz_protocol.find_bot_moves(frame),
+            [(b0, 4780, 19523, 4780, 19522), (b1, 100, 200, 101, 200)],
+        )
+
+    def test_3x3_moves_and_1hz_patch_produce_straight_line_without_spikes(self):
+        b0, u0 = _uid(12)
+        tb = bot_tracks.TrackBuilder()
+        pts = []
+        t = 1000.0
+        for y0 in range(19522, 19510, -1):
+            move_frame = bytes([44, 4, 0]) + u0 + struct.pack('<8i', 4779, y0, 3, 3, 4779, y0 - 1, 3, 3) + struct.pack('<f', 0.06)
+            for bot_id, x0, cy0, x1, cy1 in erz_protocol.find_bot_moves(move_frame):
+                pts += tb.add(bot_id, t, x0, cy0, x1, cy1)
+            if y0 % 5 == 0:
+                # 1 Hz patch at exact center (and once lagged by 1 cell behind)
+                lag = 1 if y0 == 19515 else 0
+                patch_frame = bytes([75, erz_protocol.TYPE_BOT_DYNAMIC_PATCH, 1]) + _patch_entry(u0, (4780, y0 - 1 + 1 + lag))
+                for bot_id, px, py in erz_protocol.find_bot_positions(patch_frame):
+                    pts += tb.observe(bot_id, t + 0.02, px, py)
+            t += 0.1
+        pts += tb.flush(final=True)
+
+        self.assertEqual(
+            [(p[2], p[3]) for p in pts],
+            [(4780, 19523), (4780, 19511)],
+        )
+
 
 class TestTrackBuilder(unittest.TestCase):
     def test_preserves_90_deg_corner_180_turnaround_and_1_cell_jog(self):

@@ -487,7 +487,10 @@ def find_map_chunks(frame: bytes) -> list[dict]:
 #
 # SCChunkingTickUpdateChunkUpdateInfo (49) — chunk'dagi hodisalar (`evs`). Bot bir hujayradan
 # qo'shnisiga o'tganda (hodisa turi 4):
-#   04 | u8 | uuid bot | i32 x0 | i32 y0 | i32 3 | i32 3 | i32 x1 | i32 y1 | i32 3 | i32 3 | f32 qadam (s)
+#   04 | u8 | uuid bot | i32 x0 | i32 y0 | i32 w0 | i32 h0 | i32 x1 | i32 y1 | i32 w1 | i32 h1 | f32 qadam (s)
+# Bu xabarda (x, y) — botning `w × h` (odatda 3 × 3) to'rtburchagining chap-yuqori burchagi;
+# `SCBotListDynamicPatch` (17) va o'yin interfeysi esa markazni (`x + w // 2, y + h // 2`) beradi,
+# shuning uchun qadamlar markazga keltiriladi.
 # Xabar kamera ko'rib turgan chunk'lar uchun keladi (bot chegarada bo'lsa — ikki chunk uchun, takror),
 # odatda 44 (SCCameraMove) freymi ichida. O'yinchining o'z botlari: SCBotInventory (54) va
 # SCBotExtractionInfo (55) faqat ular uchun keladi, freym boshida `tur | uuid`. Bot nomi
@@ -519,23 +522,28 @@ def _is_bot_move_at(frame: bytes, i: int) -> bool:
     if i < 0 or i + _BOT_MOVE_LEN > len(frame) or frame[i] != _BOT_MOVE or not _is_uuid4(frame, i + 2):
         return False
     x0, y0, a, b, x1, y1, c, d = struct.unpack_from('<8i', frame, i + 18)
-    return (0 <= min(x0, y0, x1, y1) and max(x0, y0, x1, y1) < _MAX_CELL_COORD
-            and abs(x1 - x0) <= 1 and abs(y1 - y0) <= 1 and (x0, y0) != (x1, y1)
-            and all(0 <= v < 16 for v in (a, b, c, d)))
+    if not all(0 <= v < 16 for v in (a, b, c, d)):
+        return False
+    cx0, cy0 = x0 + a // 2, y0 + b // 2
+    cx1, cy1 = x1 + c // 2, y1 + d // 2
+    return (0 <= min(x0, y0, x1, y1) and max(cx0, cy0, cx1, cy1) < _MAX_CELL_COORD
+            and abs(cx1 - cx0) <= 1 and abs(cy1 - cy0) <= 1 and (cx0, cy0) != (cx1, cy1))
 
 
 def find_bot_moves(frame: bytes) -> list[tuple[str, int, int, int, int]]:
-    """Freymdagi bot qadamlari: [(bot_id, x0, y0, x1, y1)] — kelgan tartibda, takrorlarsiz."""
+    """Freymdagi bot qadamlari (markaz hujayrada): [(bot_id, x0, y0, x1, y1)] — kelgan tartibda, takrorlarsiz."""
     out: list[tuple[str, int, int, int, int]] = []
     seen: set[tuple] = set()
     i = frame.find(_BOT_MOVE)
     while 0 <= i <= len(frame) - _BOT_MOVE_LEN:
         if _is_bot_move_at(frame, i):
-            x0, y0, _, _, x1, y1, _, _ = struct.unpack_from('<8i', frame, i + 18)
-            key = (frame[i + 2:i + 18], x0, y0, x1, y1)
+            x0, y0, a, b, x1, y1, c, d = struct.unpack_from('<8i', frame, i + 18)
+            cx0, cy0 = x0 + a // 2, y0 + b // 2
+            cx1, cy1 = x1 + c // 2, y1 + d // 2
+            key = (frame[i + 2:i + 18], cx0, cy0, cx1, cy1)
             if key not in seen:
                 seen.add(key)
-                out.append((str(uuid.UUID(bytes=bytes(key[0]))), x0, y0, x1, y1))
+                out.append((str(uuid.UUID(bytes=bytes(key[0]))), cx0, cy0, cx1, cy1))
             i = frame.find(_BOT_MOVE, i + _BOT_MOVE_LEN)
             continue
         i = frame.find(_BOT_MOVE, i + 1)
