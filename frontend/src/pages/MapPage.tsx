@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
-  ArrowLeft, Bot as BotIcon, History, LocateFixed, LogIn, Map as MapIcon, Navigation, Package, Radio, X, Zap,
+  ArrowLeft, Bot as BotIcon, Copy, Crosshair, History, LocateFixed, LogIn, Map as MapIcon, Navigation, Package, Radio, X, Zap,
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useContentWidth } from '../hooks/useContentWidth'
@@ -15,19 +15,22 @@ import { useMarketHubs } from '../hooks/useMarket'
 import { useNow } from '../hooks/useNow'
 import { useThrottledValue } from '../hooks/useThrottledValue'
 import BotWatchSettings from '../components/map/BotWatchSettings'
+import DepositFinderPanel from '../components/map/DepositFinderPanel'
 import GameMapCanvas from '../components/map/GameMapCanvas'
-import type { CanvasBot } from '../components/map/GameMapCanvas'
+import type { CanvasBot, MapTarget } from '../components/map/GameMapCanvas'
 import MapTimeline from '../components/map/MapTimeline'
 import {
   OverviewCursor, PLAY_DURATION_MS, botAt, buildHistoryIndex, tileVersionAt,
 } from '../utils/mapHistory'
 import Spinner from '../components/ui/Spinner'
-import { CELL_GROUPS, CHUNK, SPACE_COLOR, codesMask, isSpace, rgbCss } from '../utils/mapCells'
+import { CELL_GROUPS, CHUNK, SPACE_COLOR, codesMask, isSpace, rgbCss, type CellGroup } from '../utils/mapCells'
 import type { MapMode } from '../utils/mapCells'
 import {
   BOT_PERIODS, DEFAULT_BOT_PERIOD, botCargoValue, botColor, botFocus, botIdleMinutes, botLabel,
   botPosition, formatBotCargo, formatCoord, isBotLive, parseBotPeriod, withLive,
 } from '../utils/mapBots'
+import type { DepositCluster } from '../utils/mapDeposits'
+import { toast } from '../utils/toast'
 import { mapClusters, parseView } from '../utils/mapView'
 import { mapAreas, satelliteAtCell, satelliteName, withUnexplored } from '../utils/mapSatellites'
 import SatelliteBadges from '../components/map/SatelliteBadges'
@@ -60,6 +63,7 @@ export default function MapPage() {
   const [hiddenBots, setHiddenBots] = useState<ReadonlySet<string>>(new Set())
   const [follow, setFollow] = useState<string | null>(null)
   const [expandedCargo, setExpandedCargo] = useState<string | null>(null)
+  const [selectedDeposit, setSelectedDeposit] = useState<{ id: string; target: MapTarget } | null>(null)
 
   const mode: MapMode = params.get('mode') === 'explored' ? 'explored' : 'geology'
   const hlParam = params.get('hl') ?? ''
@@ -265,6 +269,36 @@ export default function MapPage() {
     return p
   }, { replace: true })
 
+  const selectDeposit = (deposit: DepositCluster, rockGroup: CellGroup, originBot: CanvasBot | null) => {
+    stopFollow()
+    setParams((p) => {
+      p.set('hl', [...rockGroup.codes].sort((a, b) => a - b).join(','))
+      return p
+    }, { replace: true })
+    const rockName = t(`map.cell.${rockGroup.key}`)
+    const dist = deposit.distance != null ? ` · ${deposit.distance.toLocaleString(locale)}` : ''
+    setSelectedDeposit({
+      id: deposit.id,
+      target: {
+        pos: deposit.target,
+        from: originBot?.pos ?? null,
+        label: `${rockName}${dist}`,
+        color: rgbCss(rockGroup.color),
+      },
+    })
+    flyTo(deposit.bounds)
+  }
+
+  const copyTargetCoords = async (pos: readonly [number, number]) => {
+    const text = `${pos[0]}, ${pos[1]}`
+    try {
+      await navigator.clipboard?.writeText(text)
+      toast.success(t('map.deposits.copiedCoords', { coords: formatCoord(pos[0], pos[1]) }))
+    } catch {
+      toast.info(text)
+    }
+  }
+
   const data = overview.data
   const shown = useMemo(
     () => (data && histChunks ? { ...data, chunks: histChunks } : data),
@@ -423,7 +457,7 @@ export default function MapPage() {
                     </button>
                   </div>
                 )}
-                statusBadge={time == null && (liveCount > 0 || followed) && (
+                statusBadge={time == null && (liveCount > 0 || followed || selectedDeposit) && (
                   <div className="flex flex-wrap items-center gap-2">
                     {liveCount > 0 && (
                       <span
@@ -455,6 +489,33 @@ export default function MapPage() {
                         </button>
                       </span>
                     )}
+                    {selectedDeposit && (
+                      <span className="pointer-events-auto flex items-center gap-1.5 rounded-md border border-amber-500/40
+                        bg-dark-card/90 px-2 py-1 text-[11px] text-amber-200 shadow-panel">
+                        <Crosshair size={11} aria-hidden="true" />
+                        <span className="font-mono tabular-nums">
+                          {formatCoord(selectedDeposit.target.pos[0], selectedDeposit.target.pos[1])}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => void copyTargetCoords(selectedDeposit.target.pos)}
+                          title={t('map.deposits.copyCoords')}
+                          aria-label={t('map.deposits.copyCoords')}
+                          className="rounded p-px hover:bg-dark-gold/15 transition-colors"
+                        >
+                          <Copy size={11} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedDeposit(null)}
+                          title={t('map.deposits.clearTarget')}
+                          aria-label={t('map.deposits.clearTarget')}
+                          className="rounded p-px hover:bg-dark-gold/15 transition-colors"
+                        >
+                          <X size={11} />
+                        </button>
+                      </span>
+                    )}
                   </div>
                 )}
                 overview={shown}
@@ -471,6 +532,7 @@ export default function MapPage() {
                 areaLabels={areaLabels}
                 follow={time == null ? follow : null}
                 onFollowCancel={stopFollow}
+                target={time == null ? selectedDeposit?.target ?? null : null}
               />
               <MapTimeline
                 index={index}
@@ -765,6 +827,21 @@ export default function MapPage() {
             </aside>
           </div>
         </>
+      )}
+
+      {/* Eng yaqin boy ruda konlari */}
+      {data && data.chunks.length > 0 && (
+        <DepositFinderPanel
+          chunks={data.chunks}
+          bots={allBots}
+          followedBotId={follow}
+          highlight={highlight}
+          selectedTargetId={selectedDeposit?.id ?? null}
+          lang={lang}
+          locale={locale}
+          onSelectDeposit={selectDeposit}
+          onClearTarget={() => setSelectedDeposit(null)}
+        />
       )}
 
       {/* Botlar holati haqida bildirishnomalar (sayt va Telegram) */}
