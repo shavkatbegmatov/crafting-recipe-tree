@@ -88,7 +88,7 @@ export default function RouteAlertSettings({ locale }: { locale: string }) {
             </button>
           )}
         </form>
-        {enabled && <TelegramConnect compact />}
+        {enabled && <TelegramConnect compact type="ROUTE_ALERT" />}
       </div>
       <p className="text-[11px] text-skin-dark">{t('routeAlerts.hint', { hours: STALE_HOURS })}</p>
     </section>

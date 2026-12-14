@@ -2,6 +2,7 @@ package com.crafttree.controller;
 
 import com.crafttree.dto.TelegramLangRequest;
 import com.crafttree.dto.TelegramLinkDto;
+import com.crafttree.dto.TelegramMutedRequest;
 import com.crafttree.dto.TelegramStatusDto;
 import com.crafttree.entity.User;
 import com.crafttree.service.telegram.TelegramService;
@@ -45,6 +46,12 @@ public class TelegramController {
     @Operation(summary = "Bot xabarlari tili")
     public TelegramStatusDto lang(@AuthenticationPrincipal User user, @RequestBody TelegramLangRequest body) {
         return service.setLang(user, body.lang());
+    }
+
+    @PutMapping("/muted")
+    @Operation(summary = "Telegram'ga yuborilmaydigan bildirishnoma turlari (to'liq ro'yxat; sayt o'zgarmaydi)")
+    public TelegramStatusDto muted(@AuthenticationPrincipal User user, @RequestBody TelegramMutedRequest body) {
+        return service.setMuted(user, body.types());
     }
 
     @DeleteMapping

@@ -184,7 +184,7 @@ export default function ItemPriceAlerts({ code, quotes, hubs, priceUnit, locale 
       )}
 
       {/* Bildirishnoma Telegram'ga ham — shart bor yoki qo'shilayotgan bo'lsa */}
-      {(open || mine.length > 0) && <TelegramConnect compact className="mt-2" />}
+      {(open || mine.length > 0) && <TelegramConnect compact className="mt-2" type="PRICE_ALERT" />}
     </div>
   )
 }

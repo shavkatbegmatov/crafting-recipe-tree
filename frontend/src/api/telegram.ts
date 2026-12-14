@@ -9,6 +9,8 @@ export interface TelegramStatus {
   /** Bot xabarlari tili (sayt tili bilan sinxronlanadi) */
   lang: string | null
   linkedAt: string | null
+  /** Telegram'ga yuborilmaydigan bildirishnoma turlari (saytda baribir ko'rinadi) */
+  mutedTypes?: string[]
 }
 
 /** Bir martalik havola: t.me/<bot>?start=<token>, 15 daqiqa amal qiladi. */
@@ -29,6 +31,12 @@ export async function createTelegramLink(lang: string): Promise<TelegramLink> {
 
 export async function setTelegramLang(lang: string): Promise<TelegramStatus> {
   const { data } = await client.put('/telegram/lang', { lang })
+  return data
+}
+
+/** O'chirilgan turlarning to'liq ro'yxati (oldingisi almashtiriladi); javob — yangi holat. */
+export async function setTelegramMuted(types: string[]): Promise<TelegramStatus> {
+  const { data } = await client.put('/telegram/muted', { types })
   return data
 }
 

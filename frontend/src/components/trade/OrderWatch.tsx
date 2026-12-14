@@ -130,7 +130,7 @@ export default function OrderWatch({ hubs, nameOf, matches, locale }: {
               </button>
             )}
           </form>
-          {enabled && savedAlerts && <TelegramConnect compact />}
+          {enabled && savedAlerts && <TelegramConnect compact type="ORDER_UNDERCUT" />}
         </div>
         <p className="text-[11px] text-skin-dark">{t('orders.intro')}</p>
         {alerts && <p className="text-[11px] text-skin-dark">{t('orders.alertsHint')}</p>}

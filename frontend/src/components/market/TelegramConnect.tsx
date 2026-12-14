@@ -27,10 +27,17 @@ const LINK_TTL_MS = 15 * 60_000
  * to'liq ko'rinish (Bozor sahifasidagi "Mening shartlarim" va profil menyusidagi
  * {@code TelegramSection}) — sinov xabari va uzish ham.
  *
+ * type — panel qaysi bildirishnoma turiga tegishli (masalan, PRICE_ALERT): foydalanuvchi uni
+ * profil menyusida Telegram uchun o'chirgan bo'lsa, "ulangan" yonida shu haqda ogohlantiriladi.
+ *
  * Xatolar (axios) global mutation toast'iga tushmasligi uchun API to'g'ridan-to'g'ri chaqiriladi —
  * backend xabarlari inglizcha, foydalanuvchiga o'z tilidagi matn ko'rsatiladi.
  */
-export default function TelegramConnect({ compact = false, className = '' }: { compact?: boolean; className?: string }) {
+export default function TelegramConnect({ compact = false, className = '', type }: {
+  compact?: boolean
+  className?: string
+  type?: string
+}) {
   const { t, i18n } = useTranslation()
   const { user } = useAuth()
   const qc = useQueryClient()
@@ -116,6 +123,7 @@ export default function TelegramConnect({ compact = false, className = '' }: { c
 
   const btn = 'text-[11px] text-skin-muted hover:text-dark-gold disabled:opacity-50'
   const who = status.username ? `@${status.username}` : status.firstName
+  const mutedHere = type != null && (status.mutedTypes ?? []).includes(type)
 
   return (
     <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] ${className}`} data-testid="telegram-connect">
@@ -126,6 +134,9 @@ export default function TelegramConnect({ compact = false, className = '' }: { c
             {t('telegram.linked')}
             {who && <span className="text-skin-dark">· {who}</span>}
           </span>
+          {mutedHere && (
+            <span className="text-amber-400" data-testid="telegram-muted-here">{t('telegram.mutedHere')}</span>
+          )}
           {!compact && (
             <>
               <button type="button" onClick={test} disabled={busy != null} className={btn}>

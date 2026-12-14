@@ -46,7 +46,7 @@ export default function MyPriceAlerts() {
           {t('priceAlerts.myTitle')}
         </h2>
         <p className="text-[11px] text-skin-muted mt-0.5">{t('priceAlerts.mySubtitle')}</p>
-        <TelegramConnect className="mt-2" />
+        <TelegramConnect className="mt-2" type="PRICE_ALERT" />
       </div>
       <div className="overflow-x-auto px-4 pb-3">
         <table className="w-full text-xs">

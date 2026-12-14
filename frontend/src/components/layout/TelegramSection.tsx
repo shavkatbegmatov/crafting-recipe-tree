@@ -3,11 +3,13 @@ import { Send } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
 import { useTelegramStatus } from '../../hooks/useTelegram'
 import TelegramConnect from '../market/TelegramConnect'
+import TelegramTypes from './TelegramTypes'
 
 /**
- * Profil menyusidagi Telegram bo'limi: ulash, sinov xabari va uzish. Narx sharti bo'lmagan
- * foydalanuvchi ham (masalan, chatdagi eslatish yoki admin arizalari uchun) akkauntni botga
- * shu yerdan ulaydi — saytning barcha bildirishnomalari Telegram'ga ham ketadi.
+ * Profil menyusidagi Telegram bo'limi: ulash, sinov xabari, uzish va ulangach — qaysi turlar
+ * yuborilishi ({@code TelegramTypes}). Narx sharti bo'lmagan foydalanuvchi ham (masalan, chatdagi
+ * eslatish yoki admin arizalari uchun) akkauntni botga shu yerdan ulaydi — sukut bo'yicha
+ * saytning barcha bildirishnomalari Telegram'ga ham ketadi.
  *
  * Serverda bot sozlanmagan bo'lsa bo'lim sarlavhasi va ajratgichi bilan birga umuman chiqmaydi.
  * Menyu ochiq paytdagina render qilinadi, shuning uchun holat so'rovi har sahifa yuklanishida
@@ -28,6 +30,7 @@ export default function TelegramSection() {
           {t('telegram.sectionTitle')}
         </span>
         <TelegramConnect />
+        {status.linked && <TelegramTypes status={status} />}
       </div>
       <div className="h-px bg-dark-border mx-3 my-1.5" />
     </>

@@ -56,7 +56,7 @@ afterEach(() => {
 })
 
 /** Render va so'rovlar (status, promise'lar) tugashini kutish. */
-async function render(props: { compact?: boolean } = {}) {
+async function render(props: { compact?: boolean; type?: string } = {}) {
   await act(async () => {
     root.render(
       <QueryClientProvider client={qc}>
@@ -161,5 +161,18 @@ describe('TelegramConnect', () => {
     await click(button('Test message')!)
 
     expect(state.toastErr).toHaveBeenCalledWith('The bot is blocked in Telegram — connect again')
+  })
+
+  it('panel turi Telegram uchun o\'chirilgan — ogohlantirish; boshqa tur yoki tursiz — yo\'q', async () => {
+    state.status = status({ linked: true, lang: 'en', mutedTypes: ['PRICE_ALERT'] })
+    await render({ compact: true, type: 'PRICE_ALERT' })
+    expect(host.querySelector('[data-testid="telegram-muted-here"]')?.textContent)
+      .toBe('these are muted in Telegram — see the profile menu')
+
+    await render({ compact: true, type: 'ROUTE_ALERT' })
+    expect(host.querySelector('[data-testid="telegram-muted-here"]')).toBeNull()
+
+    await render()
+    expect(host.querySelector('[data-testid="telegram-muted-here"]')).toBeNull()
   })
 })
