@@ -1,6 +1,6 @@
 import {
   Boxes, Menu, LogIn, UserPlus, Calculator, Wand2, Star, Package, GitCompare, ClipboardList, CandlestickChart, Coins, Route,
-  Map as MapIcon,
+  Map as MapIcon, Search,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -12,9 +12,10 @@ import GameVersionSelector from './GameVersionSelector'
 
 interface Props {
   onToggleSidebar: () => void
+  onOpenSearch?: () => void
 }
 
-export default function Header({ onToggleSidebar }: Props) {
+export default function Header({ onToggleSidebar, onOpenSearch }: Props) {
   const { t, i18n } = useTranslation()
   const { user } = useAuth()
 
@@ -155,6 +156,24 @@ export default function Header({ onToggleSidebar }: Props) {
       </Link>
 
       <div className="ml-auto flex items-center gap-2">
+        {/* Global tezkor qidiruv tugmasi */}
+        {user && onOpenSearch && (
+          <button
+            type="button"
+            onClick={onOpenSearch}
+            title={t('command.openHint')}
+            aria-label={t('command.trigger')}
+            className="flex items-center gap-1.5 text-xs px-2 py-1 rounded-lg border border-dark-border
+              bg-dark-bg/60 text-skin-muted hover:text-dark-gold hover:border-dark-gold/40 transition-colors"
+          >
+            <Search size={13} />
+            <span className="hidden xl:inline">{t('command.trigger')}</span>
+            <kbd className="hidden md:inline text-[10px] px-1 py-px rounded bg-dark-card border border-dark-border text-skin-dark">
+              Ctrl K
+            </kbd>
+          </button>
+        )}
+
         {/* Game version selector — only when authenticated, since it gates recipe data */}
         {user && <GameVersionSelector />}
 

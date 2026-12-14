@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft, Bot as BotIcon, Copy, Crosshair, History, LocateFixed, LogIn, Map as MapIcon, Navigation, Package, Radio, X, Zap,
 } from 'lucide-react'
@@ -51,6 +51,7 @@ export default function MapPage() {
   const { user } = useAuth()
   const contentWidth = useContentWidth()
   const goBack = useGoBack()
+  const location = useLocation()
   const [params, setParams] = useSearchParams()
   const overview = useMapOverview(!!user)
   const period = parseBotPeriod(params.get('bh'))
@@ -350,6 +351,19 @@ export default function MapPage() {
   // ?sat=<id> (item sahifasidagi "qayerda qaziladi" havolasi) — shu yo'ldoshdan boshlanadi
   const satParam = params.get('sat')
   const satHome = satParam ? areas.find((a) => a.satellite?.id === satParam) ?? null : null
+  const mountedRef = useRef(false)
+  // Xarita sahifasining o'zidan Ctrl+K orqali boshqa yo'ldosh yoki botga sakralganda
+  useEffect(() => {
+    if (!mountedRef.current) {
+      mountedRef.current = true
+      return
+    }
+    const mapFocus = (location.state as { mapFocus?: ChunkBounds } | null)?.mapFocus
+    if (!mapFocus) return
+    stopFollow()
+    flyTo(satHome ?? mapFocus)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key])
   const mineralList = (codes: readonly string[]) => codes.map(humanizeCode).join(', ')
 
   if (!user) {

@@ -1795,5 +1795,32 @@
     "summaryIdle": "idle ≥ {{min}}m",
     "summaryCargo": "cargo ≥ {{kg}} kg",
     "summaryEnergy": "energy = 0"
+  },
+  "command": {
+    "trigger": "Search",
+    "openHint": "Quick jump (Ctrl+K)",
+    "placeholder": "Search pages, items, hubs, contracts, satellites, bots...",
+    "clear": "Clear search",
+    "empty": "Nothing found",
+    "emptyHint": "Try another name, game code, or mineral",
+    "openMarket": "Market",
+    "adminSubtitle": "Admin",
+    "pageHome": "Home",
+    "pageCrossHub": "Cross-hub profit",
+    "group": {
+      "recent": "Recent",
+      "pages": "Pages",
+      "items": "Items",
+      "hubs": "Hubs",
+      "contracts": "Contracts",
+      "satellites": "Satellites",
+      "bots": "Bots"
+    },
+    "hint": {
+      "navigate": "navigate",
+      "open": "open",
+      "market": "item market",
+      "close": "close"
+    }
   }
 }

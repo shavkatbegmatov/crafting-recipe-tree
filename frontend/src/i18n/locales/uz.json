@@ -1795,5 +1795,32 @@
     "summaryIdle": "to'xtash ≥ {{min}} daq",
     "summaryCargo": "trum ≥ {{kg}} kg",
     "summaryEnergy": "energiya = 0"
+  },
+  "command": {
+    "trigger": "Qidiruv",
+    "openHint": "Tezkor o'tish (Ctrl+K)",
+    "placeholder": "Sahifa, item, hab, kontrakt, yo'ldosh yoki botni qidiring...",
+    "clear": "Qidiruvni tozalash",
+    "empty": "Hech narsa topilmadi",
+    "emptyHint": "Boshqa nom, o'yin kodi yoki mineral nomini kiriting",
+    "openMarket": "Marketda",
+    "adminSubtitle": "Boshqaruv",
+    "pageHome": "Bosh sahifa",
+    "pageCrossHub": "Turli hablardan foyda",
+    "group": {
+      "recent": "Oxirgilari",
+      "pages": "Sahifalar",
+      "items": "Itemlar",
+      "hubs": "Hablar",
+      "contracts": "Kontraktlar",
+      "satellites": "Yo'ldoshlar",
+      "bots": "Botlar"
+    },
+    "hint": {
+      "navigate": "tanlash",
+      "open": "ochish",
+      "market": "item marketi",
+      "close": "yopish"
+    }
   }
 }
