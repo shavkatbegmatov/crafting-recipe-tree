@@ -167,7 +167,8 @@ public class GameBotTrackService {
                     List<long[]> merged = mergeLiveTrail(
                             points.getOrDefault(id, List.of()),
                             liveService.recentTrail(user.getId(), id, fromMs));
-                    return new MapBotsDto.Bot(id, name, seenAt, x, y, thin(merged, MAX_RESPONSE_POINTS));
+                    return new MapBotsDto.Bot(id, name, seenAt, x, y, thin(merged, MAX_RESPONSE_POINTS),
+                            now != null ? now.telemetry() : null);
                 },
                 user.getId());
         return new MapBotsDto(from, bots);

@@ -863,13 +863,17 @@
       "CHAT_MENTION": "{{actor}} mentioned you in chat",
       "PRICE_ALERT": "{{item}}: {{side}} {{sign}} {{threshold}} ₣ — now {{price}} ₣ ({{hub}})",
       "ROUTE_ALERT": "Profitable route — {{item}}: {{from}} → {{to}}, {{profit}} ₣",
-      "ORDER_UNDERCUT": "Your order was beaten — {{side}} {{item}}: yours {{mine}} ₣, other {{rival}} ₣ ({{hub}})"
+      "ORDER_UNDERCUT": "Your order was beaten — {{side}} {{item}}: yours {{mine}} ₣, other {{rival}} ₣ ({{hub}})",
+      "BOT_ALERT_IDLE": "{{bot}} idle for {{minutes}} min ({{coords}})",
+      "BOT_ALERT_CARGO": "{{bot}}: cargo {{cargo}} kg (limit {{threshold}} kg, {{coords}})",
+      "BOT_ALERT_ENERGY": "{{bot}}: out of energy ({{coords}})"
     },
     "priceAlertGeneric": "A price alert fired",
     "routeAlertGeneric": "New profitable routes",
     "routeAlertMore": "· {{n}} more",
     "orderUndercutGeneric": "Your orders were beaten",
-    "orderUndercutMore": "· {{n}} more"
+    "orderUndercutMore": "· {{n}} more",
+    "botAlertGeneric": "Bot alert triggered"
   },
   "chatAdmin": {
     "title": "Chat management",
@@ -1199,6 +1203,17 @@
       "backToLive": "Back to current map",
       "notRecorded": "history not recorded yet",
       "beforeSince": "Map history is recorded since {{time}} — earlier the earliest known state is shown"
+    },
+    "botStatus": {
+      "docked": "Docked",
+      "moving": "Moving",
+      "mining": "Mining",
+      "idle": "Idle",
+      "idleShort": "zZz",
+      "idleMin": "zZz {{min}}m",
+      "cargo": "Cargo",
+      "kg": "kg",
+      "noEnergy": "Out of energy"
     }
   },
   "mining": {
@@ -1706,8 +1721,29 @@
       "prices": "Price alerts",
       "routes": "Profitable routes",
       "orders": "Outbid orders",
+      "bots": "Bots (idle, cargo, energy)",
       "mentions": "Chat mentions",
       "access": "Admin access requests"
     }
+  },
+  "botAlerts": {
+    "title": "Bot alerts",
+    "on": "Enabled: {{summary}}",
+    "off": "Disabled",
+    "idleLabel": "Idle for",
+    "idleUnit": "min",
+    "cargoLabel": "Cargo ≥",
+    "cargoUnit": "kg",
+    "lowEnergy": "Energy = 0",
+    "enable": "Enable",
+    "save": "Save",
+    "disable": "Disable",
+    "savedToast": "Bot alerts saved",
+    "disabledToast": "Bot alerts disabled",
+    "hint": "While the recorder is running, sends a site and Telegram alert when a bot in space goes idle, reaches your cargo limit, or hits 0 energy (docked bots are ignored).",
+    "needOne": "Specify at least one condition",
+    "summaryIdle": "idle ≥ {{min}}m",
+    "summaryCargo": "cargo ≥ {{kg}} kg",
+    "summaryEnergy": "energy = 0"
   }
 }

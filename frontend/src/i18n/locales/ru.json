@@ -863,13 +863,17 @@
       "CHAT_MENTION": "{{actor}} упомянул вас в чате",
       "PRICE_ALERT": "{{item}}: {{side}} {{sign}} {{threshold}} ₣ — сейчас {{price}} ₣ ({{hub}})",
       "ROUTE_ALERT": "Выгодный маршрут — {{item}}: {{from}} → {{to}}, {{profit}} ₣",
-      "ORDER_UNDERCUT": "Ваш ордер перебили — {{side}} {{item}}: ваша {{mine}} ₣, у другого {{rival}} ₣ ({{hub}})"
+      "ORDER_UNDERCUT": "Ваш ордер перебили — {{side}} {{item}}: ваша {{mine}} ₣, у другого {{rival}} ₣ ({{hub}})",
+      "BOT_ALERT_IDLE": "{{bot}} простаивает {{minutes}} мин ({{coords}})",
+      "BOT_ALERT_CARGO": "{{bot}}: трюм {{cargo}} кг (порог {{threshold}} кг, {{coords}})",
+      "BOT_ALERT_ENERGY": "{{bot}}: закончилась энергия ({{coords}})"
     },
     "priceAlertGeneric": "Сработало уведомление о цене",
     "routeAlertGeneric": "Появились выгодные маршруты",
     "routeAlertMore": "· ещё маршрутов: {{n}}",
     "orderUndercutGeneric": "Ваши ордера перебили",
-    "orderUndercutMore": "· ещё ордеров: {{n}}"
+    "orderUndercutMore": "· ещё ордеров: {{n}}",
+    "botAlertGeneric": "Сработало уведомление о боте"
   },
   "chatAdmin": {
     "title": "Управление чатом",
@@ -1199,6 +1203,17 @@
       "backToLive": "К текущей карте",
       "notRecorded": "история ещё не записывалась",
       "beforeSince": "История карты записывается с {{time}} — раньше показано самое раннее известное состояние"
+    },
+    "botStatus": {
+      "docked": "На базе",
+      "moving": "В пути",
+      "mining": "Добыча",
+      "idle": "Простой (без дела)",
+      "idleShort": "zZz",
+      "idleMin": "zZz {{min}} мин",
+      "cargo": "Трюм",
+      "kg": "кг",
+      "noEnergy": "Нет энергии"
     }
   },
   "mining": {
@@ -1706,8 +1721,29 @@
       "prices": "Ценовые условия",
       "routes": "Выгодные маршруты",
       "orders": "Перебитые ордера",
+      "bots": "Боты (простой, трюм, энергия)",
       "mentions": "Упоминания в чате",
       "access": "Заявки на права админа"
     }
+  },
+  "botAlerts": {
+    "title": "Уведомления о ботах",
+    "on": "Включены: {{summary}}",
+    "off": "Выключены",
+    "idleLabel": "Простой от",
+    "idleUnit": "мин",
+    "cargoLabel": "Трюм от",
+    "cargoUnit": "кг",
+    "lowEnergy": "Энергия = 0",
+    "enable": "Включить",
+    "save": "Сохранить",
+    "disable": "Выключить",
+    "savedToast": "Уведомления о ботах сохранены",
+    "disabledToast": "Уведомления о ботах выключены",
+    "hint": "При включённом рекордере придёт уведомление на сайте и в Telegram, если бот в космосе стоит без дела, заполнил трюм или разрядился до 0 (боты на базе не тревожат).",
+    "needOne": "Укажите хотя бы одно условие",
+    "summaryIdle": "простой ≥ {{min}} мин",
+    "summaryCargo": "трюм ≥ {{kg}} кг",
+    "summaryEnergy": "энергия = 0"
   }
 }

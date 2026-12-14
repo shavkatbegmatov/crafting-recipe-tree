@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { motion } from 'framer-motion'
-import { Bell, BellRing, ShieldQuestion, ShieldCheck, XCircle, Check, AtSign, TrendingUp, TrendingDown } from 'lucide-react'
+import { Bell, BellRing, Bot, ShieldQuestion, ShieldCheck, XCircle, Check, AtSign, TrendingUp, TrendingDown } from 'lucide-react'
 import type { TFunction } from 'i18next'
 import {
   useNotifications,
@@ -13,10 +13,12 @@ import {
   useNotificationSocket,
 } from '../../hooks/useNotifications'
 import type { AppNotification, NotificationType } from '../../api/notifications'
+import { parseBotAlertParams } from '../../api/botWatch'
 import { parsePriceAlertParams } from '../../api/priceAlerts'
 import { parseRouteAlertParams } from '../../api/routeAlerts'
 import { parseOrderUndercutParams } from '../../api/orderWatch'
 import { useLocalizedField } from '../../hooks/useLanguage'
+import { formatCoord } from '../../utils/mapBots'
 import { formatPrice, formatSigned, humanizeCode, intlLocale } from '../../utils/market'
 
 const ICONS: Record<NotificationType, { Icon: typeof Bell; cls: string }> = {
@@ -27,6 +29,7 @@ const ICONS: Record<NotificationType, { Icon: typeof Bell; cls: string }> = {
   PRICE_ALERT: { Icon: BellRing, cls: 'text-green-400' },
   ROUTE_ALERT: { Icon: TrendingUp, cls: 'text-green-400' },
   ORDER_UNDERCUT: { Icon: TrendingDown, cls: 'text-amber-400' },
+  BOT_ALERT: { Icon: Bot, cls: 'text-amber-400' },
 }
 
 /**
@@ -76,6 +79,24 @@ export function notificationText(
       hub: p.hub || `#${p.baseId.slice(-6)}`,
     })
     return p.count > 1 ? `${text} ${t('notification.orderUndercutMore', { n: p.count - 1 })}` : text
+  }
+  if (n.type === 'BOT_ALERT') {
+    const p = parseBotAlertParams(n.params)
+    if (!p) return t('notification.botAlertGeneric')
+    const bot = p.botName || (p.botId ? `Bot ${p.botId.slice(0, 8)}` : 'Bot')
+    const coords = typeof p.x === 'number' && typeof p.y === 'number' ? formatCoord(p.x, p.y) : '—'
+    if (p.kind === 'idle') {
+      return t('notification.type.BOT_ALERT_IDLE', { bot, minutes: p.idleMinutes, coords })
+    }
+    if (p.kind === 'cargo') {
+      return t('notification.type.BOT_ALERT_CARGO', {
+        bot,
+        cargo: formatPrice(p.cargoKg!, locale),
+        threshold: formatPrice(p.thresholdKg!, locale),
+        coords,
+      })
+    }
+    return t('notification.type.BOT_ALERT_ENERGY', { bot, coords })
   }
   return t(`notification.type.${n.type}`, { actor: n.actorUsername ?? '' })
 }

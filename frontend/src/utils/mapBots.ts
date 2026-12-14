@@ -1,4 +1,4 @@
-import type { BotTrackPoint, MapBot, MapBotLive } from '../api/map'
+import type { BotCargoItem, BotTelemetry, BotTrackPoint, MapBot, MapBotLive } from '../api/map'
 import { CHUNK } from './mapCells'
 import type { ChunkBounds } from './mapView'
 
@@ -76,13 +76,14 @@ function isJump(a: BotTrackPoint, b: readonly [number, number, number, ...number
   return Math.max(Math.abs(b[1] - a[1]), Math.abs(b[2] - a[2])) > MAX_SPEED * dt + JUMP_SLACK
 }
 
-/** Botning jonli holati: oxirgi joy va sahifa ochilgandan beri kelgan nuqtalar. */
+/** Botning jonli holati: oxirgi joy, telemetriya va sahifa ochilgandan beri kelgan nuqtalar. */
 export interface LiveBotState {
   name: string | null
   t: number
   x: number
   y: number
   trail: BotTrackPoint[]
+  telemetry?: BotTelemetry | null
 }
 
 /**
@@ -116,7 +117,14 @@ export function applyLive(
       }
     }
     if (nextTrail.length > LIVE_TRAIL_MAX) nextTrail = nextTrail.slice(nextTrail.length - LIVE_TRAIL_MAX)
-    next.set(b.id, { name: b.name ?? cur?.name ?? null, t: b.t, x: b.x, y: b.y, trail: nextTrail })
+    next.set(b.id, {
+      name: b.name ?? cur?.name ?? null,
+      t: b.t,
+      x: b.x,
+      y: b.y,
+      trail: nextTrail,
+      telemetry: b.telemetry !== undefined ? b.telemetry : (cur?.telemetry ?? null),
+    })
   }
   return next
 }
@@ -220,16 +228,32 @@ export function polylineAt(
   return { pos: [end[0], end[1]], drawn, heading: lastHeading }
 }
 
-/** Jonli joy bazadagidan yangi bo'lsa — joy, vaqt va yo'l davomi undan. */
-export function withLive<T extends { pos: [number, number] | null; lastSeenAt: string | null; points: BotTrackPoint[] }>(
+/** Jonli joy bazadagidan yangi bo'lsa — joy, vaqt, telemetriya va yo'l davomi undan. */
+export function withLive<T extends {
+  pos: [number, number] | null
+  lastSeenAt: string | null
+  points: BotTrackPoint[]
+  telemetry?: BotTelemetry | null
+}>(
   bot: T,
   live: LiveBotState | undefined,
 ): T {
   if (!live) return bot
   const seen = bot.lastSeenAt ? Date.parse(bot.lastSeenAt) : -Infinity
   const points = mergeLiveTrack(bot.points, live.trail)
-  if (live.t <= seen) return points === bot.points ? bot : { ...bot, points }
-  return { ...bot, points, pos: [live.x, live.y], lastSeenAt: new Date(live.t).toISOString() }
+  const telemetry = live.telemetry ?? bot.telemetry
+  if (live.t <= seen) {
+    return points === bot.points && telemetry === bot.telemetry
+      ? bot
+      : { ...bot, points, ...(telemetry !== undefined ? { telemetry } : {}) }
+  }
+  return {
+    ...bot,
+    points,
+    pos: [live.x, live.y],
+    lastSeenAt: new Date(live.t).toISOString(),
+    ...(telemetry !== undefined ? { telemetry } : {}),
+  }
 }
 
 /** Harakat yo'nalishi (radian; 0 — o'ngga, π/2 — pastga) oxirgi ikki farqli nuqtadan; noma'lum — null. */
@@ -247,6 +271,36 @@ export function botHeading(points: readonly BotTrackPoint[], pos: readonly [numb
 export function formatCoord(x: number, y: number): string {
   const g = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
   return `${g(x)} : ${g(y)}`
+}
+
+/** Bot idle (zZz) holatida bo'lsa — necha daqiqa harakatsiz turgani, aks holda null. */
+export function botIdleMinutes(telemetry: BotTelemetry | null | undefined, now: number): number | null {
+  if (!telemetry || telemetry.status !== 'idle' || telemetry.activeAt == null) return null
+  return Math.max(0, Math.floor((now - telemetry.activeAt) / 60_000))
+}
+
+/** Trum vazni, kg: katta sonlarda butun, kichiklarda 1 kasr. */
+export function formatBotCargo(kg: number, locale: string): string {
+  const digits = Math.abs(kg) >= 100 ? 0 : 1
+  return kg.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })
+}
+
+/** Bot trumidagi itemlarning eng qimmat xaridor (bid) bo'yicha taxminiy qiymati. */
+export function botCargoValue(
+  cargo: readonly BotCargoItem[] | null | undefined,
+  bestBidByCode: ReadonlyMap<string, number>,
+): number | null {
+  if (!cargo || cargo.length === 0) return null
+  let sum = 0
+  let anyPriced = false
+  for (const item of cargo) {
+    const bid = bestBidByCode.get(item.code.toLowerCase())
+    if (bid != null && item.amount > 0) {
+      sum += bid * item.amount
+      anyPriced = true
+    }
+  }
+  return anyPriced ? sum : null
 }
 
 /** Eskiroq yo'l xiraroq: davr boshida 0.3, hozir 1. */

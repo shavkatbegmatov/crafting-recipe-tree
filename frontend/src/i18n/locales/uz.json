@@ -863,13 +863,17 @@
       "CHAT_MENTION": "{{actor}} sizni chatda eslatdi",
       "PRICE_ALERT": "{{item}}: {{side}} {{sign}} {{threshold}} ₣ — hozir {{price}} ₣ ({{hub}})",
       "ROUTE_ALERT": "Foydali yo'l — {{item}}: {{from}} → {{to}}, {{profit}} ₣",
-      "ORDER_UNDERCUT": "Orderingizdan o'zishdi — {{side}} {{item}}: sizniki {{mine}} ₣, boshqada {{rival}} ₣ ({{hub}})"
+      "ORDER_UNDERCUT": "Orderingizdan o'zishdi — {{side}} {{item}}: sizniki {{mine}} ₣, boshqada {{rival}} ₣ ({{hub}})",
+      "BOT_ALERT_IDLE": "{{bot}} {{minutes}} daqiqadan beri harakatsiz ({{coords}})",
+      "BOT_ALERT_CARGO": "{{bot}}: trum {{cargo}} kg (chegara {{threshold}} kg, {{coords}})",
+      "BOT_ALERT_ENERGY": "{{bot}}: energiya tugadi ({{coords}})"
     },
     "priceAlertGeneric": "Narx bildirishnomasi ishladi",
     "routeAlertGeneric": "Foydali yo'llar paydo bo'ldi",
     "routeAlertMore": "· yana {{n}} ta yo'l",
     "orderUndercutGeneric": "Orderlaringizdan yaxshiroq narx qo'yishdi",
-    "orderUndercutMore": "· yana {{n}} ta order"
+    "orderUndercutMore": "· yana {{n}} ta order",
+    "botAlertGeneric": "Bot holati haqida bildirishnoma"
   },
   "chatAdmin": {
     "title": "Chatni boshqarish",
@@ -1199,6 +1203,17 @@
       "backToLive": "Hozirgi xaritaga",
       "notRecorded": "tarix hali yozilmagan",
       "beforeSince": "Xarita tarixi {{time}} dan yozilmoqda — undan oldin eng erta ma'lum holat ko'rsatiladi"
+    },
+    "botStatus": {
+      "docked": "Bazada",
+      "moving": "Yo'lda",
+      "mining": "Qazimoqda",
+      "idle": "To'xtab qoldi",
+      "idleShort": "zZz",
+      "idleMin": "zZz {{min}} daq",
+      "cargo": "Trum",
+      "kg": "kg",
+      "noEnergy": "Energiya tugagan"
     }
   },
   "mining": {
@@ -1706,8 +1721,29 @@
       "prices": "Narx shartlari",
       "routes": "Foydali yo'llar",
       "orders": "O'zib ketilgan orderlar",
+      "bots": "Botlar (to'xtash, trum, energiya)",
       "mentions": "Chatda eslatishlar",
       "access": "Admin huquqi arizalari"
     }
+  },
+  "botAlerts": {
+    "title": "Botlar haqida bildirishnomalar",
+    "on": "Yoqilgan: {{summary}}",
+    "off": "O'chirilgan",
+    "idleLabel": "To'xtab qolish",
+    "idleUnit": "daq",
+    "cargoLabel": "Trum",
+    "cargoUnit": "kg",
+    "lowEnergy": "Energiya = 0",
+    "enable": "Yoqish",
+    "save": "Saqlash",
+    "disable": "O'chirish",
+    "savedToast": "Bot bildirishnomalari saqlandi",
+    "disabledToast": "Bot bildirishnomalari o'chirildi",
+    "hint": "Recorder yoqilgan paytda bot fazoda harakatsiz qolsa, trumi to'lsa yoki energiyasi 0 ga tushsa saytda va Telegram'da xabar keladi (bazadagi botlar bezovta qilmaydi).",
+    "needOne": "Kamida bitta shartni belgilang",
+    "summaryIdle": "to'xtash ≥ {{min}} daq",
+    "summaryCargo": "trum ≥ {{kg}} kg",
+    "summaryEnergy": "energiya = 0"
   }
 }

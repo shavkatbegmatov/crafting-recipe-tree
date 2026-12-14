@@ -134,6 +134,30 @@ class TelegramTextsTest {
         assertThat(TelegramTexts.supports(NotificationType.ORDER_UNDERCUT)).isTrue();
     }
 
+    private static final String BOT_IDLE_PARAMS = """
+            {"kind":"idle","botId":"3f09f548-7377-4210-8211-8f1b1ac15c80","botName":"<Bot 2>","x":4903,"y":21578,"idleMinutes":7}""";
+    private static final String BOT_CARGO_PARAMS = """
+            {"kind":"cargo","botId":"3f09f548-7377-4210-8211-8f1b1ac15c80","botName":"Bot 2","x":4903,"y":21578,"cargoKg":6143.4,"thresholdKg":5000}""";
+    private static final String BOT_ENERGY_PARAMS = """
+            {"kind":"energy","botId":"3f09f548-7377-4210-8211-8f1b1ac15c80","botName":"Bot 2","x":4903,"y":21578,"energy":0}""";
+
+    @Test
+    @DisplayName("bot holati: idle / cargo / energy har bir tilda, ekranlash va buzilgan params")
+    void botAlert() {
+        String idle = TelegramTexts.notification("ru", NotificationType.BOT_ALERT, null, BOT_IDLE_PARAMS,
+                "https://erz-online.uz/map?x=4903&y=21578&z=6");
+        assertThat(idle).isEqualTo("💤 <b>Бот простаивает</b>\n"
+                + "<b>&lt;Bot 2&gt;</b> стоит без дела <b>7 мин</b> (4\u202F903 : 21\u202F578)\n"
+                + "<a href=\"https://erz-online.uz/map?x=4903&amp;y=21578&amp;z=6\">Открыть на карте</a>");
+        assertThat(TelegramTexts.botAlert("uz", BOT_CARGO_PARAMS, null))
+                .contains("Bot trumi to'ldi").contains("6\u00A0143 kg");
+        assertThat(TelegramTexts.botAlert("en", BOT_ENERGY_PARAMS, null))
+                .isEqualTo("⚡ <b>Bot out of energy</b>\n<b>Bot 2</b>: energy <b>0</b> (4\u202F903 : 21\u202F578)");
+        assertThat(TelegramTexts.botAlert("ru", "not json", null)).isNull();
+        assertThat(TelegramTexts.botAlert("ru", "{\"kind\":\"unknown\"}", null)).isNull();
+        assertThat(TelegramTexts.supports(NotificationType.BOT_ALERT)).isTrue();
+    }
+
     // ------------------------------------------------------------------ boshqa turlar
 
     @Test
@@ -143,7 +167,8 @@ class TelegramTextsTest {
             for (String type : TelegramTexts.NOTIFICATION_TYPES) {
                 String params = NotificationType.PRICE_ALERT.equals(type) ? PARAMS
                         : NotificationType.ROUTE_ALERT.equals(type) ? ROUTE_PARAMS
-                        : NotificationType.ORDER_UNDERCUT.equals(type) ? ORDER_PARAMS : null;
+                        : NotificationType.ORDER_UNDERCUT.equals(type) ? ORDER_PARAMS
+                        : NotificationType.BOT_ALERT.equals(type) ? BOT_IDLE_PARAMS : null;
                 assertThat(TelegramTexts.notification(lang, type, "pilot", params, null))
                         .as("%s / %s", lang, type).isNotBlank();
             }

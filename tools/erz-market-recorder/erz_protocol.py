@@ -516,6 +516,7 @@ _PATCH_ENTRY = 55
 _PATCH_TAIL_LEN = 30
 _PATCH_MAX_SKIP = 512
 _MAX_PATCH_FLOAT = 1e12
+_MAX_QUEUE_LEN = 10_000_000
 
 
 def _is_bot_move_at(frame: bytes, i: int) -> bool:
@@ -586,10 +587,63 @@ def _parse_patch_entry(
     return bot_id, None, tail
 
 
+def _parse_patch_tail(frame: bytes, tail: int) -> tuple[dict, int] | None:
+    """SCBotListDynamicPatch yozuvining dumi: baza (ixtiyoriy), korpus/energiya/yuk, dastur (ixtiyoriy), navbat."""
+    try:
+        r = _Reader(frame, tail)
+        has_base = _flag(r)
+        base_id = None
+        base_name = None
+        if has_base:
+            if not _is_uuid4(frame, r.p):
+                return None
+            base_id = r.uid()
+            name_en = _name(r)
+            name_ru = _name(r) if _flag(r) else None
+            base_name = name_ru or name_en
+        hull = r.f64()
+        energy = r.f64()
+        cargo_raw = r.f64()
+        if not all(-_MAX_PATCH_FLOAT <= v <= _MAX_PATCH_FLOAT for v in (hull, energy, cargo_raw)):
+            return None
+        has_program = _flag(r)
+        if has_program:
+            if not _is_uuid4(frame, r.p):
+                return None
+            r.uid()
+        r.need(4)
+        queue_len = struct.unpack_from('<I', frame, r.p)[0]
+        r.p += 4
+        if queue_len > _MAX_QUEUE_LEN:
+            return None
+    except (ParseError, IndexError, struct.error):
+        return None
+    return {
+        'base_id': base_id,
+        'base_name': base_name,
+        'hull': round(max(0.0, hull), 1),
+        'energy': round(max(0.0, energy), 1),
+        'cargo_kg': round(max(0.0, cargo_raw) / 100.0, 2),
+        'has_program': bool(has_program),
+        'queue_len': queue_len,
+    }, r.p
+
+
+_EMPTY_TAIL = {
+    'base_id': None,
+    'base_name': None,
+    'hull': None,
+    'energy': None,
+    'cargo_kg': None,
+    'has_program': None,
+    'queue_len': None,
+}
+
+
 def _iter_patch_entries(
     frame: bytes, known_bots: set[str] | frozenset[str] = frozenset(),
-) -> list[tuple[str, tuple[int, int] | None]]:
-    out: list[tuple[str, tuple[int, int] | None]] = []
+) -> list[dict]:
+    out: list[dict] = []
     i = frame.find(_BOT_PATCH)
     while i >= 0:
         if i + 19 <= len(frame) and 1 <= frame[i + 1] <= _MAX_PATCH_BOTS:
@@ -603,7 +657,18 @@ def _iter_patch_entries(
                     if parsed is None:
                         break
                     bot_id, pos, tail = parsed
-                    out.append((bot_id, pos))
+                    tail_res = _parse_patch_tail(frame, tail)
+                    if tail_res is not None and (
+                        idx + 1 >= n or _parse_patch_entry(frame, tail_res[1], known_bots) is not None
+                    ):
+                        telemetry, next_p = tail_res
+                        out.append({'bot_id': bot_id, 'pos': pos, **telemetry})
+                        end_p = next_p
+                        if idx + 1 >= n:
+                            break
+                        p = next_p
+                        continue
+                    out.append({'bot_id': bot_id, 'pos': pos, **_EMPTY_TAIL})
                     end_p = tail
                     if idx + 1 >= n:
                         break
@@ -628,6 +693,13 @@ def _iter_patch_entries(
     return out
 
 
+def find_bot_states(
+    frame: bytes, known_bots: set[str] | frozenset[str] = frozenset(),
+) -> list[dict]:
+    """SCBotListDynamicPatch yozuvlari: joyi, bazasi, korpus, energiya, yuk (kg), dastur va navbat."""
+    return _iter_patch_entries(frame, known_bots)
+
+
 def find_bot_positions(
     frame: bytes, known_bots: set[str] | frozenset[str] = frozenset(),
 ) -> list[tuple[str, int, int]]:
@@ -637,7 +709,8 @@ def find_bot_positions(
     ~1 soniyada yuboradi va bot kamera ko'rmaydigan joyda bo'lsa ham keladi — qadamlar (`find_bot_moves`)
     faqat ko'rinayotgan chunk'lar uchun keladi.
     """
-    return [(bot_id, pos[0], pos[1]) for bot_id, pos in _iter_patch_entries(frame, known_bots) if pos is not None]
+    return [(s['bot_id'], s['pos'][0], s['pos'][1]) for s in _iter_patch_entries(frame, known_bots)
+            if s['pos'] is not None]
 
 
 def own_bot_ids(frame: bytes, known_bots: set[str] | frozenset[str] = frozenset()) -> set[str]:
@@ -647,10 +720,50 @@ def own_bot_ids(frame: bytes, known_bots: set[str] | frozenset[str] = frozenset(
     bot ro'yxati patch'ida joyi bor (`find_bot_positions`). Bot ro'yxati faqat o'z botlarini o'z ichiga
     oladi — begona botlar bu ikki joyda uchramaydi (yozuvlarda tekshirilgan).
     """
-    out = {bot for bot, _ in _iter_patch_entries(frame, known_bots)}
+    out = {s['bot_id'] for s in _iter_patch_entries(frame, known_bots)}
     if len(frame) > 17 and frame[0] in (TYPE_BOT_INVENTORY, TYPE_BOT_EXTRACTION) and _is_uuid4(frame, 1):
         out.add(str(uuid.UUID(bytes=bytes(frame[1:17]))))
     return out
+
+
+def parse_bot_inventory(b: bytes, start: int = 0) -> tuple[dict, int]:
+    """`b[start]` dagi SCBotInventory (54) ni o'qiydi (modul izohiga qarang).
+
+    Qaytaradi: ({bot_id: str, patch: bool, items: {ItemCode: kg yoki dona}}, tugagan offset).
+    """
+    r = _Reader(b, start)
+    if r.u8() != TYPE_BOT_INVENTORY:
+        raise ParseError('tur 54 emas')
+    if not _is_uuid4(b, r.p):
+        raise ParseError('bot id UUID v4 emas')
+    bot_id = r.uid()
+    kind = r.u8()
+    if kind == INV_FULL:
+        items = _full_values(r)
+    elif kind == INV_PARTIAL:
+        items = _partial_values(r)
+    else:
+        raise ParseError('InventoryValues turi noma\'lum')
+    return {'bot_id': bot_id, 'patch': kind == INV_PARTIAL, 'items': items}, r.p
+
+
+def find_bot_inventories(frame: bytes, known_bot_ids: set[str] | frozenset[str] = frozenset()) -> list[dict]:
+    """Freymdagi SCBotInventory (54) xabarlarini topadi (to'liq holat yoki ma'lum bot uchun patch)."""
+    found = []
+    marker = bytes([TYPE_BOT_INVENTORY])
+    end = -1
+    i = frame.find(marker)
+    while i != -1:
+        if i >= end and _is_uuid4(frame, i + 1):
+            try:
+                inv, end_i = parse_bot_inventory(frame, i)
+            except (ParseError, IndexError, struct.error):
+                inv = None
+            if inv and (not inv['patch'] or inv['bot_id'] in known_bot_ids):
+                found.append(inv)
+                end = end_i
+        i = frame.find(marker, i + 1)
+    return found
 
 
 def find_bot_names(frame: bytes, bot_ids) -> dict[str, str]:
