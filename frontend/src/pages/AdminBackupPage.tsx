@@ -9,13 +9,16 @@ import {
   Loader2,
   AlertTriangle,
   Check,
+  Send,
   ShieldAlert,
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useGoBack } from '../hooks/useGoBack'
 import { useContentWidth } from '../hooks/useContentWidth'
-import { useBackupStatus, useDownloadBackup, useRestoreBackup } from '../hooks/useBackup'
-import type { RestoreReport } from '../api/backup'
+import { useBackupStatus, useDownloadBackup, useRestoreBackup, useSendBackupToTelegram } from '../hooks/useBackup'
+import { useTelegramStatus } from '../hooks/useTelegram'
+import TelegramConnect from '../components/market/TelegramConnect'
+import type { BackupTelegramResult, RestoreReport } from '../api/backup'
 import Spinner from '../components/ui/Spinner'
 
 /**
@@ -31,7 +34,9 @@ export default function AdminBackupPage() {
   const contentWidth = useContentWidth('max-w-3xl')
 
   const { data: status, isLoading } = useBackupStatus(isSuperAdmin)
+  const { data: tg } = useTelegramStatus(isSuperAdmin)
   const downloadMutation = useDownloadBackup()
+  const sendTelegramMutation = useSendBackupToTelegram()
   const restoreMutation = useRestoreBackup()
 
   const fileRef = useRef<HTMLInputElement>(null)
@@ -40,9 +45,13 @@ export default function AdminBackupPage() {
   const [progress, setProgress] = useState(0)
   const [report, setReport] = useState<RestoreReport | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [downloaded, setDownloaded] = useState<string | null>(null)
+  const [alsoTelegram, setAlsoTelegram] = useState(true)
+  const [downloaded, setDownloaded] = useState<{ name: string; withTelegram: boolean } | null>(null)
+  const [telegramSent, setTelegramSent] = useState<BackupTelegramResult | null>(null)
 
   if (!isSuperAdmin) return <Navigate to="/" />
+
+  const tgLinked = !!(tg?.enabled && tg.linked)
 
   const errText = (e: unknown) => {
     const err = e as { response?: { data?: { message?: string } }; message?: string }
@@ -52,9 +61,23 @@ export default function AdminBackupPage() {
   const handleDownload = async () => {
     setError(null)
     setDownloaded(null)
+    setTelegramSent(null)
+    const withTelegram = tgLinked && alsoTelegram
     try {
-      const name = await downloadMutation.mutateAsync(undefined)
-      setDownloaded(name)
+      const name = await downloadMutation.mutateAsync({ telegram: withTelegram })
+      setDownloaded({ name, withTelegram })
+    } catch (e) {
+      setError(errText(e))
+    }
+  }
+
+  const handleSendTelegram = async () => {
+    setError(null)
+    setDownloaded(null)
+    setTelegramSent(null)
+    try {
+      const res = await sendTelegramMutation.mutateAsync()
+      setTelegramSent(res)
     } catch (e) {
       setError(errText(e))
     }
@@ -129,22 +152,66 @@ export default function AdminBackupPage() {
               {t('backup.downloadTitle')}
             </h2>
             <p className="text-xs text-skin-muted">{t('backup.downloadHint')}</p>
-            <button
-              onClick={handleDownload}
-              disabled={!status?.available || downloadMutation.isPending}
-              className="flex items-center gap-1.5 px-4 py-2 rounded text-sm font-medium bg-dark-gold/20 text-dark-gold border border-dark-gold/40 hover:bg-dark-gold/30 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {downloadMutation.isPending ? (
-                <Loader2 size={14} className="animate-spin" />
-              ) : (
-                <Download size={14} />
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                onClick={handleDownload}
+                disabled={!status?.available || downloadMutation.isPending || sendTelegramMutation.isPending}
+                className="flex items-center gap-1.5 px-4 py-2 rounded text-sm font-medium bg-dark-gold/20 text-dark-gold border border-dark-gold/40 hover:bg-dark-gold/30 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {downloadMutation.isPending ? (
+                  <Loader2 size={14} className="animate-spin" />
+                ) : (
+                  <Download size={14} />
+                )}
+                {downloadMutation.isPending ? t('backup.preparing') : t('backup.downloadButton')}
+              </button>
+              {tgLinked && (
+                <button
+                  type="button"
+                  onClick={handleSendTelegram}
+                  disabled={!status?.available || downloadMutation.isPending || sendTelegramMutation.isPending}
+                  className="flex items-center gap-1.5 px-4 py-2 rounded text-sm font-medium bg-sky-500/15 text-sky-300 border border-sky-400/35 hover:bg-sky-500/25 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {sendTelegramMutation.isPending ? (
+                    <Loader2 size={14} className="animate-spin" />
+                  ) : (
+                    <Send size={14} />
+                  )}
+                  {sendTelegramMutation.isPending ? t('backup.sendingTelegram') : t('backup.sendTelegramButton')}
+                </button>
               )}
-              {downloadMutation.isPending ? t('backup.preparing') : t('backup.downloadButton')}
-            </button>
+            </div>
+            {tg?.enabled && (
+              tgLinked ? (
+                <label className="inline-flex items-center gap-2 text-xs text-skin-muted cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={alsoTelegram}
+                    onChange={(e) => setAlsoTelegram(e.target.checked)}
+                    className="accent-dark-gold"
+                  />
+                  {t('backup.alsoTelegram')}
+                </label>
+              ) : (
+                <TelegramConnect compact />
+              )
+            )}
             {downloaded && (
               <div className="flex items-center gap-2 text-xs text-emerald-300">
                 <Check size={13} />
-                <span className="font-mono break-all">{downloaded}</span>
+                <span className="font-mono break-all">
+                  {downloaded.withTelegram
+                    ? t('backup.downloadedAndTelegram', { name: downloaded.name })
+                    : downloaded.name}
+                </span>
+              </div>
+            )}
+            {telegramSent && (
+              <div className="flex items-center gap-2 text-xs text-emerald-300">
+                <Check size={13} />
+                <span className="font-mono break-all">
+                  {t('backup.sentToTelegram', { name: telegramSent.filename })}
+                </span>
               </div>
             )}
           </section>

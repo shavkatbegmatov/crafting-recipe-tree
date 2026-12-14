@@ -1017,7 +1017,12 @@
     "restoring": "Тикланмоқда...",
     "restoreDone": "База тикланди",
     "safetyBackup": "Олдинги ҳолат нусхаси:",
-    "restartNeeded": "Иловани қайта ишга туширинг: схема ўзгарган бўлиши мумкин, ишлаб турган жараён эса ҳали эскиси билан ишлаяпти."
+    "restartNeeded": "Иловани қайта ишга туширинг: схема ўзгарган бўлиши мумкин, ишлаб турган жараён эса ҳали эскиси билан ишлаяпти.",
+    "alsoTelegram": "Telegram'га ҳам юбориш",
+    "sendTelegramButton": "Telegram'га юбориш",
+    "sendingTelegram": "Telegram'га юборилмоқда…",
+    "sentToTelegram": "Telegram'га юборилди: {{name}}",
+    "downloadedAndTelegram": "{{name}} · нусха Telegram'га юборилмоқда"
   },
   "versionCopy": {
     "title": "Бошқа версиядан нусха олиш",

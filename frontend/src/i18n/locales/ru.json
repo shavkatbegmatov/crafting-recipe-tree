@@ -1017,7 +1017,12 @@
     "restoring": "Восстановление...",
     "restoreDone": "База восстановлена",
     "safetyBackup": "Копия предыдущего состояния:",
-    "restartNeeded": "Перезапустите приложение: схема могла измениться, а запущенный процесс всё ещё работает со старой."
+    "restartNeeded": "Перезапустите приложение: схема могла измениться, а запущенный процесс всё ещё работает со старой.",
+    "alsoTelegram": "Также отправить в Telegram",
+    "sendTelegramButton": "Отправить в Telegram",
+    "sendingTelegram": "Отправка в Telegram…",
+    "sentToTelegram": "Отправлено в Telegram: {{name}}",
+    "downloadedAndTelegram": "{{name}} · копия отправляется в Telegram"
   },
   "versionCopy": {
     "title": "Копировать из другой версии",

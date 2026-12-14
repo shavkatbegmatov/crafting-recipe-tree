@@ -15,21 +15,31 @@ export interface RestoreReport {
   warnings: string[]
 }
 
+export interface BackupTelegramResult {
+  filename: string
+  sizeBytes: number
+  parts: number
+}
+
 export async function fetchBackupStatus(): Promise<BackupStatus> {
   const { data } = await client.get('/admin/backup/status')
   return data
 }
 
 /**
- * Butun bazani zaxira sifatida yuklab oladi.
+ * Butun bazani zaxira sifatida yuklab oladi (xohishga ko'ra Telegram'ga ham yuboradi).
  *
  * Oddiy havola (`<a href>`) ishlamaydi — endpoint Authorization sarlavhasini talab qiladi,
  * shuning uchun blob sifatida olib, brauzerga o'zimiz beramiz.
  */
-export async function downloadBackup(onProgress?: (loaded: number) => void): Promise<string> {
+export async function downloadBackup(opts?: {
+  telegram?: boolean
+  onProgress?: (loaded: number) => void
+}): Promise<string> {
   const response = await client.get('/admin/backup/download', {
+    params: opts?.telegram ? { telegram: true } : undefined,
     responseType: 'blob',
-    onDownloadProgress: (e) => onProgress?.(e.loaded),
+    onDownloadProgress: (e) => opts?.onProgress?.(e.loaded),
   })
   const disposition = response.headers['content-disposition'] as string | undefined
   const match = disposition?.match(/filename="?([^"]+)"?/i)
@@ -45,6 +55,12 @@ export async function downloadBackup(onProgress?: (loaded: number) => void): Pro
   link.remove()
   URL.revokeObjectURL(url)
   return filename
+}
+
+/** Butun bazaning zaxirasini faqat foydalanuvchining Telegram chatiga yuboradi. */
+export async function sendBackupToTelegram(): Promise<BackupTelegramResult> {
+  const { data } = await client.post('/admin/backup/telegram', null, { timeout: 300_000 })
+  return data
 }
 
 /**

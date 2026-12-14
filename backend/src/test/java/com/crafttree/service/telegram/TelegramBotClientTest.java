@@ -12,6 +12,8 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -28,6 +30,8 @@ class TelegramBotClientTest {
     private HttpServer server;
     private final List<String> paths = new ArrayList<>();
     private final List<JsonNode> bodies = new ArrayList<>();
+    private final List<String> rawBodies = new ArrayList<>();
+    private final List<String> contentTypes = new ArrayList<>();
     /** Content-Length sarlavhasi (chunked emas — ba'zi serverlar chunked tanani o'qimaydi). */
     private final List<String> lengths = new ArrayList<>();
     /** Navbatdagi javoblar: [status, tana]. */
@@ -50,7 +54,15 @@ class TelegramBotClientTest {
     private void handle(HttpExchange ex) throws IOException {
         paths.add(ex.getRequestURI().getPath());
         lengths.add(ex.getRequestHeaders().getFirst("Content-Length"));
-        bodies.add(JSON.readTree(ex.getRequestBody().readAllBytes()));
+        String ct = ex.getRequestHeaders().getFirst("Content-Type");
+        contentTypes.add(ct);
+        byte[] raw = ex.getRequestBody().readAllBytes();
+        rawBodies.add(new String(raw, StandardCharsets.UTF_8));
+        if (ct != null && ct.startsWith("multipart/")) {
+            bodies.add(JSON.createObjectNode());
+        } else {
+            bodies.add(JSON.readTree(raw));
+        }
         Object[] r = replies.isEmpty() ? new Object[]{200, "{\"ok\":true,\"result\":{}}"} : replies.poll();
         byte[] b = ((String) r[1]).getBytes(StandardCharsets.UTF_8);
         ex.getResponseHeaders().add("Content-Type", "application/json");
@@ -130,5 +142,38 @@ class TelegramBotClientTest {
         assertThat(disabled.isEnabled()).isFalse();
         assertThat(disabled.webhookSecret()).isNull();
         assertThat(disabled.sendMessage(1L, "x")).isEqualTo(TelegramBotClient.SendResult.FAILED);
+    }
+
+    @Test
+    @DisplayName("sendDocument — multipart oqim, Content-Length, fayl nomi/tarkibi, 429 retry va 403 BLOCKED")
+    void sendsDocument() throws IOException {
+        Path tmp = Files.createTempFile("tg-doc-", ".dump");
+        try {
+            Files.writeString(tmp, "PGDMP-PAYLOAD-DATA", StandardCharsets.UTF_8);
+
+            assertThat(client.sendDocument(77L, tmp, "crafttree-test.dump", "Backup · 18 B"))
+                    .isEqualTo(TelegramBotClient.SendResult.OK);
+            assertThat(paths).containsExactly("/bot" + TOKEN + "/sendDocument");
+            assertThat(contentTypes.get(0)).startsWith("multipart/form-data; boundary=");
+            assertThat(lengths.get(0)).isNotNull().matches("\\d+");
+            String body = rawBodies.get(0);
+            assertThat(body)
+                    .contains("name=\"chat_id\"\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n77\r\n")
+                    .contains("name=\"caption\"\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\nBackup · 18 B\r\n")
+                    .contains("name=\"document\"; filename=\"crafttree-test.dump\"")
+                    .contains("PGDMP-PAYLOAD-DATA");
+
+            replies.add(new Object[]{429, "{\"ok\":false,\"error_code\":429,\"parameters\":{\"retry_after\":1}}"});
+            assertThat(client.sendDocument(77L, tmp, "a.dump", null)).isEqualTo(TelegramBotClient.SendResult.OK);
+            assertThat(paths).hasSize(3);
+
+            replies.add(new Object[]{403, "{\"ok\":false,\"error_code\":403,\"description\":\"Forbidden: bot was blocked\"}"});
+            assertThat(client.sendDocument(77L, tmp, "a.dump", null)).isEqualTo(TelegramBotClient.SendResult.BLOCKED);
+
+            TelegramBotClient disabled = new TelegramBotClient("", "http://x", JSON);
+            assertThat(disabled.sendDocument(77L, tmp, "a.dump", null)).isEqualTo(TelegramBotClient.SendResult.FAILED);
+        } finally {
+            Files.deleteIfExists(tmp);
+        }
     }
 }
