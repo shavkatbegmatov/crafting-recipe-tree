@@ -53,6 +53,35 @@ export async function updateContract(id: number, payload: SaveContractPayload): 
   return data
 }
 
+export interface ContractDeadlineParams {
+  contractId: number
+  corporation: string | null
+  title: string
+  stage: string
+  minutesLeft: number
+  progressPct: number
+  remainingItems: number
+}
+
+export function parseContractDeadlineParams(raw?: string | null): ContractDeadlineParams | null {
+  if (!raw) return null
+  try {
+    const p = JSON.parse(raw)
+    if (!p || typeof p.title !== 'string' || typeof p.minutesLeft !== 'number') return null
+    return {
+      contractId: typeof p.contractId === 'number' ? p.contractId : 0,
+      corporation: typeof p.corporation === 'string' && p.corporation.trim() ? p.corporation.trim() : null,
+      title: p.title,
+      stage: typeof p.stage === 'string' ? p.stage : '24h',
+      minutesLeft: p.minutesLeft,
+      progressPct: typeof p.progressPct === 'number' ? p.progressPct : 0,
+      remainingItems: typeof p.remainingItems === 'number' ? p.remainingItems : 1,
+    }
+  } catch {
+    return null
+  }
+}
+
 export async function deleteContract(id: number): Promise<void> {
   await client.delete(`/contracts/${id}`)
 }

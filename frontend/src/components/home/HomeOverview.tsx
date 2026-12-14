@@ -1,18 +1,22 @@
 import { useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Clock, Coins, Hammer, LayoutDashboard, Route, Warehouse } from 'lucide-react'
+import { ArrowRight, ClipboardList, Clock, Coins, Hammer, LayoutDashboard, Route, Warehouse } from 'lucide-react'
 import { useLocalizedField } from '../../hooks/useLanguage'
 import { useCategories, useItems } from '../../hooks/useItems'
+import { useContracts } from '../../hooks/useContracts'
 import { useInventory } from '../../hooks/useInventory'
 import { useGameStorage } from '../../hooks/useGameStorage'
 import { useCraftable } from '../../hooks/useCraftable'
 import { useMarketHubs } from '../../hooks/useMarket'
+import { useNow } from '../../hooks/useNow'
 import { useRecipeBook } from '../../hooks/useRecipeBook'
 import { isChainCraftable } from '../../api/craftable'
 import type { CraftItem } from '../../api/types'
+import DeadlineBadge from '../contracts/DeadlineBadge'
 import ItemImageIcon from '../ui/ItemImageIcon'
 import Spinner from '../ui/Spinner'
+import { contractProgress, groupContracts } from '../../utils/contracts'
 import { DEFAULT_CATEGORY_COLOR } from '../../utils/constants'
 import { bestHubRows, hubProfit } from '../../utils/craftProfit'
 import { formatKg, formatPrice, formatSigned, humanizeCode, intlLocale, relativeTime } from '../../utils/market'
@@ -63,6 +67,8 @@ export default function HomeOverview() {
   const { getField } = useLocalizedField()
   const items = useItems()
   const categories = useCategories()
+  const contracts = useContracts()
+  const now = useNow(60_000)
   const inventory = useInventory()
   const storages = useGameStorage()
   const market = useMarketHubs(true)
@@ -94,6 +100,7 @@ export default function HomeOverview() {
     [storages.data, market.hubs],
   )
   const fresh = useMemo(() => marketFreshness(market.hubs), [market.hubs])
+  const activeContracts = useMemo(() => groupContracts(contracts.data ?? [], now).active, [contracts.data, now])
 
   const fully = craftable.data?.filter((c) => c.fullyCraftable) ?? []
   const chain = craftable.data?.filter(isChainCraftable) ?? []
@@ -280,6 +287,32 @@ export default function HomeOverview() {
             </ul>
           )}
         </Tile>
+
+        {activeContracts.length > 0 && (
+          <Tile
+            icon={<ClipboardList size={13} className="text-dark-gold" />}
+            title={t('overview.contracts.title')}
+            to="/contracts"
+          >
+            <ul className="space-y-2">
+              {activeContracts.slice(0, TOP).map((c) => {
+                const label = c.corporation ? `${c.corporation} — ${c.title}` : c.title
+                const pct = Math.round(contractProgress(c) * 100)
+                return (
+                  <li key={c.id} className="flex items-center justify-between gap-2 text-xs min-w-0">
+                    <div className="min-w-0 flex-1">
+                      <Link to="/contracts" className="block truncate text-skin-base hover:text-skin-accent transition-colors">
+                        {label}
+                      </Link>
+                      <span className="text-[11px] font-mono text-skin-muted">{pct}%</span>
+                    </div>
+                    <DeadlineBadge deadline={c.deadline} now={now} />
+                  </li>
+                )
+              })}
+            </ul>
+          </Tile>
+        )}
       </div>
     </div>
   )

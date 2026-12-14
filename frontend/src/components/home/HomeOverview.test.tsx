@@ -52,6 +52,7 @@ const fullState = () => ({
     },
     { id: 'transit', name: 'Transit', capturedAt: new Date().toISOString(), items: [quote('Ore', [], [order(30, 200)])] },
   ],
+  contracts: [] as unknown[],
 })
 
 const state = vi.hoisted(() => ({ current: null as unknown as ReturnType<typeof fullState> }))
@@ -89,6 +90,9 @@ vi.mock('../../hooks/useGameStorage', () => ({
 }))
 vi.mock('../../hooks/useMarket', () => ({
   useMarketHubs: () => ({ hubs: state.current.hubs, loading: false, someFailed: false }),
+}))
+vi.mock('../../hooks/useContracts', () => ({
+  useContracts: () => ({ data: state.current.contracts, isLoading: false }),
 }))
 
 let root: Root
@@ -184,5 +188,29 @@ describe('HomeOverview', () => {
     state.current.hubs[1].capturedAt = '2026-01-01T00:00:00Z'
     render()
     expect(text()).toContain('stale: 1')
+  })
+
+  it('faol kontraktlar bo\'lsa Svodkada ko\'rinadi', () => {
+    state.current.contracts = [{
+      id: 1,
+      corporation: 'MAREX',
+      title: 'Brake Section',
+      project: null,
+      referenceCode: null,
+      reward: 5000,
+      deadline: new Date(Date.now() + 5 * 3600_000).toISOString(),
+      notes: null,
+      completed: false,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      requirements: [{ itemId: 1, requiredQuantity: 100, deliveredQuantity: 50 }],
+    }]
+    render()
+    const el = tile('Active contracts')
+    expect(el).toBeDefined()
+    const content = (el?.textContent ?? '').replace(/\s+/g, ' ')
+    expect(content).toContain('MAREX — Brake Section')
+    expect(content).toContain('50%')
+    expect(hrefs(el)).toContain('/contracts')
   })
 })

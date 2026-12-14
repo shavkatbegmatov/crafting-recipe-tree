@@ -47,6 +47,9 @@
     },
     "trade": {
       "title": "Савдо йўллари"
+    },
+    "contracts": {
+      "title": "Фаол контрактлар"
     }
   },
   "welcome": {
@@ -781,7 +784,21 @@
     "calculate": "Қолганини ҳисоблаш",
     "timeLeftDays": "{{days}} кун {{hours}} соат қолди",
     "timeLeftHours": "{{hours}} соат {{minutes}} дақ. қолди",
-    "timeLeftMinutes": "{{minutes}} дақиқа қолди"
+    "timeLeftMinutes": "{{minutes}} дақиқа қолди",
+    "timeShortHoursMin": "{{hours}} с {{minutes}} дақ",
+    "timeShortHours": "{{hours}} с",
+    "timeShortMinutes": "{{minutes}} дақ",
+    "calculateMissing": "Фақат етишмаётгани",
+    "stockFull": "Омборда бор: {{have}}",
+    "stockPartial": "Омбор: {{have}} · яна {{need}}",
+    "readyFromStock": "Ҳаммаси омборда бор",
+    "marketCost": "Бозор қиймати",
+    "netProfit": "Соф фойда",
+    "netLoss": "Зарар",
+    "missingCost": "Етишмаётганини олиш",
+    "summaryReady": "омбордан тайёр: {{count}}",
+    "summaryReward": "Мукофот",
+    "summaryProfit": "Соф фойда"
   },
   "compare": {
     "title": "Итемларни таққослаш",
@@ -866,14 +883,16 @@
       "ORDER_UNDERCUT": "Ордерингиздан ўзишди — {{side}} {{item}}: сизники {{mine}} ₣, бошқада {{rival}} ₣ ({{hub}})",
       "BOT_ALERT_IDLE": "{{bot}} {{minutes}} дақиқадан бери ҳаракатсиз ({{coords}})",
       "BOT_ALERT_CARGO": "{{bot}}: трюм {{cargo}} кг (чегара {{threshold}} кг, {{coords}})",
-      "BOT_ALERT_ENERGY": "{{bot}}: энергия тугади ({{coords}})"
+      "BOT_ALERT_ENERGY": "{{bot}}: энергия тугади ({{coords}})",
+      "CONTRACT_DEADLINE": "«{{title}}» контракти муддати — {{timeLeft}} қолди (бажарилди {{progress}}%)"
     },
     "priceAlertGeneric": "Нарх билдиришномаси ишлади",
     "routeAlertGeneric": "Фойдали йўллар пайдо бўлди",
     "routeAlertMore": "· яна {{n}} та йўл",
     "orderUndercutGeneric": "Ордерларингиздан яхшироқ нарх қўйишди",
     "orderUndercutMore": "· яна {{n}} та ордер",
-    "botAlertGeneric": "Бот ҳолати ҳақида билдиришнома"
+    "botAlertGeneric": "Бот ҳолати ҳақида билдиришнома",
+    "contractDeadlineGeneric": "Контракт муддати тугаяпти"
   },
   "chatAdmin": {
     "title": "Чатни бошқариш",
@@ -1727,6 +1746,7 @@
       "routes": "Фойдали йўллар",
       "orders": "Ўзиб кетилган ордерлар",
       "bots": "Ботлар (тўхташ, трюм, энергия)",
+      "contracts": "Контракт муддатлари",
       "mentions": "Чатда эслатишлар",
       "access": "Админ ҳуқуқи аризалари"
     }

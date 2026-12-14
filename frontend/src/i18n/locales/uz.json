@@ -47,6 +47,9 @@
     },
     "trade": {
       "title": "Savdo yo'llari"
+    },
+    "contracts": {
+      "title": "Faol kontraktlar"
     }
   },
   "welcome": {
@@ -781,7 +784,21 @@
     "calculate": "Qolganini hisoblash",
     "timeLeftDays": "{{days}} kun {{hours}} soat qoldi",
     "timeLeftHours": "{{hours}} soat {{minutes}} daq. qoldi",
-    "timeLeftMinutes": "{{minutes}} daqiqa qoldi"
+    "timeLeftMinutes": "{{minutes}} daqiqa qoldi",
+    "timeShortHoursMin": "{{hours}} s {{minutes}} daq",
+    "timeShortHours": "{{hours}} s",
+    "timeShortMinutes": "{{minutes}} daq",
+    "calculateMissing": "Faqat yetishmayotgani",
+    "stockFull": "Omborda bor: {{have}}",
+    "stockPartial": "Ombor: {{have}} · yana {{need}}",
+    "readyFromStock": "Hammasi omborda bor",
+    "marketCost": "Bozor qiymati",
+    "netProfit": "Sof foyda",
+    "netLoss": "Zarar",
+    "missingCost": "Yetishmayotganini olish",
+    "summaryReady": "ombordan tayyor: {{count}}",
+    "summaryReward": "Mukofot",
+    "summaryProfit": "Sof foyda"
   },
   "compare": {
     "title": "Itemlarni taqqoslash",
@@ -866,14 +883,16 @@
       "ORDER_UNDERCUT": "Orderingizdan o'zishdi — {{side}} {{item}}: sizniki {{mine}} ₣, boshqada {{rival}} ₣ ({{hub}})",
       "BOT_ALERT_IDLE": "{{bot}} {{minutes}} daqiqadan beri harakatsiz ({{coords}})",
       "BOT_ALERT_CARGO": "{{bot}}: trum {{cargo}} kg (chegara {{threshold}} kg, {{coords}})",
-      "BOT_ALERT_ENERGY": "{{bot}}: energiya tugadi ({{coords}})"
+      "BOT_ALERT_ENERGY": "{{bot}}: energiya tugadi ({{coords}})",
+      "CONTRACT_DEADLINE": "«{{title}}» kontrakti muddati — {{timeLeft}} qoldi (bajarildi {{progress}}%)"
     },
     "priceAlertGeneric": "Narx bildirishnomasi ishladi",
     "routeAlertGeneric": "Foydali yo'llar paydo bo'ldi",
     "routeAlertMore": "· yana {{n}} ta yo'l",
     "orderUndercutGeneric": "Orderlaringizdan yaxshiroq narx qo'yishdi",
     "orderUndercutMore": "· yana {{n}} ta order",
-    "botAlertGeneric": "Bot holati haqida bildirishnoma"
+    "botAlertGeneric": "Bot holati haqida bildirishnoma",
+    "contractDeadlineGeneric": "Kontrakt muddati tugayapti"
   },
   "chatAdmin": {
     "title": "Chatni boshqarish",
@@ -1727,6 +1746,7 @@
       "routes": "Foydali yo'llar",
       "orders": "O'zib ketilgan orderlar",
       "bots": "Botlar (to'xtash, trum, energiya)",
+      "contracts": "Kontrakt muddatlari",
       "mentions": "Chatda eslatishlar",
       "access": "Admin huquqi arizalari"
     }

@@ -47,6 +47,9 @@
     },
     "trade": {
       "title": "Trade routes"
+    },
+    "contracts": {
+      "title": "Active contracts"
     }
   },
   "welcome": {
@@ -781,7 +784,21 @@
     "calculate": "Calculate remaining",
     "timeLeftDays": "{{days}}d {{hours}}h left",
     "timeLeftHours": "{{hours}}h {{minutes}}m left",
-    "timeLeftMinutes": "{{minutes}}m left"
+    "timeLeftMinutes": "{{minutes}}m left",
+    "timeShortHoursMin": "{{hours}}h {{minutes}}m",
+    "timeShortHours": "{{hours}}h",
+    "timeShortMinutes": "{{minutes}} min",
+    "calculateMissing": "Missing only",
+    "stockFull": "In stock: {{have}}",
+    "stockPartial": "Stock: {{have}} · need {{need}}",
+    "readyFromStock": "All in stock",
+    "marketCost": "Market cost",
+    "netProfit": "Net profit",
+    "netLoss": "Loss",
+    "missingCost": "To buy (with stock)",
+    "summaryReady": "ready from stock: {{count}}",
+    "summaryReward": "Reward",
+    "summaryProfit": "Profit"
   },
   "compare": {
     "title": "Compare items",
@@ -866,14 +883,16 @@
       "ORDER_UNDERCUT": "Your order was beaten — {{side}} {{item}}: yours {{mine}} ₣, other {{rival}} ₣ ({{hub}})",
       "BOT_ALERT_IDLE": "{{bot}} idle for {{minutes}} min ({{coords}})",
       "BOT_ALERT_CARGO": "{{bot}}: cargo {{cargo}} kg (limit {{threshold}} kg, {{coords}})",
-      "BOT_ALERT_ENERGY": "{{bot}}: out of energy ({{coords}})"
+      "BOT_ALERT_ENERGY": "{{bot}}: out of energy ({{coords}})",
+      "CONTRACT_DEADLINE": "Contract “{{title}}” deadline — {{timeLeft}} left ({{progress}}% done)"
     },
     "priceAlertGeneric": "A price alert fired",
     "routeAlertGeneric": "New profitable routes",
     "routeAlertMore": "· {{n}} more",
     "orderUndercutGeneric": "Your orders were beaten",
     "orderUndercutMore": "· {{n}} more",
-    "botAlertGeneric": "Bot alert triggered"
+    "botAlertGeneric": "Bot alert triggered",
+    "contractDeadlineGeneric": "Contract deadline approaching"
   },
   "chatAdmin": {
     "title": "Chat management",
@@ -1727,6 +1746,7 @@
       "routes": "Profitable routes",
       "orders": "Outbid orders",
       "bots": "Bots (idle, cargo, energy)",
+      "contracts": "Contract deadlines",
       "mentions": "Chat mentions",
       "access": "Admin access requests"
     }

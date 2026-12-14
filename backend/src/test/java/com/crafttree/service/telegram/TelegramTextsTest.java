@@ -143,6 +143,8 @@ class TelegramTextsTest {
             {"kind":"cargo","botId":"3f09f548-7377-4210-8211-8f1b1ac15c80","botName":"Bot 2","x":4903,"y":21578,"cargoKg":6143.4,"thresholdKg":5000}""";
     private static final String BOT_ENERGY_PARAMS = """
             {"kind":"energy","botId":"3f09f548-7377-4210-8211-8f1b1ac15c80","botName":"Bot 2","x":4903,"y":21578,"energy":0}""";
+    private static final String CONTRACT_DEADLINE_PARAMS = """
+            {"key":"7|3h|1797268800","contractId":7,"corporation":"<MAREX>","title":"Тормозная секция","stage":"3h","minutesLeft":165,"progressPct":40,"remainingItems":2}""";
 
     @Test
     @DisplayName("bot holati: idle / cargo / energy har bir tilda, ekranlash va buzilgan params")
@@ -171,7 +173,8 @@ class TelegramTextsTest {
                 String params = NotificationType.PRICE_ALERT.equals(type) ? PARAMS
                         : NotificationType.ROUTE_ALERT.equals(type) ? ROUTE_PARAMS
                         : NotificationType.ORDER_UNDERCUT.equals(type) ? ORDER_PARAMS
-                        : NotificationType.BOT_ALERT.equals(type) ? BOT_IDLE_PARAMS : null;
+                        : NotificationType.BOT_ALERT.equals(type) ? BOT_IDLE_PARAMS
+                        : NotificationType.CONTRACT_DEADLINE.equals(type) ? CONTRACT_DEADLINE_PARAMS : null;
                 assertThat(TelegramTexts.notification(lang, type, "pilot", params, null))
                         .as("%s / %s", lang, type).isNotBlank();
             }
@@ -224,12 +227,16 @@ class TelegramTextsTest {
                 "priceUsage", "priceNotFound", "priceMultiple", "priceBestBuy", "priceBestSell",
                 "priceByHub", "priceAskShort", "priceBidShort",
                 "routesTitleFresh", "routesTitleAll", "routesNotEnoughFresh",
-                "routesEmptyFresh", "routesEmptyAll", "routesLine", "unitKg", "unitPcs",
+                "routesEmptyFresh", "routesEmptyAll", "routesLine",
+                "contractDeadlineTitle", "contractDeadlineLine", "openContracts",
+                "contractsTitle", "contractsEmpty", "contractsExpired", "contractsNoDeadline",
+                "contractsRemainingCount", "durDayHour", "durHourMin", "durHour", "durMin",
+                "unitKg", "unitPcs",
                 "ageNow", "ageMin", "ageHour", "ageDay");
         for (String lang : TelegramTexts.LANGS) {
             List<TelegramBotClient.BotCommand> cmds = TelegramTexts.botCommands(lang);
             assertThat(cmds).extracting(TelegramBotClient.BotCommand::command)
-                    .containsExactly("bots", "orders", "price", "routes", "help", "stop");
+                    .containsExactly("bots", "orders", "price", "routes", "contracts", "help", "stop");
             for (TelegramBotClient.BotCommand c : cmds) {
                 assertThat(c.description()).isNotBlank();
             }
@@ -242,5 +249,22 @@ class TelegramTextsTest {
         assertThat(TelegramTexts.formatAge(now.minusSeconds(15 * 60), now, "uz")).isEqualTo("15 daq");
         assertThat(TelegramTexts.formatAge(now.minusSeconds(5 * 3600), now, "en")).isEqualTo("5h");
         assertThat(TelegramTexts.formatAge(now.minusSeconds(72 * 3600), now, "ru")).isEqualTo("3 дн");
+    }
+
+    @Test
+    @DisplayName("kontrakt muddati eslatmasi: 4 til, HTML ekranlash va buzilgan params")
+    void contractDeadlineAlert() {
+        String ru = TelegramTexts.notification("ru", NotificationType.CONTRACT_DEADLINE, null,
+                CONTRACT_DEADLINE_PARAMS, "https://erz-online.uz/contracts");
+        assertThat(ru).isEqualTo("⏰ <b>Истекает срок контракта</b>\n"
+                + "<b>&lt;MAREX&gt; — Тормозная секция</b> — осталось <b>2 ч 45 мин</b> · выполнено 40% (поз.: 2)\n"
+                + "<a href=\"https://erz-online.uz/contracts\">Открыть контракты</a>");
+        assertThat(TelegramTexts.contractDeadline("uz", CONTRACT_DEADLINE_PARAMS, null))
+                .contains("Kontrakt muddati tugayapti")
+                .contains("2 s 45 daq");
+        assertThat(TelegramTexts.contractDeadline("en", CONTRACT_DEADLINE_PARAMS, null))
+                .contains("2h 45m");
+        assertThat(TelegramTexts.contractDeadline("ru", "bad", null)).isNull();
+        assertThat(TelegramTexts.supports(NotificationType.CONTRACT_DEADLINE)).isTrue();
     }
 }

@@ -47,6 +47,9 @@
     },
     "trade": {
       "title": "Торговые маршруты"
+    },
+    "contracts": {
+      "title": "Активные контракты"
     }
   },
   "welcome": {
@@ -781,7 +784,21 @@
     "calculate": "Рассчитать остаток",
     "timeLeftDays": "Осталось {{days}} дн. {{hours}} ч",
     "timeLeftHours": "Осталось {{hours}} ч {{minutes}} мин",
-    "timeLeftMinutes": "Осталось {{minutes}} мин"
+    "timeLeftMinutes": "Осталось {{minutes}} мин",
+    "timeShortHoursMin": "{{hours}} ч {{minutes}} мин",
+    "timeShortHours": "{{hours}} ч",
+    "timeShortMinutes": "{{minutes}} мин",
+    "calculateMissing": "Только нехватающее",
+    "stockFull": "На складе: {{have}}",
+    "stockPartial": "Склад: {{have}} · ещё {{need}}",
+    "readyFromStock": "Всё есть на складе",
+    "marketCost": "Стоимость по рынку",
+    "netProfit": "Чистая прибыль",
+    "netLoss": "Убыток",
+    "missingCost": "Докупить (со складом)",
+    "summaryReady": "готово со склада: {{count}}",
+    "summaryReward": "Награда",
+    "summaryProfit": "Прибыль"
   },
   "compare": {
     "title": "Сравнение предметов",
@@ -866,14 +883,16 @@
       "ORDER_UNDERCUT": "Ваш ордер перебили — {{side}} {{item}}: ваша {{mine}} ₣, у другого {{rival}} ₣ ({{hub}})",
       "BOT_ALERT_IDLE": "{{bot}} простаивает {{minutes}} мин ({{coords}})",
       "BOT_ALERT_CARGO": "{{bot}}: трюм {{cargo}} кг (порог {{threshold}} кг, {{coords}})",
-      "BOT_ALERT_ENERGY": "{{bot}}: закончилась энергия ({{coords}})"
+      "BOT_ALERT_ENERGY": "{{bot}}: закончилась энергия ({{coords}})",
+      "CONTRACT_DEADLINE": "Срок контракта «{{title}}» — осталось {{timeLeft}} (выполнено {{progress}}%)"
     },
     "priceAlertGeneric": "Сработало уведомление о цене",
     "routeAlertGeneric": "Появились выгодные маршруты",
     "routeAlertMore": "· ещё маршрутов: {{n}}",
     "orderUndercutGeneric": "Ваши ордера перебили",
     "orderUndercutMore": "· ещё ордеров: {{n}}",
-    "botAlertGeneric": "Сработало уведомление о боте"
+    "botAlertGeneric": "Сработало уведомление о боте",
+    "contractDeadlineGeneric": "Истекает срок контракта"
   },
   "chatAdmin": {
     "title": "Управление чатом",
@@ -1727,6 +1746,7 @@
       "routes": "Выгодные маршруты",
       "orders": "Перебитые ордера",
       "bots": "Боты (простой, трюм, энергия)",
+      "contracts": "Сроки контрактов",
       "mentions": "Упоминания в чате",
       "access": "Заявки на права админа"
     }

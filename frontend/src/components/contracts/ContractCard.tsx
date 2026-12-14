@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { Calculator, Check, CheckCheck, Coins, Loader2, Pencil, Trash2 } from 'lucide-react'
+import { Calculator, Check, CheckCheck, Coins, Loader2, Pencil, Trash2, Warehouse } from 'lucide-react'
 import type { Contract, ContractRequirement } from '../../api/contracts'
 import type { CraftItem } from '../../api/types'
 import { useDeleteContract, useUpdateContract } from '../../hooks/useContracts'
 import { useLocalizedField } from '../../hooks/useLanguage'
 import { contractProgress, contractState, remainingOf, toPayload } from '../../utils/contracts'
+import type { ContractEconomics } from '../../utils/contractEconomics'
 import { formatMoney, formatQty } from '../../utils/decimal'
+import { formatPrice, formatSigned, intlLocale } from '../../utils/market'
 import { toast } from '../../utils/toast'
 import DecimalInput from '../ui/DecimalInput'
 import ItemImageIcon from '../ui/ItemImageIcon'
@@ -18,6 +20,10 @@ interface Props {
   now: number
   itemOf: (id: number) => CraftItem | undefined
   colorOf: (code?: string) => string
+  economics?: ContractEconomics
+  hasStockData?: boolean
+  hasMarketData?: boolean
+  hubLabelOf?: (hubId: string) => string
   onEdit: () => void
 }
 
@@ -27,8 +33,19 @@ const SAVE_DEBOUNCE_MS = 700
 /**
  * Bitta kontrakt: talablar, topshirish progressi (avtomatik saqlanadi), mukofot, muddat va amallar.
  */
-export default function ContractCard({ contract, now, itemOf, colorOf, onEdit }: Props) {
-  const { t } = useTranslation()
+export default function ContractCard({
+  contract,
+  now,
+  itemOf,
+  colorOf,
+  economics,
+  hasStockData,
+  hasMarketData,
+  hubLabelOf,
+  onEdit,
+}: Props) {
+  const { t, i18n } = useTranslation()
+  const locale = intlLocale(i18n.language)
   const { getField } = useLocalizedField()
   const update = useUpdateContract()
   const remove = useDeleteContract()
@@ -158,6 +175,11 @@ export default function ContractCard({ contract, now, itemOf, colorOf, onEdit }:
           const it = itemOf(r.itemId)
           const name = it ? getField(it, 'name') : `#${r.itemId}`
           const left = remainingOf(r)
+          const ev = !done && left > 0 ? economics?.requirements.get(r.itemId) : undefined
+          const sourcesTitle = ev?.sources.length
+            ? ev.sources.map((s) => `${s.baseName}: ${formatQty(s.qty)}`).join(' · ')
+            : undefined
+          const marketTitle = ev?.remainingHubId && hubLabelOf ? hubLabelOf(ev.remainingHubId) : undefined
           return (
             <div
               key={r.itemId}
@@ -165,13 +187,41 @@ export default function ContractCard({ contract, now, itemOf, colorOf, onEdit }:
             >
               <div className="flex items-center gap-2 min-w-0">
                 <ItemImageIcon imageUrl={it?.imageUrl} alt={name} size={22} fallbackColor={colorOf(it?.categoryCode)} />
-                {it ? (
-                  <Link to={`/items/${r.itemId}`} className="text-sm text-skin-base hover:text-skin-accent truncate transition-colors">
-                    {name}
-                  </Link>
-                ) : (
-                  <span className="text-sm text-skin-muted truncate">{name}</span>
-                )}
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 min-w-0">
+                    {it ? (
+                      <Link to={`/items/${r.itemId}`} className="text-sm text-skin-base hover:text-skin-accent truncate transition-colors">
+                        {name}
+                      </Link>
+                    ) : (
+                      <span className="text-sm text-skin-muted truncate">{name}</span>
+                    )}
+                    {hasMarketData && ev?.remainingCost != null && (
+                      <span
+                        className="shrink-0 text-[11px] font-mono text-skin-muted"
+                        title={marketTitle}
+                      >
+                        {ev.remainingComplete ? '~' : '≥ '}
+                        {formatPrice(ev.remainingCost, locale)} ₣
+                      </span>
+                    )}
+                  </div>
+                  {hasStockData && ev && ev.inStock > 0 && (
+                    <span
+                      title={sourcesTitle}
+                      className={`inline-flex items-center gap-1 mt-0.5 text-[10px] px-1.5 py-0.5 rounded border ${
+                        ev.shortfall === 0
+                          ? 'bg-green-500/10 text-green-400 border-green-500/30'
+                          : 'bg-amber-500/10 text-amber-400 border-amber-500/30'
+                      }`}
+                    >
+                      <Warehouse size={10} />
+                      {ev.shortfall === 0
+                        ? t('contracts.stockFull', { have: formatQty(ev.covered) })
+                        : t('contracts.stockPartial', { have: formatQty(ev.covered), need: formatQty(ev.shortfall) })}
+                    </span>
+                  )}
+                </div>
               </div>
               <div className="flex items-center gap-1 justify-end">
                 <DecimalInput
@@ -207,17 +257,78 @@ export default function ContractCard({ contract, now, itemOf, colorOf, onEdit }:
         })}
       </div>
 
+      {!done && economics && (economics.readyFromStock
+        || (economics.totalCost != null && economics.totalCost > 0)
+        || (hasStockData && economics.hasAnyCovered)) && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs px-2.5 py-2 rounded-md bg-dark-bg/50 border border-dark-border/60">
+          {economics.readyFromStock && (
+            <span
+              className="flex items-center gap-1 text-green-400 font-medium"
+              title={economics.stockHubs.join(', ') || undefined}
+            >
+              <Warehouse size={13} />
+              {t('contracts.readyFromStock')}
+              {economics.stockHubs.length > 0 && (
+                <span className="text-[11px] text-green-300/80 font-normal">
+                  ({economics.stockHubs.join(', ')})
+                </span>
+              )}
+            </span>
+          )}
+          {hasMarketData && economics.totalCost != null && economics.totalCost > 0 && (
+            <span className="text-skin-muted">
+              {t('contracts.marketCost')}:{' '}
+              <b className="font-mono text-skin-base">
+                {economics.totalComplete ? '' : '≥ '}
+                {formatPrice(economics.totalCost, locale)} ₣
+              </b>
+            </span>
+          )}
+          {hasMarketData && economics.netProfit != null && (
+            <span className={`font-mono font-medium ${economics.netProfit >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+              {economics.netProfit >= 0 ? t('contracts.netProfit') : t('contracts.netLoss')}:{' '}
+              {formatSigned(economics.netProfit, locale)} ₣
+              {economics.profitPct != null && (
+                <span className="text-[11px] opacity-85">
+                  {' '}({formatSigned(economics.profitPct, locale)}%)
+                </span>
+              )}
+            </span>
+          )}
+          {hasStockData && hasMarketData && !economics.readyFromStock && economics.hasAnyCovered
+            && economics.missingCost != null && economics.missingCost > 0 && (
+              <span className="text-amber-400/90">
+                {t('contracts.missingCost')}:{' '}
+                <b className="font-mono">
+                  {economics.missingComplete ? '' : '≥ '}
+                  {formatPrice(economics.missingCost, locale)} ₣
+                </b>
+              </span>
+            )}
+        </div>
+      )}
+
       {contract.notes && <p className="text-xs text-skin-muted whitespace-pre-line">{contract.notes}</p>}
 
       {/* Amallar */}
       <div className="flex flex-wrap items-center gap-2 pt-1">
         {!done && (
-          <Link
-            to={`/calculator?contract=${contract.id}`}
-            className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-dark-gold/15 text-dark-gold border border-dark-gold/30 hover:bg-dark-gold/25 transition-colors"
-          >
-            <Calculator size={13} /> {t('contracts.calculate')}
-          </Link>
+          <>
+            <Link
+              to={`/calculator?contract=${contract.id}`}
+              className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-dark-gold/15 text-dark-gold border border-dark-gold/30 hover:bg-dark-gold/25 transition-colors"
+            >
+              <Calculator size={13} /> {t('contracts.calculate')}
+            </Link>
+            {hasStockData && economics?.hasAnyCovered && !economics.readyFromStock && (
+              <Link
+                to={`/calculator?contract=${contract.id}&missing=1`}
+                className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-dark-gold/30 text-dark-gold hover:bg-dark-gold/15 transition-colors"
+              >
+                <Warehouse size={13} /> {t('contracts.calculateMissing')}
+              </Link>
+            )}
+          </>
         )}
         <button
           type="button"

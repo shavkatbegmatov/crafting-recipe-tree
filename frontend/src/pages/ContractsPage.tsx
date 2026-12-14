@@ -1,30 +1,41 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, ChevronDown, ChevronRight, ClipboardList, LogIn, Plus } from 'lucide-react'
+import { ArrowLeft, ChevronDown, ChevronRight, ClipboardList, LogIn, Plus, Warehouse } from 'lucide-react'
 import type { Contract } from '../api/contracts'
 import { useAuth } from '../contexts/AuthContext'
 import { useContracts } from '../hooks/useContracts'
+import { useGameStorage } from '../hooks/useGameStorage'
+import { useInventory } from '../hooks/useInventory'
+import { useMarketHubs } from '../hooks/useMarket'
 import { useCategories, useItems } from '../hooks/useItems'
 import { useContentWidth } from '../hooks/useContentWidth'
 import { useGoBack } from '../hooks/useGoBack'
 import { useNow } from '../hooks/useNow'
 import ContractCard from '../components/contracts/ContractCard'
 import ContractEditor from '../components/contracts/ContractEditor'
+import TelegramConnect from '../components/market/TelegramConnect'
 import Spinner from '../components/ui/Spinner'
 import { groupContracts, type ContractState } from '../utils/contracts'
+import { buildStockMap, evaluateContract, type ContractEconomics } from '../utils/contractEconomics'
+import { formatPrice, formatSigned, intlLocale } from '../utils/market'
+import { hubLabel } from '../utils/trade'
 import { DEFAULT_CATEGORY_COLOR } from '../utils/constants'
 
 /** Tahrirlanayotgan kontrakt: yangi, mavjud (id) yoki hech biri. */
 type Editing = 'new' | number | null
 
 export default function ContractsPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const locale = intlLocale(i18n.language)
   const { user } = useAuth()
   const contentWidth = useContentWidth('max-w-4xl')
   const goBack = useGoBack('/')
   const now = useNow()
   const { data: contracts, isLoading, isError } = useContracts(!!user)
+  const storages = useGameStorage(!!user)
+  const inventory = useInventory(!!user)
+  const market = useMarketHubs(!!user)
   const { data: items } = useItems(undefined)
   const { data: categories } = useCategories()
   const [editing, setEditing] = useState<Editing>(null)
@@ -32,6 +43,23 @@ export default function ContractsPage() {
 
   const itemOf = (id: number) => items?.find((i) => i.id === id)
   const colorOf = (code?: string) => categories?.find((c) => c.code === code)?.color || DEFAULT_CATEGORY_COLOR
+
+  const stockMap = useMemo(() => buildStockMap(storages.data, inventory.data), [storages.data, inventory.data])
+  const hasStockData = (storages.data?.length ?? 0) > 0 || (inventory.data?.length ?? 0) > 0
+  const hasMarketData = market.hubs.length > 0
+  const hubLabelOf = useMemo(() => {
+    const byId = new Map(market.hubs.map((h) => [h.id, h]))
+    return (id: string) => hubLabel(byId.get(id))
+  }, [market.hubs])
+
+  const economicsById = useMemo(() => {
+    const map = new Map<number, ContractEconomics>()
+    if (!contracts?.length) return map
+    for (const c of contracts) {
+      map.set(c.id, evaluateContract(c, stockMap, market.hubs))
+    }
+    return map
+  }, [contracts, stockMap, market.hubs])
 
   if (!user) {
     return (
@@ -50,6 +78,22 @@ export default function ContractsPage() {
   }
 
   const groups = groupContracts(contracts ?? [], now)
+  const summary = useMemo(() => {
+    let readyFromStock = 0
+    let rewardSum = 0
+    let netProfitSum = 0
+    let profitCount = 0
+    for (const c of groups.active) {
+      if (c.reward != null) rewardSum += c.reward
+      const ev = economicsById.get(c.id)
+      if (ev?.readyFromStock) readyFromStock++
+      if (ev?.netProfit != null) {
+        netProfitSum += ev.netProfit
+        profitCount++
+      }
+    }
+    return { readyFromStock, rewardSum, netProfitSum, profitCount }
+  }, [groups.active, economicsById])
 
   const renderList = (list: Contract[]) => (
     <div className="space-y-3">
@@ -57,7 +101,18 @@ export default function ContractsPage() {
         editing === c.id ? (
           <ContractEditor key={c.id} initial={c} onDone={() => setEditing(null)} />
         ) : (
-          <ContractCard key={c.id} contract={c} now={now} itemOf={itemOf} colorOf={colorOf} onEdit={() => setEditing(c.id)} />
+          <ContractCard
+            key={c.id}
+            contract={c}
+            now={now}
+            itemOf={itemOf}
+            colorOf={colorOf}
+            economics={economicsById.get(c.id)}
+            hasStockData={hasStockData}
+            hasMarketData={hasMarketData}
+            hubLabelOf={hubLabelOf}
+            onEdit={() => setEditing(c.id)}
+          />
         ),
       )}
     </div>
@@ -90,6 +145,9 @@ export default function ContractsPage() {
             {t('contracts.title')}
           </h1>
           <p className="text-xs text-skin-muted mt-1">{t('contracts.subtitle')}</p>
+          <div className="mt-2">
+            <TelegramConnect compact type="CONTRACT_DEADLINE" />
+          </div>
         </div>
         {editing !== 'new' && (
           <button
@@ -104,6 +162,34 @@ export default function ContractsPage() {
       </div>
 
       {editing === 'new' && <ContractEditor onDone={() => setEditing(null)} />}
+
+      {!isLoading && !isError && groups.active.length > 0 && (
+        <div className="panel px-3.5 py-2.5 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs">
+          <span className="text-skin-muted">
+            {t('contracts.active')}: <b className="font-mono text-skin-base">{groups.active.length}</b>
+          </span>
+          {hasStockData && summary.readyFromStock > 0 && (
+            <span className="flex items-center gap-1 text-green-400">
+              <Warehouse size={13} />
+              {t('contracts.summaryReady', { count: summary.readyFromStock })}
+            </span>
+          )}
+          {summary.rewardSum > 0 && (
+            <span className="text-skin-muted">
+              {t('contracts.summaryReward')}:{' '}
+              <b className="font-mono text-dark-gold">{formatPrice(summary.rewardSum, locale)} ₣</b>
+            </span>
+          )}
+          {summary.profitCount > 0 && (
+            <span className="text-skin-muted">
+              {t('contracts.summaryProfit')}:{' '}
+              <b className={`font-mono ${summary.netProfitSum >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+                {formatSigned(summary.netProfitSum, locale)} ₣
+              </b>
+            </span>
+          )}
+        </div>
+      )}
 
       {isLoading ? (
         <div className="flex justify-center py-10"><Spinner /></div>
