@@ -11,6 +11,10 @@ import java.util.UUID;
 public record MapBotsDto(Instant from, List<Bot> bots) {
 
     public record Bot(UUID id, String name, Instant lastSeenAt, Integer lastX, Integer lastY,
-                      List<long[]> points) {
+                      List<long[]> points, BotTelemetryDto telemetry) {
+
+        public Bot(UUID id, String name, Instant lastSeenAt, Integer lastX, Integer lastY, List<long[]> points) {
+            this(id, name, lastSeenAt, lastX, lastY, points, null);
+        }
     }
 }

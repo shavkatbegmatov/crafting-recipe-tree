@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Maximize, Minimize2, Minus, Plus, Scan, ZoomIn } from 'lucide-react'
-import type { BotTrackPoint, MapOverview } from '../../api/map'
+import type { BotTelemetry, BotTrackPoint, MapOverview } from '../../api/map'
 import { useMapTiles } from '../../hooks/useMap'
 import type { MapChunkCells, MapTile, TileRequest } from '../../hooks/useMap'
 import {
@@ -10,7 +10,8 @@ import {
 } from '../../utils/mapCells'
 import type { MapMode } from '../../utils/mapCells'
 import {
-  botHeading, buildAnimPath, formatCoord, isBotLive, polylineAt, trackAlpha, trackSegments,
+  botHeading, botIdleMinutes, buildAnimPath, formatBotCargo, formatCoord, isBotLive, polylineAt, trackAlpha,
+  trackSegments,
 } from '../../utils/mapBots'
 import { intlLocale, relativeTime } from '../../utils/market'
 import {
@@ -19,7 +20,7 @@ import {
 import type { ChunkBounds, MapView } from '../../utils/mapView'
 import Spinner from '../ui/Spinner'
 
-/** Xaritada chiziladigan bot: yo'li (vaqt bo'yicha) va hozirgi joyi. */
+/** Xaritada chiziladigan bot: yo'li (vaqt bo'yicha), hozirgi joyi va telemetriyasi. */
 export interface CanvasBot {
   id: string
   label: string
@@ -27,6 +28,7 @@ export interface CanvasBot {
   points: BotTrackPoint[]
   pos: [number, number] | null
   lastSeenAt: string | null
+  telemetry?: BotTelemetry | null
 }
 
 interface Props {
@@ -623,11 +625,22 @@ export default function GameMapCanvas({
       <= Math.max(0, (BOT_RADIUS + 3) / view.s))
     : undefined
   if (nearBot) {
+    const wall = Date.now()
+    const locale = intlLocale(i18n.language)
+    const liveBot = !history && isBotLive(nearBot.lastSeenAt, wall)
+    const tel = liveBot ? nearBot.telemetry : null
+    const idleMin = tel ? botIdleMinutes(tel, wall) : null
+    const titleParts = [nearBot.label]
+    if (tel?.status === 'docked') titleParts.push(tel.baseName || t('map.botStatus.docked'))
+    else if (tel?.status === 'idle') titleParts.push(idleMin != null && idleMin > 0 ? t('map.botStatus.idleMin', { min: idleMin }) : t('map.botStatus.idleShort'))
+    else if (tel?.status === 'mining') titleParts.push(t('map.botStatus.mining'))
+    const subParts: string[] = []
+    if (tel?.cargoKg != null) subParts.push(`${t('map.botStatus.cargo')}: ${formatBotCargo(tel.cargoKg, locale)} ${t('map.botStatus.kg')}`)
+    if (tel?.energy != null && tel.energy <= 0) subParts.push(t('map.botStatus.noEnergy'))
+    if (nearBot.lastSeenAt) subParts.push(t('map.botLastSeen', { time: relativeTime(nearBot.lastSeenAt, locale) }))
     info = {
-      title: nearBot.label,
-      sub: nearBot.lastSeenAt
-        ? t('map.botLastSeen', { time: relativeTime(nearBot.lastSeenAt, intlLocale(i18n.language)) })
-        : null,
+      title: titleParts.join(' · '),
+      sub: subParts.length > 0 ? subParts.join(' · ') : null,
     }
   } else if (hover) {
     const [hx, hy] = hover
@@ -796,25 +809,35 @@ function drawBot(
   ctx.fillStyle = '#0b0b10'
   ctx.fill()
 
+  const isIdle = live && b.telemetry?.status === 'idle'
+  const noEnergy = live && b.telemetry?.energy === 0
+  const pillLabel = `${b.label}${isIdle ? ' · zZz' : ''}${noEnergy ? ' ⚡0' : ''}`
+
   ctx.font = '600 11px system-ui, sans-serif'
   ctx.textBaseline = 'middle'
-  const tw = ctx.measureText(b.label).width
+  const tw = ctx.measureText(pillLabel).width
   const lx = x + BOT_RADIUS + 9
   const pad = live ? 17 : 7
   pill(ctx, lx, y - 9, tw + pad + 7, 18, 5)
   ctx.fillStyle = 'rgba(11,11,16,0.86)'
   ctx.fill()
   ctx.lineWidth = 1
-  ctx.strokeStyle = followed ? 'rgba(232,200,120,0.9)' : 'rgba(255,255,255,0.16)'
+  ctx.strokeStyle = noEnergy
+    ? 'rgba(248,113,113,0.9)'
+    : followed
+      ? 'rgba(232,200,120,0.9)'
+      : isIdle
+        ? 'rgba(251,191,36,0.65)'
+        : 'rgba(255,255,255,0.16)'
   ctx.stroke()
   if (live) {
     ctx.beginPath()
     ctx.arc(lx + 8.5, y, 3, 0, Math.PI * 2)
-    ctx.fillStyle = '#34d399'
+    ctx.fillStyle = noEnergy ? '#f87171' : isIdle ? '#fbbf24' : '#34d399'
     ctx.fill()
   }
   ctx.fillStyle = live ? '#ffffff' : 'rgba(255,255,255,0.7)'
-  ctx.fillText(b.label, lx + pad, y + 0.5)
+  ctx.fillText(pillLabel, lx + pad, y + 0.5)
 }
 
 /** Mini-xarita: butun xarita kichik ko'rinishda, ekrandagi qism ramkada; bosilsa — o'sha joyga. */

@@ -428,10 +428,43 @@ class Pusher(threading.Thread):
 LIVE_PATH = '/api/market/map/bots/live'
 LIVE_INTERVAL = 1.0       # joy o'zgargan bo'lsa — shuncha soniyada bir yuboriladi
 LIVE_KEEPALIVE = 20.0     # turgan bot ham shuncha soniyada bir (sayt uni "jonli" deb bilsin)
+LIVE_TELEMETRY_INTERVAL = 5.0
 LIVE_MAX_AGE = 60.0       # bundan eski kuzatuv yuborilmaydi (o'yin yopilgan / trafik to'xtagan)
+_CARGO_DELTA_KG = 5.0
 _LIVE_TIMEOUT = 5
 _LIVE_MAX_DELAY = 60.0
 _LIVE_MAX_PENDING = 200
+_TELEMETRY_KEYS = ('cargoKg', 'cargo', 'energy', 'hull', 'baseId', 'baseName', 'hasProgram', 'queueLen')
+
+
+def _status_changed_urgently(prev: dict | None, cur: dict | None) -> bool:
+    if cur is None:
+        return False
+    if prev is None:
+        return True
+    if prev.get('baseId') != cur.get('baseId'):
+        return True
+    if prev.get('hasProgram') != cur.get('hasProgram'):
+        return True
+    if (prev.get('queueLen') == 0) != (cur.get('queueLen') == 0):
+        return True
+    if (prev.get('energy') == 0) != (cur.get('energy') == 0):
+        return True
+    if (prev.get('cargoKg') == 0) != (cur.get('cargoKg') == 0):
+        return True
+    return False
+
+
+def _status_changed_notably(prev: dict | None, cur: dict | None) -> bool:
+    if cur is None:
+        return False
+    if prev is None:
+        return True
+    if abs((cur.get('cargoKg') or 0.0) - (prev.get('cargoKg') or 0.0)) >= _CARGO_DELTA_KG:
+        return True
+    prev_codes = {i['code'] for i in prev.get('cargo') or ()}
+    cur_codes = {i['code'] for i in cur.get('cargo') or ()}
+    return prev_codes != cur_codes
 
 
 class LivePusher(threading.Thread):
@@ -450,6 +483,8 @@ class LivePusher(threading.Thread):
         self._lock = threading.Lock()
         self._latest: dict[str, tuple[float, int, int, str | None]] = {}   # bot -> (unix, x, y, nom)
         self._sent: dict[str, tuple[float, int, int]] = {}                 # bot -> (yuborilgan payt, x, y)
+        self._status: dict[str, dict] = {}                                 # bot -> telemetriya
+        self._sent_status: dict[str, tuple[float, dict]] = {}              # bot -> (yuborilgan payt, telemetriya)
         self._pending: dict[str, list[list[int]]] = {}                     # bot -> [[unix_ms, x, y, seg], ...]
         self._sending: dict[str, int] = {}                                 # bot -> yuborilayotgan _pending max t_ms
         self._failing = False
@@ -471,26 +506,41 @@ class LivePusher(threading.Thread):
                 if len(buf) > _LIVE_MAX_PENDING:
                     del buf[:-_LIVE_MAX_PENDING]
 
-    def update(self, bot_id: str, ts: float, x: int, y: int, name: str | None = None) -> None:
+    def update(self, bot_id: str, ts: float, x: int, y: int, name: str | None = None,
+               status: dict | None = None) -> None:
         with self._lock:
             cur = self._latest.get(bot_id)
             if cur is None or ts >= cur[0]:
                 self._latest[bot_id] = (ts, x, y, name or (cur[3] if cur else None))
+            if status is not None:
+                snap = dict(status)
+                if 'cargo' in snap and snap['cargo'] is not None:
+                    snap['cargo'] = [dict(c) for c in snap['cargo']]
+                self._status[bot_id] = snap
 
     def due(self, now: float) -> list[dict]:
-        """Yuboriladiganlar: joyi/yo'li yangilangan yoki `LIVE_KEEPALIVE` dan beri yuborilmagan botlar."""
+        """Yuboriladiganlar: joyi/yo'li/telemetriyasi yangilangan yoki `LIVE_KEEPALIVE` dan beri yuborilmagan botlar."""
         with self._lock:
             latest = list(self._latest.items())
             pending = {b: list(pts) for b, pts in self._pending.items() if pts}
             sent_map = dict(self._sent)
+            status_map = {b: dict(s) for b, s in self._status.items()}
+            sent_status_map = dict(self._sent_status)
         out = []
         for bot, (ts, x, y, name) in latest:
             if now - ts > LIVE_MAX_AGE:
                 continue
             pts = pending.get(bot) or []
             sent = sent_map.get(bot)
-            if not pts and sent and (sent[1], sent[2]) == (x, y) and now - sent[0] < LIVE_KEEPALIVE:
-                continue
+            cur_st = status_map.get(bot)
+            prev_st_entry = sent_status_map.get(bot)
+            prev_st = prev_st_entry[1] if prev_st_entry else None
+            pos_unchanged = not pts and sent and (sent[1], sent[2]) == (x, y)
+            if pos_unchanged and now - sent[0] < LIVE_KEEPALIVE:
+                urgent = _status_changed_urgently(prev_st, cur_st)
+                notable = (now - sent[0] >= LIVE_TELEMETRY_INTERVAL) and _status_changed_notably(prev_st, cur_st)
+                if not urgent and not notable:
+                    continue
             out_pts = list(pts)
             t_ms = int(round(ts * 1000))
             if not out_pts or (out_pts[-1][1], out_pts[-1][2]) != (x, y):
@@ -499,7 +549,12 @@ class LivePusher(threading.Thread):
             msg_t = max(t_ms, out_pts[-1][0])
             with self._lock:
                 self._sending[bot] = pts[-1][0] if pts else 0
-            out.append({'id': bot, 'name': name, 't': msg_t, 'x': x, 'y': y, 'points': out_pts})
+            item = {'id': bot, 'name': name, 't': msg_t, 'x': x, 'y': y, 'points': out_pts}
+            if cur_st:
+                for k in _TELEMETRY_KEYS:
+                    if cur_st.get(k) is not None:
+                        item[k] = cur_st[k]
+            out.append(item)
         return out
 
     def mark_sent(self, bots: list[dict], now: float) -> None:
@@ -507,6 +562,9 @@ class LivePusher(threading.Thread):
             for b in bots:
                 bid = b['id']
                 self._sent[bid] = (now, b['x'], b['y'])
+                st = {k: b[k] for k in _TELEMETRY_KEYS if k in b}
+                if st:
+                    self._sent_status[bid] = (now, st)
                 pts = b.get('points')
                 sent_max_t = pts[-1][0] if pts else b['t']
                 cutoff = self._sending.pop(bid, sent_max_t)

@@ -73,4 +73,30 @@ describe('notificationText', () => {
     expect(notificationText({ ...n, params: '{"orders":[{"code":"X"}]}' }, i18n.t, 'ru-RU', getField)).toBe('Ваши ордера перебили')
     expect(notificationText({ ...n, params: null }, i18n.t, 'ru-RU', getField)).toBe('Ваши ордера перебили')
   })
+
+  it("BOT_ALERT: idle, cargo, energy, botName bo'lmasa id boshi, params buzuq — umumiy matn", () => {
+    const n = { ...base, type: 'BOT_ALERT' as const, link: '/map?x=4903&y=21578&z=6' }
+    const idle = JSON.stringify({
+      kind: 'idle', botId: '3f09f548-7377-4210-8211-8f1b1ac15c80', botName: 'Bot 2', x: 4903, y: 21578, idleMinutes: 7,
+    })
+    expect(notificationText({ ...n, params: idle }, i18n.t, 'ru-RU', getField).replace(/\s/g, ' '))
+      .toBe('Bot 2 простаивает 7 мин (4 903 : 21 578)')
+
+    const cargo = JSON.stringify({
+      kind: 'cargo', botId: '3f09f548-7377-4210-8211-8f1b1ac15c80', botName: null, x: 12, y: 34, cargoKg: 6143.4, thresholdKg: 5000,
+    })
+    expect(notificationText({ ...n, params: cargo }, i18n.t, 'ru-RU', getField).replace(/\s/g, ' '))
+      .toBe('Bot 3f09f548: трюм 6 143 кг (порог 5 000 кг, 12 : 34)')
+
+    const energy = JSON.stringify({
+      kind: 'energy', botId: '3f09f548-7377-4210-8211-8f1b1ac15c80', botName: 'Bot 2',
+    })
+    expect(notificationText({ ...n, params: energy }, i18n.t, 'ru-RU', getField))
+      .toBe('Bot 2: закончилась энергия (—)')
+
+    expect(notificationText({ ...n, params: '{"kind":"idle"}' }, i18n.t, 'ru-RU', getField))
+      .toBe('Сработало уведомление о боте')
+    expect(notificationText({ ...n, params: null }, i18n.t, 'ru-RU', getField))
+      .toBe('Сработало уведомление о боте')
+  })
 })

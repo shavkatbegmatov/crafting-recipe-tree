@@ -43,7 +43,119 @@ def _patch_entry(
     return bytes(buf)
 
 
+def _patch_entry_full(
+    raw_uid: bytes,
+    pos: tuple[int, int] | None,
+    *,
+    base: tuple[bytes, str, str | None] | None = None,
+    hull: float = 319.0,
+    energy: float = 500000.0,
+    cargo_raw: float = 12345.0,
+    program_uid: bytes | None = None,
+    queue_len: int = 0,
+) -> bytes:
+    buf = bytearray(raw_uid)
+    if pos is None:
+        buf.append(0)
+    else:
+        buf.append(1)
+        buf += struct.pack('<ii', pos[0], pos[1])
+    if base is None:
+        buf.append(0)
+    else:
+        buid, name_en, name_ru = base
+        buf.append(1)
+        buf += buid
+        en_b = name_en.encode('utf-8')
+        buf.append(len(en_b))
+        buf += en_b
+        if name_ru is None:
+            buf.append(0)
+        else:
+            ru_b = name_ru.encode('utf-8')
+            buf.append(1)
+            buf.append(len(ru_b))
+            buf += ru_b
+    buf += struct.pack('<3d', hull, energy, cargo_raw)
+    if program_uid is None:
+        buf.append(0)
+    else:
+        buf.append(1)
+        buf += program_uid
+    buf += struct.pack('<I', queue_len)
+    return bytes(buf)
+
+
 class TestErzProtocolBotPatch(unittest.TestCase):
+    def test_decodes_telemetry_fields_with_base_and_program(self):
+        b0, u0 = _uid(20)
+        b1, u1 = _uid(21)
+        base_id, raw_base = _uid(30)
+        _, raw_prog = _uid(31)
+
+        frame = bytearray([75, erz_protocol.TYPE_BOT_DYNAMIC_PATCH, 2])
+        frame += _patch_entry_full(
+            u0, (2614, 3069),
+            base=(raw_base, 'Carpo Marex Hub', 'Хаб «Марекс», Карпо'),
+            hull=319.0, energy=698023.2, cargo_raw=23787.0,
+            program_uid=None, queue_len=0,
+        )
+        frame += _patch_entry_full(
+            u1, (4803, 19696),
+            base=None,
+            hull=318.0, energy=0.0, cargo_raw=614338.0,
+            program_uid=raw_prog, queue_len=42,
+        )
+
+        states = erz_protocol.find_bot_states(bytes(frame))
+        self.assertEqual(len(states), 2)
+        self.assertEqual(states[0], {
+            'bot_id': b0,
+            'pos': (2614, 3069),
+            'base_id': base_id,
+            'base_name': 'Хаб «Марекс», Карпо',
+            'hull': 319.0,
+            'energy': 698023.2,
+            'cargo_kg': 237.87,
+            'has_program': False,
+            'queue_len': 0,
+        })
+        self.assertEqual(states[1], {
+            'bot_id': b1,
+            'pos': (4803, 19696),
+            'base_id': None,
+            'base_name': None,
+            'hull': 318.0,
+            'energy': 0.0,
+            'cargo_kg': 6143.38,
+            'has_program': True,
+            'queue_len': 42,
+        })
+
+    def test_find_bot_inventories_full_and_partial(self):
+        b_known, u_known = _uid(40)
+        b_unknown, u_unknown = _uid(41)
+        alumite_id = erz_protocol.ITEM_ID['Alumite']
+        quartz_id = erz_protocol.ITEM_ID['Quartz']
+
+        full_vals = bytearray([len(erz_protocol.ITEMS)])
+        for idx in range(len(erz_protocol.ITEMS)):
+            val = 235332.0 if idx == alumite_id else 0.0
+            full_vals += struct.pack('<d', val)
+
+        part_vals = bytearray([1, quartz_id]) + struct.pack('<d', 85342.0)
+
+        frame = (
+            bytes([22, erz_protocol.TYPE_BOT_INVENTORY]) + u_unknown + bytes([erz_protocol.INV_FULL]) + bytes(full_vals)
+            + bytes([erz_protocol.TYPE_BOT_INVENTORY]) + u_unknown + bytes([erz_protocol.INV_PARTIAL]) + bytes(part_vals)
+            + bytes([erz_protocol.TYPE_BOT_INVENTORY]) + u_known + bytes([erz_protocol.INV_PARTIAL]) + bytes(part_vals)
+        )
+        invs = erz_protocol.find_bot_inventories(frame, {b_known})
+        self.assertEqual(invs, [
+            {'bot_id': b_unknown, 'patch': False, 'items': {'Alumite': 2353.32}},
+            {'bot_id': b_known, 'patch': True, 'items': {'Quartz': 853.42}},
+        ])
+
     def test_recovers_after_missing_pos_and_nonzero_flags(self):
         b0, u0 = _uid(1)
         b1, u1 = _uid(2)
@@ -209,6 +321,37 @@ class TestLivePusher(unittest.TestCase):
         # After LIVE_KEEPALIVE -> keepalive sent
         keep = lp.due(101.5 + site_sync.LIVE_KEEPALIVE + 0.1)
         self.assertEqual(len(keep), 1)
+
+    def test_due_forwards_telemetry_with_urgent_and_delta_throttling(self):
+        lp = site_sync.LivePusher({'url': 'http://localhost', 'token': 'erzm_test'})
+        st0 = {'cargoKg': 100.0, 'cargo': [{'code': 'Alumite', 'amount': 100.0}],
+               'energy': 5000.0, 'hull': 319.0, 'baseId': None, 'baseName': None,
+               'hasProgram': True, 'queueLen': 3}
+        lp.update('b1', 100.0, 10, 10, 'Bot 2', status=st0)
+        due = lp.due(100.0)
+        self.assertEqual(len(due), 1)
+        self.assertEqual(due[0]['cargoKg'], 100.0)
+        self.assertEqual(due[0]['cargo'], [{'code': 'Alumite', 'amount': 100.0}])
+        self.assertEqual(due[0]['queueLen'], 3)
+        lp.mark_sent(due, 100.0)
+
+        # Tiny cargo change (< 5 kg) before keepalive -> throttled
+        lp.update('b1', 101.0, 10, 10, 'Bot 2', status={**st0, 'cargoKg': 102.0})
+        self.assertEqual(lp.due(102.0), [])
+
+        # >= 5 kg cargo change after LIVE_TELEMETRY_INTERVAL -> sent
+        lp.update('b1', 106.0, 10, 10, 'Bot 2', status={**st0, 'cargoKg': 108.0})
+        due_delta = lp.due(106.0)
+        self.assertEqual(len(due_delta), 1)
+        self.assertEqual(due_delta[0]['cargoKg'], 108.0)
+        lp.mark_sent(due_delta, 106.0)
+
+        # Urgent transition (docking or energy 0) -> sent immediately even < LIVE_TELEMETRY_INTERVAL
+        lp.update('b1', 107.0, 10, 10, 'Bot 2', status={**st0, 'energy': 0.0, 'queueLen': 0, 'hasProgram': False})
+        due_urgent = lp.due(107.0)
+        self.assertEqual(len(due_urgent), 1)
+        self.assertEqual(due_urgent[0]['energy'], 0.0)
+        self.assertEqual(due_urgent[0]['hasProgram'], False)
 
 
 if __name__ == '__main__':

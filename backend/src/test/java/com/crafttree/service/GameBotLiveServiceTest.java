@@ -1,8 +1,10 @@
 package com.crafttree.service;
 
+import com.crafttree.dto.BotTelemetryDto;
 import com.crafttree.dto.MapBotsLiveDto;
 import com.crafttree.dto.MapBotsLiveRequest;
 import com.crafttree.dto.MapBotsLiveRequest.Bot;
+import com.crafttree.dto.MapBotsLiveRequest.CargoItem;
 import com.crafttree.dto.MapIngestResultDto;
 import com.crafttree.entity.User;
 import jakarta.validation.Validation;
@@ -38,6 +40,9 @@ class GameBotLiveServiceTest {
 
     @Mock
     SimpMessagingTemplate messaging;
+
+    @Mock
+    BotWatchService botWatchService;
 
     @InjectMocks
     GameBotLiveService service;
@@ -166,5 +171,37 @@ class GameBotLiveServiceTest {
         assertThatThrownBy(() -> service.ingest(owner, req(
                 new Bot(botId, "B", now, 1, 2, List.<long[]>of(new long[]{now, -1, 2, 0})))))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("telemetriya: docked/mining/idle holati, trum bo'shaganda cargo tozalanadi va BotWatch chaqiriladi")
+    void telemetryStatusTransitionsAndWatch() {
+        ownedBy(1L);
+
+        // 1. Mining: yuk ortmoqda
+        service.ingest(owner, req(new Bot(botId, "Bot 2", now - 20_000, 100, 100, null,
+                200.0, List.of(new CargoItem("Alumite", 200.0)), 5000.0, 319.0, null, null, true, 3)));
+        service.ingest(owner, req(new Bot(botId, "Bot 2", now - 16_000, 100, 100, null,
+                250.0, null, 4900.0, 319.0, null, null, true, 2)));
+        BotTelemetryDto tMining = service.latest(1L).get(botId).telemetry();
+        assertThat(tMining.status()).isEqualTo("mining");
+        assertThat(tMining.cargoKg()).isEqualTo(250.0);
+        // cargo ro'yxati keyingi SCBotInventory kelguncha oxirgisini saqlaydi
+        assertThat(tMining.cargo()).containsExactly(new BotTelemetryDto.CargoItem("Alumite", 200.0));
+
+        // 2. Idle: dastur yo'q va navbat 0
+        service.ingest(owner, req(new Bot(botId, "Bot 2", now - 15_000, 100, 100, null,
+                250.0, null, 4900.0, 319.0, null, null, false, 0)));
+        assertThat(service.latest(1L).get(botId).telemetry().status()).isEqualTo("idle");
+
+        // 3. Docked va trum bo'shadi -> cargo ro'yxati ham bo'shaydi
+        service.ingest(owner, req(new Bot(botId, "Bot 2", now, 10, 10, null,
+                0.0, null, 99000.0, 319.0, "hub-1", "Carpo", false, 0)));
+        BotTelemetryDto tDocked = service.latest(1L).get(botId).telemetry();
+        assertThat(tDocked.status()).isEqualTo("docked");
+        assertThat(tDocked.baseName()).isEqualTo("Carpo");
+        assertThat(tDocked.cargo()).isEmpty();
+
+        verify(botWatchService, atLeastOnce()).checkLive(eq(owner), anyList(), any());
     }
 }

@@ -863,13 +863,17 @@
       "CHAT_MENTION": "{{actor}} сизни чатда эслатди",
       "PRICE_ALERT": "{{item}}: {{side}} {{sign}} {{threshold}} ₣ — ҳозир {{price}} ₣ ({{hub}})",
       "ROUTE_ALERT": "Фойдали йўл — {{item}}: {{from}} → {{to}}, {{profit}} ₣",
-      "ORDER_UNDERCUT": "Ордерингиздан ўзишди — {{side}} {{item}}: сизники {{mine}} ₣, бошқада {{rival}} ₣ ({{hub}})"
+      "ORDER_UNDERCUT": "Ордерингиздан ўзишди — {{side}} {{item}}: сизники {{mine}} ₣, бошқада {{rival}} ₣ ({{hub}})",
+      "BOT_ALERT_IDLE": "{{bot}} {{minutes}} дақиқадан бери ҳаракатсиз ({{coords}})",
+      "BOT_ALERT_CARGO": "{{bot}}: трюм {{cargo}} кг (чегара {{threshold}} кг, {{coords}})",
+      "BOT_ALERT_ENERGY": "{{bot}}: энергия тугади ({{coords}})"
     },
     "priceAlertGeneric": "Нарх билдиришномаси ишлади",
     "routeAlertGeneric": "Фойдали йўллар пайдо бўлди",
     "routeAlertMore": "· яна {{n}} та йўл",
     "orderUndercutGeneric": "Ордерларингиздан яхшироқ нарх қўйишди",
-    "orderUndercutMore": "· яна {{n}} та ордер"
+    "orderUndercutMore": "· яна {{n}} та ордер",
+    "botAlertGeneric": "Бот ҳолати ҳақида билдиришнома"
   },
   "chatAdmin": {
     "title": "Чатни бошқариш",
@@ -1199,6 +1203,17 @@
       "backToLive": "Ҳозирги харитага",
       "notRecorded": "тарих ҳали ёзилмаган",
       "beforeSince": "Харита тарихи {{time}} дан ёзилмоқда — ундан олдин энг эрта маълум ҳолат кўрсатилади"
+    },
+    "botStatus": {
+      "docked": "Базада",
+      "moving": "Йўлда",
+      "mining": "Қазимоқда",
+      "idle": "Тўхтаб қолди",
+      "idleShort": "zZz",
+      "idleMin": "zZz {{min}} дақ",
+      "cargo": "Трюм",
+      "kg": "кг",
+      "noEnergy": "Энергия тугаган"
     }
   },
   "mining": {
@@ -1706,8 +1721,29 @@
       "prices": "Нарх шартлари",
       "routes": "Фойдали йўллар",
       "orders": "Ўзиб кетилган ордерлар",
+      "bots": "Ботлар (тўхташ, трюм, энергия)",
       "mentions": "Чатда эслатишлар",
       "access": "Админ ҳуқуқи аризалари"
     }
+  },
+  "botAlerts": {
+    "title": "Ботлар ҳақида билдиришномалар",
+    "on": "Ёқилган: {{summary}}",
+    "off": "Ўчирилган",
+    "idleLabel": "Тўхтаб қолиш",
+    "idleUnit": "дақ",
+    "cargoLabel": "Трюм",
+    "cargoUnit": "кг",
+    "lowEnergy": "Энергия = 0",
+    "enable": "Ёқиш",
+    "save": "Сақлаш",
+    "disable": "Ўчириш",
+    "savedToast": "Бот билдиришномалари сақланди",
+    "disabledToast": "Бот билдиришномалари ўчирилди",
+    "hint": "Recorder ёқилган пайтда бот фазода ҳаракатсиз қолса, трюми тўлса ёки энергияси 0 га тушса сайтда ва Telegram'да хабар келади (базадаги ботлар безовта қилмайди).",
+    "needOne": "Камида битта шартни белгиланг",
+    "summaryIdle": "тўхташ ≥ {{min}} дақ",
+    "summaryCargo": "трюм ≥ {{kg}} кг",
+    "summaryEnergy": "энергия = 0"
   }
 }

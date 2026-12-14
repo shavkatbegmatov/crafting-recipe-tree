@@ -15,6 +15,10 @@ import java.util.UUID;
 public record MapBotsLiveRequest(@NotNull @Size(min = 1, max = 50) List<@Valid @NotNull Bot> bots) {
 
     public static final int MAX_BOT_POINTS = 500;
+    public static final int MAX_CARGO_ITEMS = 64;
+
+    public record CargoItem(@NotNull @Size(min = 1, max = 64) String code, @NotNull Double amount) {
+    }
 
     public record Bot(
             @NotNull UUID id,
@@ -22,10 +26,22 @@ public record MapBotsLiveRequest(@NotNull @Size(min = 1, max = 50) List<@Valid @
             @NotNull Long t,
             @NotNull Integer x,
             @NotNull Integer y,
-            @Size(max = MAX_BOT_POINTS) List<long[]> points) {
+            @Size(max = MAX_BOT_POINTS) List<long[]> points,
+            Double cargoKg,
+            @Size(max = MAX_CARGO_ITEMS) List<@Valid @NotNull CargoItem> cargo,
+            Double energy,
+            Double hull,
+            @Size(max = 64) String baseId,
+            @Size(max = 128) String baseName,
+            Boolean hasProgram,
+            Integer queueLen) {
 
         public Bot(UUID id, String name, Long t, Integer x, Integer y) {
-            this(id, name, t, x, y, null);
+            this(id, name, t, x, y, null, null, null, null, null, null, null, null, null);
+        }
+
+        public Bot(UUID id, String name, Long t, Integer x, Integer y, List<long[]> points) {
+            this(id, name, t, x, y, points, null, null, null, null, null, null, null, null);
         }
     }
 }

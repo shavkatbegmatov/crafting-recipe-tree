@@ -1,5 +1,6 @@
 package com.crafttree.service;
 
+import com.crafttree.dto.BotTelemetryDto;
 import com.crafttree.dto.MapBotsLiveDto;
 import com.crafttree.dto.MapBotsLiveRequest;
 import com.crafttree.dto.MapIngestResultDto;
@@ -18,6 +19,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -43,9 +45,13 @@ public class GameBotLiveService {
     /** Xotirada saqlanadigan oxirgi jonli yo'l nuqtalari muddati va soni (sahifa yangilanganda yo'qolmasin). */
     static final Duration TRAIL_KEEP = Duration.ofMinutes(10);
     static final int MAX_TRAIL_POINTS = 2_000;
+    static final long ACTIVITY_GRACE_MS = 15_000L;
+    static final long WATCH_CHECK_INTERVAL_MS = 15_000L;
+    private static final double MAX_TELEMETRY_VALUE = 1e12;
 
     private final JdbcTemplate jdbc;
     private final SimpMessagingTemplate messaging;
+    private final BotWatchService botWatchService;
 
     /** bot id → egasi (bazadagi {@code game_bots.owner_id}); egalik o'zgarmaydi. */
     private final Map<UUID, Long> owners = new ConcurrentHashMap<>();
@@ -53,6 +59,10 @@ public class GameBotLiveService {
     private final Map<Long, Map<UUID, MapBotsLiveDto.Bot>> live = new ConcurrentHashMap<>();
     /** egasi → bot id → oxirgi {@link #TRAIL_KEEP} daqiqadagi jonli nuqtalar. */
     private final Map<Long, Map<UUID, List<long[]>>> trails = new ConcurrentHashMap<>();
+    /** bot id → oxirgi harakat / qazish vaqti (zZz aniqlash uchun). */
+    private final Map<UUID, BotActivity> activities = new ConcurrentHashMap<>();
+    /** egasi → oxirgi BotWatch tekshiruvi vaqti (unix ms). */
+    private final Map<Long, Long> lastWatchCheck = new ConcurrentHashMap<>();
 
     public MapIngestResultDto ingest(User uploader, MapBotsLiveRequest req) {
         Instant now = Instant.now();
@@ -70,6 +80,7 @@ public class GameBotLiveService {
             if (b.t() > maxT) {
                 throw new IllegalArgumentException("Bot time is in the future");
             }
+            validateTelemetry(b);
             if (b.points() != null) {
                 for (long[] p : b.points()) {
                     GameBotTrackService.validatePoint(p, minPointT, maxT);
@@ -82,6 +93,7 @@ public class GameBotLiveService {
         long trailMinT = now.minus(TRAIL_KEEP).toEpochMilli();
         List<MapBotsLiveDto.Bot> accepted = new ArrayList<>();
         int skipped = 0;
+        boolean urgentChange = false;
         for (MapBotsLiveRequest.Bot b : req.bots()) {
             // eski joy (uzilishdan keyin kelgan) jonli emas; boshqaning boti — tashlanadi
             if (b.t() < minT || !owns(uploader, b)) {
@@ -90,15 +102,25 @@ public class GameBotLiveService {
             }
             String name = b.name() == null || b.name().isBlank() ? null : b.name().strip();
             List<long[]> batchPoints = extractBatchPoints(b, minT);
-            MapBotsLiveDto.Bot next = mine.merge(b.id(),
-                    new MapBotsLiveDto.Bot(b.id(), name, b.t(), b.x(), b.y(), batchPoints),
-                    (old, cur) -> cur.t() >= old.t()
-                            ? new MapBotsLiveDto.Bot(cur.id(), cur.name() != null ? cur.name() : old.name(),
-                                    cur.t(), cur.x(), cur.y(), cur.points())
-                            : old);
-            if (next.t() == b.t()) {
+            boolean[] botAccepted = new boolean[1];
+            boolean[] botUrgent = new boolean[1];
+            MapBotsLiveDto.Bot next = mine.compute(b.id(), (id, old) -> {
+                if (old != null && b.t() < old.t()) {
+                    return old;
+                }
+                BotTelemetryDto oldTel = old != null ? old.telemetry() : null;
+                BotTelemetryDto telemetry = buildTelemetry(b, oldTel, minT);
+                botUrgent[0] = isUrgentChange(oldTel, telemetry);
+                botAccepted[0] = true;
+                String resolvedName = name != null ? name : (old != null ? old.name() : null);
+                return new MapBotsLiveDto.Bot(b.id(), resolvedName, b.t(), b.x(), b.y(), batchPoints, telemetry);
+            });
+            if (botAccepted[0] && next != null) {
                 accepted.add(next);
-                userTrails.compute(b.id(), (id, prev) -> mergeTrail(prev, batchPoints, trailMinT));
+                if (botUrgent[0]) {
+                    urgentChange = true;
+                }
+                userTrails.compute(b.id(), (id, p) -> mergeTrail(p, batchPoints, trailMinT));
             } else {
                 skipped++;
             }
@@ -110,6 +132,16 @@ public class GameBotLiveService {
                 messaging.convertAndSendToUser(uploader.getUsername(), USER_QUEUE, new MapBotsLiveDto(accepted));
             } catch (RuntimeException e) {
                 log.warn("Botlar joyi yuborilmadi ({}): {}", uploader.getUsername(), e.getMessage());
+            }
+            long nowMs = now.toEpochMilli();
+            long prevCheck = lastWatchCheck.getOrDefault(uploader.getId(), 0L);
+            if (urgentChange || nowMs - prevCheck >= WATCH_CHECK_INTERVAL_MS) {
+                lastWatchCheck.put(uploader.getId(), nowMs);
+                try {
+                    botWatchService.checkLive(uploader, new ArrayList<>(mine.values()), now);
+                } catch (RuntimeException e) {
+                    log.warn("Bot watch check failed ({}): {}", uploader.getUsername(), e.getMessage());
+                }
             }
         }
         return new MapIngestResultDto(accepted.size(), skipped);
@@ -216,5 +248,143 @@ public class GameBotLiveService {
             return false;
         }
         return true;
+    }
+
+    private static void validateTelemetry(MapBotsLiveRequest.Bot b) {
+        validateNumber("cargoKg", b.cargoKg());
+        validateNumber("energy", b.energy());
+        validateNumber("hull", b.hull());
+        if (b.queueLen() != null && b.queueLen() < 0) {
+            throw new IllegalArgumentException("queueLen must be >= 0");
+        }
+        if (b.cargo() != null) {
+            for (MapBotsLiveRequest.CargoItem c : b.cargo()) {
+                if (c.code().isBlank() || !Double.isFinite(c.amount()) || c.amount() < 0.0 || c.amount() > MAX_TELEMETRY_VALUE) {
+                    throw new IllegalArgumentException("Invalid cargo item");
+                }
+            }
+        }
+    }
+
+    private static void validateNumber(String field, Double v) {
+        if (v != null && (!Double.isFinite(v) || v < 0.0 || v > MAX_TELEMETRY_VALUE)) {
+            throw new IllegalArgumentException(field + " is out of range");
+        }
+    }
+
+    private static boolean hasTelemetry(MapBotsLiveRequest.Bot b) {
+        return b.cargoKg() != null || b.energy() != null || b.hull() != null
+                || b.baseId() != null || b.hasProgram() != null || b.queueLen() != null;
+    }
+
+    private BotTelemetryDto buildTelemetry(MapBotsLiveRequest.Bot b, BotTelemetryDto prev, long minT) {
+        boolean fullUpdate = hasTelemetry(b);
+        Double cargoKg = b.cargoKg() != null ? b.cargoKg() : (prev != null ? prev.cargoKg() : null);
+        List<BotTelemetryDto.CargoItem> cargo;
+        if (cargoKg != null && cargoKg <= 0.0) {
+            cargo = List.of();
+        } else if (b.cargo() != null) {
+            cargo = b.cargo().stream()
+                    .filter(c -> c.amount() > 0.0)
+                    .map(c -> new BotTelemetryDto.CargoItem(c.code().strip(), c.amount()))
+                    .toList();
+        } else {
+            cargo = prev != null ? prev.cargo() : null;
+        }
+        Double energy = b.energy() != null ? b.energy() : (prev != null ? prev.energy() : null);
+        Double hull = b.hull() != null ? b.hull() : (prev != null ? prev.hull() : null);
+        String baseId = fullUpdate
+                ? (b.baseId() != null && !b.baseId().isBlank() ? b.baseId().strip() : null)
+                : (prev != null ? prev.baseId() : null);
+        String baseName = fullUpdate
+                ? (baseId != null && b.baseName() != null && !b.baseName().isBlank() ? b.baseName().strip() : null)
+                : (prev != null ? prev.baseName() : null);
+        Boolean hasProgram = b.hasProgram() != null ? b.hasProgram() : (prev != null ? prev.hasProgram() : null);
+        Integer queueLen = b.queueLen() != null ? b.queueLen() : (prev != null ? prev.queueLen() : null);
+
+        BotActivity act = activities.compute(b.id(), (id, cur) -> {
+            if (cur == null || cur.lastSeenAt < minT) {
+                return BotActivity.start(b.t(), b.x(), b.y(), cargoKg);
+            }
+            cur.update(b.t(), b.x(), b.y(), cargoKg);
+            return cur;
+        });
+
+        String status;
+        if (baseId != null) {
+            status = "docked";
+        } else if (Boolean.FALSE.equals(hasProgram) && Integer.valueOf(0).equals(queueLen)) {
+            status = "idle";
+        } else if (act.lastMinedAt > act.firstSeenAt && b.t() - act.lastMinedAt <= ACTIVITY_GRACE_MS) {
+            status = "mining";
+        } else if (act.lastMovedAt > act.firstSeenAt && b.t() - act.lastMovedAt <= ACTIVITY_GRACE_MS) {
+            status = "moving";
+        } else if (b.t() - act.lastActiveAt >= ACTIVITY_GRACE_MS) {
+            status = "idle";
+        } else {
+            status = "moving";
+        }
+        return new BotTelemetryDto(cargoKg, cargo, energy, hull, baseId, baseName, hasProgram, queueLen, status,
+                act.lastActiveAt);
+    }
+
+    private static boolean isUrgentChange(BotTelemetryDto prev, BotTelemetryDto cur) {
+        if (cur == null) {
+            return false;
+        }
+        if (prev == null) {
+            return cur.energy() != null && cur.energy() <= 0.0;
+        }
+        if (!Objects.equals(prev.baseId(), cur.baseId())) {
+            return true;
+        }
+        if ((prev.energy() != null && prev.energy() <= 0.0) != (cur.energy() != null && cur.energy() <= 0.0)) {
+            return true;
+        }
+        return !Objects.equals(prev.status(), cur.status()) && "idle".equals(cur.status());
+    }
+
+    private static final class BotActivity {
+        long firstSeenAt;
+        long lastSeenAt;
+        long lastMovedAt;
+        long lastMinedAt;
+        long lastActiveAt;
+        int lastX;
+        int lastY;
+        double lastCargoKg;
+
+        static BotActivity start(long t, int x, int y, Double cargoKg) {
+            BotActivity a = new BotActivity();
+            a.firstSeenAt = t;
+            a.lastSeenAt = t;
+            a.lastMovedAt = t;
+            a.lastMinedAt = t;
+            a.lastActiveAt = t;
+            a.lastX = x;
+            a.lastY = y;
+            a.lastCargoKg = cargoKg != null ? cargoKg : 0.0;
+            return a;
+        }
+
+        void update(long t, int x, int y, Double cargoKg) {
+            if (t < lastSeenAt) {
+                return;
+            }
+            if (x != lastX || y != lastY) {
+                lastMovedAt = t;
+                lastActiveAt = Math.max(lastActiveAt, t);
+                lastX = x;
+                lastY = y;
+            }
+            if (cargoKg != null) {
+                if (cargoKg > lastCargoKg + 0.01) {
+                    lastMinedAt = t;
+                    lastActiveAt = Math.max(lastActiveAt, t);
+                }
+                lastCargoKg = cargoKg;
+            }
+            lastSeenAt = t;
+        }
     }
 }

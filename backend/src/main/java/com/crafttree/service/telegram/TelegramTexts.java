@@ -27,6 +27,7 @@ public final class TelegramTexts {
             NotificationType.PRICE_ALERT,
             NotificationType.ROUTE_ALERT,
             NotificationType.ORDER_UNDERCUT,
+            NotificationType.BOT_ALERT,
             NotificationType.CHAT_MENTION,
             NotificationType.ACCESS_REQUEST_SUBMITTED,
             NotificationType.ACCESS_REQUEST_APPROVED,
@@ -42,6 +43,13 @@ public final class TelegramTexts {
                     Map.entry("orderTitle", "Ваши ордера перебили"),
                     Map.entry("orderLine", "{side} {item}: ваша {mine} ₣ → <b>{rival} ₣</b>"),
                     Map.entry("openOrders", "Открыть мои ордера"),
+                    Map.entry("botIdleTitle", "Бот простаивает"),
+                    Map.entry("botIdleLine", "<b>{bot}</b> стоит без дела <b>{minutes} мин</b> ({coords})"),
+                    Map.entry("botCargoTitle", "Трюм бота заполнен"),
+                    Map.entry("botCargoLine", "<b>{bot}</b>: в трюме <b>{cargo} кг</b> (порог {threshold} кг, {coords})"),
+                    Map.entry("botEnergyTitle", "Закончилась энергия бота"),
+                    Map.entry("botEnergyLine", "<b>{bot}</b>: энергия <b>0</b> ({coords})"),
+                    Map.entry("openMap", "Открыть на карте"),
                     Map.entry("routeTitle", "Выгодные маршруты"),
                     Map.entry("routeLine", "{item}: {from} → {to} — <b>+{profit} ₣</b>"),
                     Map.entry("routeMore", "…и ещё {n}"),
@@ -70,6 +78,13 @@ public final class TelegramTexts {
                     Map.entry("orderTitle", "Orderlaringizdan yaxshiroq narx qo'yishdi"),
                     Map.entry("orderLine", "{side} {item}: sizniki {mine} ₣ → <b>{rival} ₣</b>"),
                     Map.entry("openOrders", "Orderlarimni ochish"),
+                    Map.entry("botIdleTitle", "Bot to'xtab qoldi"),
+                    Map.entry("botIdleLine", "<b>{bot}</b> <b>{minutes} daq</b> dan beri harakatsiz ({coords})"),
+                    Map.entry("botCargoTitle", "Bot trumi to'ldi"),
+                    Map.entry("botCargoLine", "<b>{bot}</b>: trumda <b>{cargo} kg</b> (chegara {threshold} kg, {coords})"),
+                    Map.entry("botEnergyTitle", "Bot energiyasi tugadi"),
+                    Map.entry("botEnergyLine", "<b>{bot}</b>: energiya <b>0</b> ({coords})"),
+                    Map.entry("openMap", "Xaritada ochish"),
                     Map.entry("routeTitle", "Foydali yo'llar"),
                     Map.entry("routeLine", "{item}: {from} → {to} — <b>+{profit} ₣</b>"),
                     Map.entry("routeMore", "…yana {n} ta"),
@@ -98,6 +113,13 @@ public final class TelegramTexts {
                     Map.entry("orderTitle", "Ордерларингиздан яхшироқ нарх қўйишди"),
                     Map.entry("orderLine", "{side} {item}: сизники {mine} ₣ → <b>{rival} ₣</b>"),
                     Map.entry("openOrders", "Ордерларимни очиш"),
+                    Map.entry("botIdleTitle", "Бот тўхтаб қолди"),
+                    Map.entry("botIdleLine", "<b>{bot}</b> <b>{minutes} дақ</b> дан бери ҳаракатсиз ({coords})"),
+                    Map.entry("botCargoTitle", "Бот трюми тўлди"),
+                    Map.entry("botCargoLine", "<b>{bot}</b>: трюмда <b>{cargo} кг</b> (чегара {threshold} кг, {coords})"),
+                    Map.entry("botEnergyTitle", "Бот энергияси тугади"),
+                    Map.entry("botEnergyLine", "<b>{bot}</b>: энергия <b>0</b> ({coords})"),
+                    Map.entry("openMap", "Харитада очиш"),
                     Map.entry("routeTitle", "Фойдали йўллар"),
                     Map.entry("routeLine", "{item}: {from} → {to} — <b>+{profit} ₣</b>"),
                     Map.entry("routeMore", "…яна {n} та"),
@@ -126,6 +148,13 @@ public final class TelegramTexts {
                     Map.entry("orderTitle", "Your orders were beaten"),
                     Map.entry("orderLine", "{side} {item}: yours {mine} ₣ → <b>{rival} ₣</b>"),
                     Map.entry("openOrders", "Open my orders"),
+                    Map.entry("botIdleTitle", "Bot is idle"),
+                    Map.entry("botIdleLine", "<b>{bot}</b> idle for <b>{minutes} min</b> ({coords})"),
+                    Map.entry("botCargoTitle", "Bot cargo full"),
+                    Map.entry("botCargoLine", "<b>{bot}</b>: cargo <b>{cargo} kg</b> (limit {threshold} kg, {coords})"),
+                    Map.entry("botEnergyTitle", "Bot out of energy"),
+                    Map.entry("botEnergyLine", "<b>{bot}</b>: energy <b>0</b> ({coords})"),
+                    Map.entry("openMap", "Open on map"),
                     Map.entry("routeTitle", "Profitable routes"),
                     Map.entry("routeLine", "{item}: {from} → {to} — <b>+{profit} ₣</b>"),
                     Map.entry("routeMore", "…and {n} more"),
@@ -241,6 +270,7 @@ public final class TelegramTexts {
             case NotificationType.PRICE_ALERT -> priceAlert(l, params, url);
             case NotificationType.ROUTE_ALERT -> routeAlert(l, params, url);
             case NotificationType.ORDER_UNDERCUT -> orderUndercut(l, params, url);
+            case NotificationType.BOT_ALERT -> botAlert(l, params, url);
             case NotificationType.CHAT_MENTION ->
                     withLink(text(l, "chatMention", "actor", who) + quote(paramText(params, "text")), url, text(l, "openSite"));
             case NotificationType.ACCESS_REQUEST_SUBMITTED ->
@@ -361,6 +391,72 @@ public final class TelegramTexts {
             html.append("\n").append(text(l, "routeMore", "n", more));
         }
         return withLink(html.toString(), url, text(l, "openOrders"));
+    }
+
+    /**
+     * Bot holati haqida xabar ({@code BotWatchService} params JSON'idan): to'xtab qolish ({@code idle}),
+     * trum to'lishi ({@code cargo}) yoki energiya tugashi ({@code energy}). Params buzilgan bo'lsa null.
+     *
+     * @param url xarita sahifasi (to'liq manzil) yoki null
+     */
+    public static String botAlert(String lang, String paramsJson, String url) {
+        JsonNode p;
+        try {
+            p = paramsJson == null ? null : JSON.readTree(paramsJson);
+        } catch (Exception e) {
+            return null;
+        }
+        if (p == null || !p.path("kind").isTextual()) {
+            return null;
+        }
+        String l = normalizeLang(lang);
+        String kind = p.path("kind").asText();
+        String botName = firstNonBlank(p.path("botName").asText(null), shortId(p.path("botId").asText(null)), "Bot");
+        String coords = p.path("x").isNumber() && p.path("y").isNumber()
+                ? formatCoord(p.path("x").asLong(), p.path("y").asLong())
+                : "—";
+        String body = switch (kind) {
+            case "idle" -> {
+                if (!p.path("idleMinutes").isNumber()) {
+                    yield null;
+                }
+                yield "💤 <b>" + text(l, "botIdleTitle") + "</b>\n" + text(l, "botIdleLine",
+                        "bot", esc(botName),
+                        "minutes", p.path("idleMinutes").asLong(),
+                        "coords", esc(coords));
+            }
+            case "cargo" -> {
+                if (!p.path("cargoKg").isNumber() || !p.path("thresholdKg").isNumber()) {
+                    yield null;
+                }
+                yield "📦 <b>" + text(l, "botCargoTitle") + "</b>\n" + text(l, "botCargoLine",
+                        "bot", esc(botName),
+                        "cargo", formatPrice(p.path("cargoKg").asDouble(), l),
+                        "threshold", formatPrice(p.path("thresholdKg").asDouble(), l),
+                        "coords", esc(coords));
+            }
+            case "energy" -> "⚡ <b>" + text(l, "botEnergyTitle") + "</b>\n" + text(l, "botEnergyLine",
+                    "bot", esc(botName),
+                    "coords", esc(coords));
+            default -> null;
+        };
+        return body == null ? null : withLink(body, url, text(l, "openMap"));
+    }
+
+    static String formatCoord(long x, long y) {
+        return formatIntGrouped(x) + " : " + formatIntGrouped(y);
+    }
+
+    private static String formatIntGrouped(long n) {
+        String s = Long.toString(Math.abs(n));
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < s.length(); i++) {
+            if (i > 0 && (s.length() - i) % 3 == 0) {
+                out.append('\u202F');
+            }
+            out.append(s.charAt(i));
+        }
+        return n < 0 ? "-" + out : out.toString();
     }
 
     /** Item nomi sayt tilida (params'da bo'lsa), aks holda o'yin kodidan. */

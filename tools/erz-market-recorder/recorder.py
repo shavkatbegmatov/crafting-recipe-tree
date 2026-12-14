@@ -34,10 +34,9 @@ import erz_capture
 import market_db
 import site_sync
 from erz_protocol import (BOT_NAME_FRAME_TYPES, ITEM_ID, TYPE_INIT_GAMEPLAY, TYPE_USER_BASE_INVENTORY,
-                          find_base_inventories, find_bot_moves, find_bot_names, find_bot_positions,
-                          find_map_chunks,
-                          find_market_messages, find_user_info, has_message_type, is_piece, message_starts,
-                          own_bot_ids)
+                          find_base_inventories, find_bot_inventories, find_bot_moves, find_bot_names,
+                          find_bot_states, find_map_chunks, find_market_messages, find_user_info,
+                          has_message_type, is_piece, message_starts, own_bot_ids)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DB = os.path.join(HERE, 'data', 'market.sqlite3')
@@ -101,6 +100,8 @@ class Recorder:
         self._unsaved_points: list = []
         self._lock_warned = 0.0
         self._name_frame: bytes | None = None   # kirish freymi — yangi bot aniqlanganda nomini shundan olish
+        self._bot_inv: dict[str, dict[str, float]] = {}
+        self._bot_status: dict[str, dict] = {}
         self.pusher = pusher
         self.live = live           # site_sync.LivePusher: botlar joyi saytga real vaqtda
         self.raw_dir = raw_dir
@@ -147,13 +148,14 @@ class Recorder:
             if self.own_bots:
                 self.on_bot_names(find_bot_names(frame, list(self.own_bots)), ts)
         moves = find_bot_moves(frame)
-        positions = find_bot_positions(frame, self.own_bots.keys())
+        states = find_bot_states(frame, self.own_bots.keys())
         by_bot: dict[str, list[tuple[int, int, int, int]]] = {}
         for bot_id, x0, y0, x1, y1 in moves:
             by_bot.setdefault(bot_id, []).append((x0, y0, x1, y1))
         points = []
         touched_own: list[str] = []
         seen_touched: set[str] = set()
+        status_touched: set[str] = set()
         for bot_id, steps in by_bot.items():
             cur = self.tracks.current(bot_id)
             ordered = bot_tracks.order_moves(steps, (cur[1], cur[2]) if cur else None)
@@ -163,22 +165,55 @@ class Recorder:
             if bot_id in self.own_bots and bot_id not in seen_touched:
                 seen_touched.add(bot_id)
                 touched_own.append(bot_id)
-        for bot_id, x, y in positions:
-            points += self.tracks.observe(bot_id, ts, x, y)
-            self._moves_since[bot_id] = self._moves_since.get(bot_id, 0) + 1
-            if bot_id in self.own_bots and bot_id not in seen_touched:
-                seen_touched.add(bot_id)
-                touched_own.append(bot_id)
+        positions_count = 0
+        for s in states:
+            bot_id = s['bot_id']
+            if s['pos'] is not None:
+                x, y = s['pos']
+                points += self.tracks.observe(bot_id, ts, x, y)
+                self._moves_since[bot_id] = self._moves_since.get(bot_id, 0) + 1
+                positions_count += 1
+                if bot_id in self.own_bots and bot_id not in seen_touched:
+                    seen_touched.add(bot_id)
+                    touched_own.append(bot_id)
+            if bot_id in self.own_bots and s['cargo_kg'] is not None:
+                if s['cargo_kg'] <= 0.0:
+                    self._bot_inv[bot_id] = {}
+                self._bot_status[bot_id] = {
+                    'base_id': s['base_id'],
+                    'base_name': s['base_name'],
+                    'hull': s['hull'],
+                    'energy': s['energy'],
+                    'cargo_kg': s['cargo_kg'],
+                    'has_program': s['has_program'],
+                    'queue_len': s['queue_len'],
+                }
+                status_touched.add(bot_id)
+        for inv in find_bot_inventories(frame, self.own_bots.keys()):
+            bot_id = inv['bot_id']
+            if bot_id not in self.own_bots:
+                continue
+            if inv['patch']:
+                cur_inv = self._bot_inv.setdefault(bot_id, {})
+                for code, amt in inv['items'].items():
+                    if amt > 0:
+                        cur_inv[code] = amt
+                    else:
+                        cur_inv.pop(code, None)
+            else:
+                self._bot_inv[bot_id] = {k: v for k, v in inv['items'].items() if v > 0}
+            status_touched.add(bot_id)
         if self.live:
-            # real vaqt: faqat o'z botlari (burilish nuqtalari va hozirgi joy)
+            # real vaqt: faqat o'z botlari (burilish nuqtalari, hozirgi joy va telemetriya)
             own_pts = [p for p in points if p[0] in self.own_bots]
             if own_pts:
                 self.live.add_points(own_pts)
-            for bot_id in touched_own:
+            for bot_id in dict.fromkeys([*touched_own, *status_touched]):
                 cur = self.tracks.current(bot_id)
                 if cur:
-                    self.live.update(bot_id, cur[0], cur[1], cur[2], self.own_bots.get(bot_id))
-        self.bot_moves += len(moves) + len(positions)
+                    self.live.update(bot_id, cur[0], cur[1], cur[2], self.own_bots.get(bot_id),
+                                     status=self._build_bot_status(bot_id))
+        self.bot_moves += len(moves) + positions_count
         if ts - self._tracks_flushed >= 15:
             points += self.tracks.flush()
             self._tracks_flushed = ts
@@ -189,6 +224,30 @@ class Recorder:
                 print(f'[{_stamp(ts)}] Botlar yo\'li: ' + ', '.join(own) + ' kuzatuv')
             self._moves_since.clear()
             self._tracks_reported = ts
+
+    def _build_bot_status(self, bot_id: str) -> dict | None:
+        st = self._bot_status.get(bot_id)
+        inv = self._bot_inv.get(bot_id)
+        if not st and inv is None:
+            return None
+        out: dict = {}
+        if st:
+            if st.get('cargo_kg') is not None:
+                out['cargoKg'] = st['cargo_kg']
+            if st.get('energy') is not None:
+                out['energy'] = st['energy']
+            if st.get('hull') is not None:
+                out['hull'] = st['hull']
+            out['baseId'] = st.get('base_id')
+            out['baseName'] = st.get('base_name')
+            if st.get('has_program') is not None:
+                out['hasProgram'] = st['has_program']
+            if st.get('queue_len') is not None:
+                out['queueLen'] = st['queue_len']
+        if inv is not None:
+            items = sorted(((c, round(v, 2)) for c, v in inv.items() if v > 0), key=lambda x: -x[1])[:32]
+            out['cargo'] = [{'code': c, 'amount': v} for c, v in items]
+        return out or None
 
     def _save_points(self, points: list, ts: float) -> None:
         """Yo'l nuqtalarini yozish. Baza band bo'lsa (Pusher yozayapti) — xotirada qoladi, keyin qayta."""

@@ -64,6 +64,26 @@ export async function fetchMapHistory(hours: number): Promise<MapHistory> {
 /** Yo'l nuqtasi: `[unix ms, x, y, seg]` — x, y dunyo hujayrasi; `seg = 1` — yangi bo'lak boshi. */
 export type BotTrackPoint = [number, number, number, number]
 
+export type BotStatus = 'docked' | 'mining' | 'moving' | 'idle'
+
+export interface BotCargoItem {
+  code: string
+  amount: number
+}
+
+export interface BotTelemetry {
+  cargoKg?: number | null
+  cargo?: BotCargoItem[] | null
+  energy?: number | null
+  hull?: number | null
+  baseId?: string | null
+  baseName?: string | null
+  hasProgram?: boolean | null
+  queueLen?: number | null
+  status?: BotStatus | null
+  activeAt?: number | null
+}
+
 export interface MapBot {
   id: string
   name: string | null
@@ -72,6 +92,7 @@ export interface MapBot {
   lastY: number | null
   /** Vaqt bo'yicha o'sib boradi; ko'p bo'lsa server siyraklashtiradi. */
   points: BotTrackPoint[]
+  telemetry?: BotTelemetry | null
 }
 
 export interface MapBots {
@@ -91,6 +112,7 @@ export interface MapBotLive {
   x: number
   y: number
   points?: BotTrackPoint[]
+  telemetry?: BotTelemetry | null
 }
 
 export interface MapBotsLiveMessage {

@@ -8,6 +8,7 @@ export type NotificationType =
   | 'PRICE_ALERT'
   | 'ROUTE_ALERT'
   | 'ORDER_UNDERCUT'
+  | 'BOT_ALERT'
 
 export interface AppNotification {
   id: number

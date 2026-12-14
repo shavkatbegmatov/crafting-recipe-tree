@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import type { BotTrackPoint, MapBot } from '../api/map'
 import {
-  BOT_COLORS, DEFAULT_BOT_PERIOD, applyLive, botColor, botFocus, botHeading, botLabel, botPosition,
-  buildAnimPath, formatCoord, isBotLive, mergeLiveTrack, parseBotPeriod, polylineAt, trackAlpha,
-  trackSegments, withLive,
+  BOT_COLORS, DEFAULT_BOT_PERIOD, applyLive, botCargoValue, botColor, botFocus, botHeading, botIdleMinutes,
+  botLabel, botPosition, buildAnimPath, formatBotCargo, formatCoord, isBotLive, mergeLiveTrack,
+  parseBotPeriod, polylineAt, trackAlpha, trackSegments, withLive,
 } from './mapBots'
 
 const bot = (over: Partial<MapBot> = {}): MapBot => ({
@@ -165,5 +165,30 @@ describe('jonli botlar', () => {
   it('koordinata o\'yindagidek', () => {
     expect(formatCoord(6689, 25409)).toBe('6 689 : 25 409')
     expect(formatCoord(12.4, 0)).toBe('12 : 0')
+  })
+
+  it('telemetriya: applyLive va withLive saqlaydi, idleMinutes/formatBotCargo/botCargoValue to\'g\'ri ishlaydi', () => {
+    const tel1 = { cargoKg: 1200, cargo: [{ code: 'Alumite', amount: 1200 }], energy: 500, status: 'mining' as const, activeAt: 1000 }
+    let s = applyLive(new Map(), [{ id: ID, name: 'Bot 2', t: 2000, x: 10, y: 10, telemetry: tel1 }])
+    // telemetry yuborilmagan eski xabar kelganda ham avvalgi telemetriya saqlanadi
+    s = applyLive(s, [{ id: ID, name: null, t: 3000, x: 11, y: 10 }])
+    expect(s.get(ID)!.telemetry).toEqual(tel1)
+
+    const tel2 = { cargoKg: 0, cargo: [], energy: 0, status: 'idle' as const, activeAt: 60_000 }
+    s = applyLive(s, [{ id: ID, name: null, t: 4000, x: 11, y: 10, telemetry: tel2 }])
+    const merged = withLive(
+      { id: ID, pos: [1, 1] as [number, number], lastSeenAt: new Date(1000).toISOString(), points: [], telemetry: tel1 },
+      s.get(ID),
+    )
+    expect(merged.telemetry).toEqual(tel2)
+
+    expect(botIdleMinutes(tel2, 60_000 + 7 * 60_000)).toBe(7)
+    expect(botIdleMinutes(tel1, 500_000)).toBeNull()
+    expect(formatBotCargo(6143.4, 'en-US')).toBe('6,143')
+    expect(formatBotCargo(29.15, 'en-US')).toBe('29.2')
+
+    const bids = new Map([['alumite', 2.5], ['quartz', 4.0]])
+    expect(botCargoValue([{ code: 'Alumite', amount: 100 }, { code: 'Unknown', amount: 50 }], bids)).toBe(250)
+    expect(botCargoValue([], bids)).toBeNull()
   })
 })

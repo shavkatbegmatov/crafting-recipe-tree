@@ -2,15 +2,19 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
-  ArrowLeft, Bot as BotIcon, History, LocateFixed, LogIn, Map as MapIcon, Navigation, Radio, X,
+  ArrowLeft, Bot as BotIcon, History, LocateFixed, LogIn, Map as MapIcon, Navigation, Package, Radio, X, Zap,
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useContentWidth } from '../hooks/useContentWidth'
 import { useGoBack } from '../hooks/useGoBack'
+import { useItems } from '../hooks/useItems'
+import { useLocalizedField } from '../hooks/useLanguage'
 import { useLiveBots } from '../hooks/useLiveBots'
 import { useMapBots, useMapHistory, useMapOverview } from '../hooks/useMap'
+import { useMarketHubs } from '../hooks/useMarket'
 import { useNow } from '../hooks/useNow'
 import { useThrottledValue } from '../hooks/useThrottledValue'
+import BotWatchSettings from '../components/map/BotWatchSettings'
 import GameMapCanvas from '../components/map/GameMapCanvas'
 import type { CanvasBot } from '../components/map/GameMapCanvas'
 import MapTimeline from '../components/map/MapTimeline'
@@ -21,15 +25,15 @@ import Spinner from '../components/ui/Spinner'
 import { CELL_GROUPS, CHUNK, SPACE_COLOR, codesMask, isSpace, rgbCss } from '../utils/mapCells'
 import type { MapMode } from '../utils/mapCells'
 import {
-  BOT_PERIODS, DEFAULT_BOT_PERIOD, botColor, botFocus, botLabel, botPosition, formatCoord, isBotLive,
-  parseBotPeriod, withLive,
+  BOT_PERIODS, DEFAULT_BOT_PERIOD, botCargoValue, botColor, botFocus, botIdleMinutes, botLabel,
+  botPosition, formatBotCargo, formatCoord, isBotLive, parseBotPeriod, withLive,
 } from '../utils/mapBots'
 import { mapClusters, parseView } from '../utils/mapView'
 import { mapAreas, satelliteAtCell, satelliteName, withUnexplored } from '../utils/mapSatellites'
 import SatelliteBadges from '../components/map/SatelliteBadges'
 import MineralValueTable from '../components/map/MineralValueTable'
 import type { ChunkBounds, MapView } from '../utils/mapView'
-import { humanizeCode, intlLocale, relativeTime } from '../utils/market'
+import { formatPrice, humanizeCode, intlLocale, relativeTime } from '../utils/market'
 
 /**
  * O'yin xaritasi: recorder o'yin trafigidan yig'gan chunk'lar va foydalanuvchi botlarining yo'li.
@@ -39,6 +43,8 @@ import { humanizeCode, intlLocale, relativeTime } from '../utils/market'
 export default function MapPage() {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
+  const locale = intlLocale(lang)
+  const { getField } = useLocalizedField()
   const { user } = useAuth()
   const contentWidth = useContentWidth()
   const goBack = useGoBack()
@@ -47,10 +53,13 @@ export default function MapPage() {
   const period = parseBotPeriod(params.get('bh'))
   const botsQuery = useMapBots(period, !!user)
   const live = useLiveBots(!!user)
+  const items = useItems()
+  const market = useMarketHubs(!!user)
   // "jonli" belgisi o'z vaqtida o'chsin (xabar kelmasa ham)
   const now = useNow(10_000)
   const [hiddenBots, setHiddenBots] = useState<ReadonlySet<string>>(new Set())
   const [follow, setFollow] = useState<string | null>(null)
+  const [expandedCargo, setExpandedCargo] = useState<string | null>(null)
 
   const mode: MapMode = params.get('mode') === 'explored' ? 'explored' : 'geology'
   const hlParam = params.get('hl') ?? ''
@@ -201,6 +210,7 @@ export default function MapPage() {
         points: b.points,
         pos: botPosition(b),
         lastSeenAt: b.lastSeenAt,
+        telemetry: b.telemetry ?? null,
       }, live.bots.get(b.id))),
       ...fresh.map(([id, l], i) => ({
         id,
@@ -209,6 +219,7 @@ export default function MapPage() {
         points: l.trail,
         pos: [l.x, l.y] as [number, number],
         lastSeenAt: new Date(l.t).toISOString(),
+        telemetry: l.telemetry ?? null,
       })),
     ]
   }, [botsData, live.bots])
@@ -217,8 +228,36 @@ export default function MapPage() {
   const visibleBots = useMemo(() => allBots.filter((b) => !hiddenBots.has(b.id)), [allBots, hiddenBots])
   const shownBots = useMemo(() => (at == null ? visibleBots : visibleBots.map((b) => {
     const s = botAt(b.points, at, { at: b.lastSeenAt ? Date.parse(b.lastSeenAt) : null, pos: b.pos })
-    return { ...b, points: s.points, pos: s.pos, lastSeenAt: s.seenAt != null ? new Date(s.seenAt).toISOString() : null }
+    return {
+      ...b,
+      points: s.points,
+      pos: s.pos,
+      lastSeenAt: s.seenAt != null ? new Date(s.seenAt).toISOString() : null,
+      telemetry: null,
+    }
   })), [visibleBots, at])
+
+  const itemByCode = useMemo(() => {
+    const m = new Map<string, NonNullable<typeof items.data>[number]>()
+    for (const it of items.data ?? []) {
+      if (it.gameCode) m.set(it.gameCode.toLowerCase(), it)
+    }
+    return m
+  }, [items.data])
+
+  const bestBidByCode = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const h of market.hubs) {
+      for (const it of h.items) {
+        if (it.bestBid != null) {
+          const k = it.code.toLowerCase()
+          const prev = m.get(k)
+          if (prev == null || it.bestBid > prev) m.set(k, it.bestBid)
+        }
+      }
+    }
+    return m
+  }, [market.hubs])
   const trackFrom = botsData ? Date.parse(botsData.from) : 0
 
   const clearHighlight = () => setParams((p) => {
@@ -489,70 +528,142 @@ export default function MapPage() {
                         const following = follow === b.id
                         const sat = b.pos ? satelliteAtCell(b.pos[0], b.pos[1]) : null
                         const where = sat ? satelliteName(sat, lang) : null
+                        const tel = isLive ? b.telemetry : null
+                        const idleMin = tel ? botIdleMinutes(tel, now) : null
+                        const cargoOpen = expandedCargo === b.id
+                        const cargoItems = tel?.cargo?.filter((c) => c.amount > 0) ?? []
+                        const cargoEst = tel?.cargo ? botCargoValue(tel.cargo, bestBidByCode) : null
                         return (
-                          <li key={b.id} className="flex items-center gap-0.5">
-                            <button
-                              type="button"
-                              onClick={() => toggleBot(b.id)}
-                              aria-pressed={shown}
-                              title={t(shown ? 'map.botHide' : 'map.botShow')}
-                              className={`flex-1 min-w-0 flex items-center gap-2 text-left text-xs px-1.5 py-1
-                                rounded-md transition-colors hover:bg-dark-hover/60 ${
-                                shown ? 'text-skin-base' : 'text-skin-dark'
-                              }`}
-                            >
-                              <span
-                                className={`w-3 h-3 rounded-full shrink-0 ring-1 ring-black/60 ${shown ? '' : 'opacity-30'}`}
-                                style={{ backgroundColor: b.color }}
-                              />
-                              <span className="flex-1 truncate" title={where ? `${b.label} · ${where}` : b.label}>
-                                {b.label}
-                                {where && <span className="text-skin-dark"> · {where}</span>}
-                              </span>
-                              {isLive ? (
-                                <span
-                                  className="flex items-center gap-1 text-[10px] text-emerald-300 shrink-0"
-                                  title={t('map.botLastSeen', { time: seen })}
-                                >
-                                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
-                                  {t('map.botLiveNow')}
-                                </span>
-                              ) : seen && (
-                                <span
-                                  className="text-[10px] text-skin-dark truncate max-w-[45%]"
-                                  title={t('map.botLastSeen', { time: seen })}
-                                >
-                                  {seen}
-                                </span>
-                              )}
-                            </button>
-                            {b.pos && (
+                          <li key={b.id} className="space-y-0.5">
+                            <div className="flex items-center gap-0.5">
                               <button
                                 type="button"
-                                onClick={() => flyTo(botFocus(b.pos!))}
-                                title={t('map.botLocate')}
-                                aria-label={`${t('map.botLocate')}: ${b.label}`}
-                                className="p-1 rounded-md text-dark-gold/80 hover:text-dark-gold hover:bg-dark-hover/60
-                                  transition-colors"
-                              >
-                                <LocateFixed size={12} />
-                              </button>
-                            )}
-                            {b.pos && shown && time == null && (
-                              <button
-                                type="button"
-                                onClick={() => setFollow(following ? null : b.id)}
-                                aria-pressed={following}
-                                title={t(following ? 'map.botUnfollow' : 'map.botFollow')}
-                                aria-label={`${t(following ? 'map.botUnfollow' : 'map.botFollow')}: ${b.label}`}
-                                className={`p-1 rounded-md transition-colors ${
-                                  following
-                                    ? 'bg-dark-gold/20 text-dark-gold'
-                                    : 'text-dark-gold/80 hover:text-dark-gold hover:bg-dark-hover/60'
+                                onClick={() => toggleBot(b.id)}
+                                aria-pressed={shown}
+                                title={t(shown ? 'map.botHide' : 'map.botShow')}
+                                className={`flex-1 min-w-0 flex items-center gap-2 text-left text-xs px-1.5 py-1
+                                  rounded-md transition-colors hover:bg-dark-hover/60 ${
+                                  shown ? 'text-skin-base' : 'text-skin-dark'
                                 }`}
                               >
-                                <Navigation size={12} />
+                                <span
+                                  className={`w-3 h-3 rounded-full shrink-0 ring-1 ring-black/60 ${shown ? '' : 'opacity-30'}`}
+                                  style={{ backgroundColor: b.color }}
+                                />
+                                <span className="flex-1 truncate" title={where ? `${b.label} · ${where}` : b.label}>
+                                  {b.label}
+                                  {where && <span className="text-skin-dark"> · {where}</span>}
+                                </span>
+                                {isLive ? (
+                                  tel?.status === 'docked' ? (
+                                    <span
+                                      className="text-[10px] text-sky-300 truncate max-w-[45%] shrink-0"
+                                      title={tel.baseName || t('map.botStatus.docked')}
+                                    >
+                                      {tel.baseName || t('map.botStatus.docked')}
+                                    </span>
+                                  ) : tel?.status === 'idle' ? (
+                                    <span
+                                      className="flex items-center gap-1 text-[10px] text-amber-300 shrink-0"
+                                      title={t('map.botStatus.idle')}
+                                    >
+                                      <span className="w-1.5 h-1.5 rounded-full bg-amber-400" aria-hidden="true" />
+                                      {idleMin != null && idleMin > 0
+                                        ? t('map.botStatus.idleMin', { min: idleMin })
+                                        : t('map.botStatus.idleShort')}
+                                    </span>
+                                  ) : (
+                                    <span
+                                      className="flex items-center gap-1 text-[10px] text-emerald-300 shrink-0"
+                                      title={t('map.botLastSeen', { time: seen })}
+                                    >
+                                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
+                                      {tel?.status === 'mining' ? t('map.botStatus.mining') : t('map.botLiveNow')}
+                                    </span>
+                                  )
+                                ) : seen && (
+                                  <span
+                                    className="text-[10px] text-skin-dark truncate max-w-[45%]"
+                                    title={t('map.botLastSeen', { time: seen })}
+                                  >
+                                    {seen}
+                                  </span>
+                                )}
                               </button>
+                              {b.pos && (
+                                <button
+                                  type="button"
+                                  onClick={() => flyTo(botFocus(b.pos!))}
+                                  title={t('map.botLocate')}
+                                  aria-label={`${t('map.botLocate')}: ${b.label}`}
+                                  className="p-1 rounded-md text-dark-gold/80 hover:text-dark-gold hover:bg-dark-hover/60
+                                    transition-colors"
+                                >
+                                  <LocateFixed size={12} />
+                                </button>
+                              )}
+                              {b.pos && shown && time == null && (
+                                <button
+                                  type="button"
+                                  onClick={() => setFollow(following ? null : b.id)}
+                                  aria-pressed={following}
+                                  title={t(following ? 'map.botUnfollow' : 'map.botFollow')}
+                                  aria-label={`${t(following ? 'map.botUnfollow' : 'map.botFollow')}: ${b.label}`}
+                                  className={`p-1 rounded-md transition-colors ${
+                                    following
+                                      ? 'bg-dark-gold/20 text-dark-gold'
+                                      : 'text-dark-gold/80 hover:text-dark-gold hover:bg-dark-hover/60'
+                                  }`}
+                                >
+                                  <Navigation size={12} />
+                                </button>
+                              )}
+                            </div>
+                            {tel && (tel.cargoKg != null || tel.energy === 0) && (
+                              <div className="pl-6 pr-1 pb-0.5 space-y-1">
+                                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-skin-muted">
+                                  {tel.cargoKg != null && (
+                                    cargoItems.length > 0 ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => setExpandedCargo(cargoOpen ? null : b.id)}
+                                        aria-expanded={cargoOpen}
+                                        className="inline-flex items-center gap-1 hover:text-dark-gold transition-colors tabular-nums"
+                                      >
+                                        <Package size={10} className="text-dark-gold/80 shrink-0" />
+                                        {formatBotCargo(tel.cargoKg, locale)} {t('map.botStatus.kg')}
+                                        {cargoEst != null && (
+                                          <span className="text-green-300/90">· ≈ {formatPrice(cargoEst, locale)} ₣</span>
+                                        )}
+                                      </button>
+                                    ) : (
+                                      <span className="inline-flex items-center gap-1 tabular-nums text-skin-dark">
+                                        <Package size={10} className="shrink-0" />
+                                        {formatBotCargo(tel.cargoKg, locale)} {t('map.botStatus.kg')}
+                                      </span>
+                                    )
+                                  )}
+                                  {tel.energy === 0 && (
+                                    <span className="inline-flex items-center gap-0.5 text-red-400 font-medium">
+                                      <Zap size={10} /> 0
+                                    </span>
+                                  )}
+                                </div>
+                                {cargoOpen && cargoItems.length > 0 && (
+                                  <ul className="pl-3 border-l border-dark-border space-y-0.5 text-[10px] text-skin-muted">
+                                    {cargoItems.slice(0, 8).map((c) => {
+                                      const it = itemByCode.get(c.code.toLowerCase())
+                                      const itemName = it ? getField(it, 'name') || it.name : humanizeCode(c.code)
+                                      return (
+                                        <li key={c.code} className="flex items-center justify-between gap-2 tabular-nums">
+                                          <span className="truncate">{itemName}</span>
+                                          <span className="shrink-0 text-skin-base">{formatBotCargo(c.amount, locale)}</span>
+                                        </li>
+                                      )
+                                    })}
+                                  </ul>
+                                )}
+                              </div>
                             )}
                           </li>
                         )
@@ -655,6 +766,9 @@ export default function MapPage() {
           </div>
         </>
       )}
+
+      {/* Botlar holati haqida bildirishnomalar (sayt va Telegram) */}
+      <BotWatchSettings locale={locale} />
 
       {/* Nimani qazish foydali: yo'ldoshlar minerallari va bozor narxlari */}
       <MineralValueTable />

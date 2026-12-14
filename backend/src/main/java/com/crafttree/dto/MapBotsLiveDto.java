@@ -10,10 +10,14 @@ import java.util.UUID;
  */
 public record MapBotsLiveDto(List<Bot> bots) {
 
-    public record Bot(UUID id, String name, long t, int x, int y, List<long[]> points) {
+    public record Bot(UUID id, String name, long t, int x, int y, List<long[]> points, BotTelemetryDto telemetry) {
 
         public Bot(UUID id, String name, long t, int x, int y) {
-            this(id, name, t, x, y, List.of());
+            this(id, name, t, x, y, List.of(), null);
+        }
+
+        public Bot(UUID id, String name, long t, int x, int y, List<long[]> points) {
+            this(id, name, t, x, y, points, null);
         }
     }
 }
