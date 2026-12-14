@@ -124,7 +124,11 @@ Bot: **@erz_online_uz_bot**. U ikki vazifani bajaradi:
      tranzaksiya commit bo'lgach alohida oqimda. Barcha turlar ketadi (`TelegramTexts.supports`):
      `PRICE_ALERT`, `ROUTE_ALERT` (foydali yo'llar), `ORDER_UNDERCUT` (orderlar raqobati), `CHAT_MENTION` (xabar matni iqtibos sifatida — `params.text`),
      `ACCESS_REQUEST_SUBMITTED/APPROVED/REJECTED`. Yangi tur qo'shilsa — `TelegramTexts` ga
-     4 tildagi matnini ham qo'shing, aks holda u Telegram'ga ketmaydi.
+     4 tildagi matnini ham qo'shing, aks holda u Telegram'ga ketmaydi. Profil menyusidagi
+     tanlovga (`frontend/src/utils/telegramTypes.ts`) ham guruhini qo'shing.
+   - **Turlarni tanlash:** foydalanuvchi profil menyusida («Что присылать») Telegram'ga keraksiz
+     turlarni o'chiradi (`PUT /api/telegram/muted`, jadval `telegram_muted_types`). Saytdagi
+     bildirishnoma o'zgarmaydi. "O'chirilganlar" saqlanadi — yangi tur sukut bo'yicha yoqilgan.
 
    Lokal sinov haqiqiy botsiz bajariladi:
    - backend'ni `TELEGRAM_BOT_TOKEN=<soxta>`, `TELEGRAM_API_URL=http://127.0.0.1:<port>` va
@@ -173,9 +177,9 @@ Oddiy kod o'zgarishlari (PR → CI → merge → avtomatik deploy) SSH'siz ham t
 | #130 | "Рейс"da «Мой склад» (`cargo.useStorage`, sukut bo'yicha yoqilgan): jo'nash habidagi omboringiz ham yuklanadi. Ombordagi tovar pulsiz, lekin joyida sotishdan voz kechiladi (`stockSupply`: joyida olinmaydigan qismi 0, keyin joydagi bid'lar pastidan) — foydasi shundan ortig'i. Bir itemning ombordagisi va sotib olinadigani manzildagi bitta xaridorlar navbatiga tushadi (`matchSupply`); qaytish byudjetiga birinchi reysdagi pul ortig'i (tushum − xarid) qo'shiladi. Faqat bozori bor hablardagi omborlar |
 | #131 | "Рейс"da soatiga foyda (`utils/flightTimes.ts`, `FlightTimesEditor`): hablar juftlari orasidagi parvoz vaqti va habda to'xtash (daqiqa) foydalanuvchi tomonidan kiritiladi — bazalarning xaritadagi joyi saytda yo'q. Brauzerda saqlanadi (`trade.flightMinutes`, `trade.stopMinutes`), ikki tomonga bir xil. Reys yonida "≈ … ₣/ч" (borib-qaytishda ikki parvoz + ikki to'xtash); «За час» (`cargo.rankPerHour`) bilan eng yaxshi reys soatiga foyda bo'yicha tanlanadi, vaqti noma'lumlari oxirida |
 | #132 | «Мои ордера» (`/trade?mode=orders`, `utils/myOrders.ts`, `OrderWatch`): o'yindagi nik bo'yicha barcha hablardagi orderlaringiz — eng yaxshi narxingiz, boshqalarning eng yaxshisi (NPC ham), oldingizdagi hajm va holat (o'zib ketilgan / teng / eng yaxshi). Nik va bildirishnoma backend'da (`/api/order-watch`, migratsiya `V43__order_watch.sql`). Snapshot kelganda `OrderWatchService` shu habdagi orderlarni tekshiradi (`OrderStanding` — frontend bilan bir xil): kimdir arzonroq sotsa yoki qimmatroq olsa — `ORDER_UNDERCUT` saytga va Telegram'ga (raqib nikisiz). Har order haqida bir marta (`order_watch_hits`): narxingizni o'zgartirsangiz yoki yana eng yaxshi bo'lsa — qaytadan |
+| #133 | Telegram'ga qaysi bildirishnomalar ketishini tanlash: profil menyusida «Что присылать» (`TelegramTypes`, 5 guruh — admin arizalarining uch turi bitta belgida), belgi bosilishi bilan saqlanadi. Backend: `PUT /api/telegram/muted`, `GET /api/telegram` da `mutedTypes`, migratsiya `V44__telegram_muted_types.sql`; `TelegramService.onNotification` o'chirilgan turni yubormaydi. Tanlov Telegram uzilsa ham saqlanadi. Narx, yo'l va order panellarida tur o'chirilgan bo'lsa "Telegram подключён" yonida ogohlantirish (`TelegramConnect type=...`) |
 
 Ochiq g'oyalar (foydalanuvchi hali so'ramagan):
 
-- Telegram'ga qaysi turlar ketishini foydalanuvchi tanlay olishi (migratsiya kerak bo'ladi).
 - Asosiy JS bundle hajmini kichraytirish (code splitting).
 - Coolify panelini HTTPS orqali ochish (avval domen kerak edi — holatini tekshiring).

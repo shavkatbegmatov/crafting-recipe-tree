@@ -1,13 +1,16 @@
 package com.crafttree.service.telegram;
 
 import com.crafttree.dto.TelegramLinkDto;
+import com.crafttree.dto.TelegramStatusDto;
 import com.crafttree.entity.Notification;
 import com.crafttree.entity.NotificationType;
 import com.crafttree.entity.TelegramLink;
 import com.crafttree.entity.TelegramLinkToken;
+import com.crafttree.entity.TelegramMutedType;
 import com.crafttree.entity.User;
 import com.crafttree.repository.TelegramLinkRepository;
 import com.crafttree.repository.TelegramLinkTokenRepository;
+import com.crafttree.repository.TelegramMutedTypeRepository;
 import com.crafttree.repository.UserRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -23,6 +26,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -45,6 +49,8 @@ class TelegramServiceTest {
     TelegramLinkTokenRepository tokens;
     @Mock
     UserRepository users;
+    @Mock
+    TelegramMutedTypeRepository mutes;
     @InjectMocks
     TelegramService service;
 
@@ -275,5 +281,77 @@ class TelegramServiceTest {
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.GONE));
         verify(links).deleteByUserIdAndChatId(1L, CHAT);
+    }
+
+    // ------------------------------------------------------------------ o'chirilgan turlar
+
+    private static TelegramMutedType mute(long id, String type) {
+        return TelegramMutedType.builder().id(id).userId(1L).type(type).build();
+    }
+
+    @Test
+    @DisplayName("o'chirilgan tur Telegram'ga ketmaydi, boshqasi ketadi")
+    void mutedTypeSkipped() {
+        when(bot.isEnabled()).thenReturn(true);
+        when(links.findById(1L)).thenReturn(Optional.of(TelegramLink.builder().userId(1L).chatId(CHAT).lang("uz").build()));
+        when(mutes.existsByUserIdAndType(1L, NotificationType.ACCESS_REQUEST_SUBMITTED)).thenReturn(true);
+
+        service.onNotification(user, Notification.builder().type(NotificationType.ACCESS_REQUEST_SUBMITTED)
+                .actorUsername("newbie").build());
+        verify(bot, never()).sendMessage(anyLong(), anyString());
+
+        service.onNotification(user, Notification.builder().type(NotificationType.CHAT_MENTION)
+                .actorUsername("trader").params("{\"text\":\"hi\"}").build());
+        verify(bot).sendMessage(eq(CHAT), contains("trader"));
+    }
+
+    @Test
+    @DisplayName("holat — o'chirilgan turlar alifbo tartibida, ulanmagan bo'lsa ham; noma'lum tur chiqmaydi")
+    void statusMutedTypes() {
+        when(bot.isEnabled()).thenReturn(true);
+        when(links.findById(1L)).thenReturn(Optional.empty());
+        when(mutes.findByUserId(1L)).thenReturn(List.of(
+                mute(1, NotificationType.ROUTE_ALERT), mute(2, "OLD_TYPE"), mute(3, NotificationType.CHAT_MENTION)));
+
+        TelegramStatusDto dto = service.status(user);
+
+        assertThat(dto.linked()).isFalse();
+        assertThat(dto.mutedTypes()).containsExactly(NotificationType.CHAT_MENTION, NotificationType.ROUTE_ALERT);
+    }
+
+    @Test
+    @DisplayName("setMuted — faqat farq yoziladi: chiqarilgani o'chadi, yangisi qo'shiladi")
+    void setMutedDiff() {
+        when(bot.isEnabled()).thenReturn(true);
+        TelegramMutedType price = mute(1, NotificationType.PRICE_ALERT);
+        TelegramMutedType chat = mute(2, NotificationType.CHAT_MENTION);
+        when(mutes.findByUserId(1L)).thenReturn(List.of(price, chat),
+                List.of(chat, mute(3, NotificationType.ROUTE_ALERT)));
+        when(links.findById(1L)).thenReturn(Optional.of(TelegramLink.builder().userId(1L).chatId(CHAT).lang("ru").build()));
+
+        TelegramStatusDto dto = service.setMuted(user,
+                List.of(NotificationType.CHAT_MENTION, NotificationType.ROUTE_ALERT, NotificationType.ROUTE_ALERT));
+
+        verify(mutes).deleteAll(List.of(price));
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<TelegramMutedType>> saved = ArgumentCaptor.forClass(List.class);
+        verify(mutes).saveAll(saved.capture());
+        assertThat(saved.getValue()).singleElement().satisfies(m -> {
+            assertThat(m.getUserId()).isEqualTo(1L);
+            assertThat(m.getType()).isEqualTo(NotificationType.ROUTE_ALERT);
+        });
+        assertThat(dto.mutedTypes()).containsExactly(NotificationType.CHAT_MENTION, NotificationType.ROUTE_ALERT);
+    }
+
+    @Test
+    @DisplayName("setMuted — noma'lum tur yoki ro'yxatsiz so'rov 400, hech narsa yozilmaydi")
+    void setMutedInvalid() {
+        assertThatThrownBy(() -> service.setMuted(user, List.of(NotificationType.PRICE_ALERT, "SOMETHING_NEW")))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+        assertThatThrownBy(() -> service.setMuted(user, null))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+        verifyNoInteractions(mutes);
     }
 }

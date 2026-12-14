@@ -13,6 +13,8 @@ const state = vi.hoisted(() => ({
   user: { id: 1, username: 'pilot' } as unknown,
   status: null as unknown,
   fetches: 0,
+  setMuted: vi.fn(),
+  toastErr: vi.fn(),
 }))
 
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ user: state.user }) }))
@@ -23,10 +25,11 @@ vi.mock('../../api/telegram', () => ({
   },
   createTelegramLink: vi.fn(),
   setTelegramLang: vi.fn(() => new Promise(() => {})),
+  setTelegramMuted: (types: string[]) => state.setMuted(types),
   unlinkTelegram: vi.fn(),
   sendTelegramTest: vi.fn(),
 }))
-vi.mock('../../utils/toast', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }))
+vi.mock('../../utils/toast', () => ({ toast: { success: vi.fn(), error: state.toastErr, info: vi.fn() } }))
 
 const status = (over: Partial<TelegramStatus>): TelegramStatus => ({
   enabled: true, linked: false, username: null, firstName: null, lang: null, linkedAt: null, ...over,
@@ -40,6 +43,8 @@ beforeEach(async () => {
   await i18n.changeLanguage('en')
   state.user = { id: 1, username: 'pilot' }
   state.fetches = 0
+  state.setMuted.mockReset()
+  state.toastErr.mockReset()
   qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   host = document.createElement('div')
   document.body.appendChild(host)
@@ -93,5 +98,79 @@ describe('TelegramSection (profil menyusi)', () => {
     await render()
     expect(host.innerHTML).toBe('')
     expect(state.fetches).toBe(1) // kirmagan foydalanuvchi uchun so'rov yo'q
+  })
+
+  describe('«What to send» — Telegram\'ga qaysi turlar ketadi', () => {
+    const toggle = () => host.querySelector('[data-testid="telegram-types"] button') as HTMLButtonElement
+    const box = (key: string) => host.querySelector(`input[data-group="${key}"]`) as HTMLInputElement
+
+    async function click(el: HTMLElement) {
+      await act(async () => { el.click() })
+      await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    }
+
+    it('ulanmagan — tanlov yo\'q; ulangan — yig\'ilgan, ochilganda 5 ta belgi', async () => {
+      state.status = status({})
+      await render()
+      expect(host.querySelector('[data-testid="telegram-types"]')).toBeNull()
+
+      state.status = status({ linked: true, lang: 'en', mutedTypes: ['ACCESS_REQUEST_APPROVED'] })
+      qc.clear()
+      await render()
+      expect(toggle().textContent).toBe('What to send· 4 of 5') // bo'shliqni gap beradi
+      expect(toggle().getAttribute('aria-expanded')).toBe('false')
+      expect(host.querySelectorAll('input[type="checkbox"]')).toHaveLength(0)
+
+      await click(toggle())
+      const boxes = [...host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')]
+      expect(boxes.map((b) => b.dataset.group)).toEqual(['prices', 'routes', 'orders', 'mentions', 'access'])
+      // Admin arizalarining bitta turi o'chirilgan — butun guruh o'chiq ko'rinadi
+      expect(boxes.map((b) => b.checked)).toEqual([true, true, true, true, false])
+      expect(host.textContent).toContain('Muted notifications stay on the site')
+    })
+
+    it('belgi bosilishi bilan saqlanadi: guruhning hamma turlari; javob holatni yangilaydi', async () => {
+      state.status = status({ linked: true, lang: 'en', mutedTypes: ['ACCESS_REQUEST_APPROVED'] })
+      state.setMuted.mockImplementation((types: string[]) => Promise.resolve(status({ linked: true, lang: 'en', mutedTypes: types })))
+      await render()
+      await click(toggle())
+
+      await click(box('prices'))
+      expect(state.setMuted).toHaveBeenLastCalledWith(['ACCESS_REQUEST_APPROVED', 'PRICE_ALERT'])
+      expect(box('prices').checked).toBe(false)
+      expect(toggle().textContent).toContain('3 of 5')
+
+      await click(box('access'))
+      expect(state.setMuted).toHaveBeenLastCalledWith(['PRICE_ALERT'])
+      expect(box('access').checked).toBe(true)
+      expect(toggle().textContent).toContain('4 of 5')
+    })
+
+    it('saqlanmadi — oldingi holat qaytadi va xato ko\'rsatiladi', async () => {
+      state.status = status({ linked: true, lang: 'en', mutedTypes: [] })
+      state.setMuted.mockRejectedValue(new Error('500'))
+      await render()
+      await click(toggle())
+
+      await click(box('mentions'))
+
+      expect(state.setMuted).toHaveBeenCalledWith(['CHAT_MENTION'])
+      expect(box('mentions').checked).toBe(true)
+      expect(toggle().textContent).toContain('5 of 5')
+      expect(state.toastErr).toHaveBeenCalledWith(i18n.t('telegram.error'))
+    })
+
+    it('hammasi o\'chirilgan — Telegram\'ga hech narsa kelmasligi aytiladi', async () => {
+      state.status = status({
+        linked: true, lang: 'en',
+        mutedTypes: ['ACCESS_REQUEST_APPROVED', 'ACCESS_REQUEST_REJECTED', 'ACCESS_REQUEST_SUBMITTED',
+          'CHAT_MENTION', 'ORDER_UNDERCUT', 'PRICE_ALERT', 'ROUTE_ALERT'],
+      })
+      await render()
+      await click(toggle())
+
+      expect(toggle().textContent).toContain('0 of 5')
+      expect(host.textContent).toContain('Nothing is sent to Telegram right now.')
+    })
   })
 })

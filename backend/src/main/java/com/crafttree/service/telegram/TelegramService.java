@@ -5,9 +5,11 @@ import com.crafttree.dto.TelegramStatusDto;
 import com.crafttree.entity.Notification;
 import com.crafttree.entity.TelegramLink;
 import com.crafttree.entity.TelegramLinkToken;
+import com.crafttree.entity.TelegramMutedType;
 import com.crafttree.entity.User;
 import com.crafttree.repository.TelegramLinkRepository;
 import com.crafttree.repository.TelegramLinkTokenRepository;
+import com.crafttree.repository.TelegramMutedTypeRepository;
 import com.crafttree.repository.UserRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.annotation.PreDestroy;
@@ -30,9 +32,12 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Base64;
+import java.util.HashSet;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
@@ -68,6 +73,7 @@ public class TelegramService {
     private final TelegramLinkRepository links;
     private final TelegramLinkTokenRepository tokens;
     private final UserRepository users;
+    private final TelegramMutedTypeRepository mutes;
 
     /** Telegram yangilanishlarni yuboradigan ochiq HTTPS manzil. Bo'sh — webhook o'rnatilmaydi. */
     @Value("${app.telegram.webhook-url:}")
@@ -121,9 +127,10 @@ public class TelegramService {
         if (!bot.isEnabled()) {
             return TelegramStatusDto.disabled();
         }
+        List<String> muted = mutedTypes(user.getId());
         return links.findById(user.getId())
-                .map(l -> new TelegramStatusDto(true, true, l.getUsername(), l.getFirstName(), l.getLang(), l.getLinkedAt()))
-                .orElseGet(TelegramStatusDto::notLinked);
+                .map(l -> new TelegramStatusDto(true, true, l.getUsername(), l.getFirstName(), l.getLang(), l.getLinkedAt(), muted))
+                .orElseGet(() -> TelegramStatusDto.notLinked(muted));
     }
 
     /** Bir martalik ulash havolasi. Foydalanuvchining oldingi havolalari bekor qilinadi. */
@@ -148,6 +155,33 @@ public class TelegramService {
         TelegramLink link = links.findById(user.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Telegram is not linked"));
         link.setLang(TelegramTexts.normalizeLang(lang));
+        return status(user);
+    }
+
+    /**
+     * Telegram'ga yuborilmaydigan turlar — oldingi ro'yxat to'liq almashtiriladi. Faqat Telegram'ga
+     * ketadigan turlar ({@link TelegramTexts#supports}) qabul qilinadi, boshqasi — 400. Chat
+     * ulanmagan bo'lsa ham saqlanadi (keyin ulanganda amal qiladi).
+     */
+    @Transactional
+    public TelegramStatusDto setMuted(User user, List<String> types) {
+        if (types == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "types is required");
+        }
+        Set<String> wanted = new HashSet<>();
+        for (String type : types) {
+            if (!TelegramTexts.supports(type)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown notification type");
+            }
+            wanted.add(type);
+        }
+        // Faqat farq yoziladi: bitta tur ham o'chirilib, ham qo'shilmaydi — UNIQUE buzilmaydi
+        List<TelegramMutedType> current = mutes.findByUserId(user.getId());
+        mutes.deleteAll(current.stream().filter(m -> !wanted.contains(m.getType())).toList());
+        current.forEach(m -> wanted.remove(m.getType()));
+        mutes.saveAll(wanted.stream()
+                .map(type -> TelegramMutedType.builder().userId(user.getId()).type(type).build())
+                .toList());
         return status(user);
     }
 
@@ -260,26 +294,39 @@ public class TelegramService {
 
     /**
      * {@code NotificationService} har bir bildirishnomada chaqiradi. Saytdagi barcha turlar
-     * ({@link TelegramTexts#supports}) Telegram'ga ham ketadi; xato bildirishnomaning o'zini buzmaydi.
+     * ({@link TelegramTexts#supports}) Telegram'ga ham ketadi — foydalanuvchi o'chirganlaridan
+     * tashqari ({@link #setMuted}). Xato bildirishnomaning o'zini buzmaydi.
      */
     public void onNotification(User recipient, Notification n) {
         if (!bot.isEnabled() || !TelegramTexts.supports(n.getType())) {
             return;
         }
         try {
-            links.findById(recipient.getId()).ifPresent(link -> {
-                String html = TelegramTexts.notification(link.getLang(), n.getType(), n.getActorUsername(),
-                        n.getParams(), siteUrl(n.getLink()));
-                if (html != null) {
-                    sendAfterCommit(link.getUserId(), link.getChatId(), html);
-                }
-            });
+            links.findById(recipient.getId())
+                    .filter(link -> !mutes.existsByUserIdAndType(link.getUserId(), n.getType()))
+                    .ifPresent(link -> {
+                        String html = TelegramTexts.notification(link.getLang(), n.getType(), n.getActorUsername(),
+                                n.getParams(), siteUrl(n.getLink()));
+                        if (html != null) {
+                            sendAfterCommit(link.getUserId(), link.getChatId(), html);
+                        }
+                    });
         } catch (RuntimeException e) {
             log.warn("Telegram bildirishnomasi tayyorlanmadi: {}", e.toString());
         }
     }
 
     // ------------------------------------------------------------------ ichki
+
+    /** O'chirilgan turlar (alifbo tartibida); endi Telegram'ga ketmaydigan eski turlar chiqmaydi. */
+    private List<String> mutedTypes(Long userId) {
+        return mutes.findByUserId(userId).stream()
+                .map(TelegramMutedType::getType)
+                .filter(TelegramTexts::supports)
+                .distinct()
+                .sorted()
+                .toList();
+    }
 
     private void reply(long chatId, String html) {
         sendAfterCommit(null, chatId, html);

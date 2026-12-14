@@ -1696,6 +1696,18 @@
     "test": "Test message",
     "testSent": "Sent — check Telegram",
     "error": "Couldn't reach Telegram. Try again later.",
-    "blocked": "The bot is blocked in Telegram — connect again"
+    "blocked": "The bot is blocked in Telegram — connect again",
+    "mutedHere": "these are muted in Telegram — see the profile menu",
+    "typesTitle": "What to send",
+    "typesCount": "{{on}} of {{total}}",
+    "typesHint": "Muted notifications stay on the site but are not sent to Telegram.",
+    "typesNone": "Nothing is sent to Telegram right now.",
+    "type": {
+      "prices": "Price alerts",
+      "routes": "Profitable routes",
+      "orders": "Outbid orders",
+      "mentions": "Chat mentions",
+      "access": "Admin access requests"
+    }
   }
 }

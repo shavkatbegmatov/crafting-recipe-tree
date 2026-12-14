@@ -1696,6 +1696,18 @@
     "test": "Sinov xabari",
     "testSent": "Xabar yuborildi — Telegram'ni tekshiring",
     "error": "Telegram bilan bog'lanib bo'lmadi. Keyinroq urinib ko'ring.",
-    "blocked": "Bot Telegram'da bloklangan — qaytadan ulang"
+    "blocked": "Bot Telegram'da bloklangan — qaytadan ulang",
+    "mutedHere": "bu bildirishnomalar Telegram'da o'chirilgan — profil menyusiga qarang",
+    "typesTitle": "Nimalar yuborilsin",
+    "typesCount": "{{total}} tadan {{on}}",
+    "typesHint": "O'chirilgan bildirishnomalar saytda qoladi, faqat Telegram'ga kelmaydi.",
+    "typesNone": "Hozir Telegram'ga hech narsa kelmaydi.",
+    "type": {
+      "prices": "Narx shartlari",
+      "routes": "Foydali yo'llar",
+      "orders": "O'zib ketilgan orderlar",
+      "mentions": "Chatda eslatishlar",
+      "access": "Admin huquqi arizalari"
+    }
   }
 }
