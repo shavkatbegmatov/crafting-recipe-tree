@@ -1017,7 +1017,12 @@
     "restoring": "Tiklanmoqda...",
     "restoreDone": "Baza tiklandi",
     "safetyBackup": "Oldingi holat nusxasi:",
-    "restartNeeded": "Ilovani qayta ishga tushiring: sxema o'zgargan bo'lishi mumkin, ishlab turgan jarayon esa hali eskisi bilan ishlayapti."
+    "restartNeeded": "Ilovani qayta ishga tushiring: sxema o'zgargan bo'lishi mumkin, ishlab turgan jarayon esa hali eskisi bilan ishlayapti.",
+    "alsoTelegram": "Telegram'ga ham yuborish",
+    "sendTelegramButton": "Telegram'ga yuborish",
+    "sendingTelegram": "Telegram'ga yuborilmoqda…",
+    "sentToTelegram": "Telegram'ga yuborildi: {{name}}",
+    "downloadedAndTelegram": "{{name}} · nusxa Telegram'ga yuborilmoqda"
   },
   "versionCopy": {
     "title": "Boshqa versiyadan nusxa olish",

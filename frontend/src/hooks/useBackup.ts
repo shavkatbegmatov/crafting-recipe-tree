@@ -2,7 +2,9 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import {
   fetchBackupStatus,
   downloadBackup,
+  sendBackupToTelegram,
   restoreBackup,
+  type BackupTelegramResult,
   type RestoreReport,
 } from '../api/backup'
 
@@ -18,7 +20,13 @@ export function useBackupStatus(enabled = true) {
 
 export function useDownloadBackup() {
   return useMutation({
-    mutationFn: (onProgress?: (loaded: number) => void) => downloadBackup(onProgress),
+    mutationFn: (opts?: { telegram?: boolean; onProgress?: (loaded: number) => void }) => downloadBackup(opts),
+  })
+}
+
+export function useSendBackupToTelegram() {
+  return useMutation<BackupTelegramResult, unknown, void>({
+    mutationFn: sendBackupToTelegram,
   })
 }
 

@@ -25,9 +25,13 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -61,6 +65,7 @@ class TelegramServiceTest {
     @BeforeEach
     void setUp() {
         service.setExecutor(Runnable::run);
+        service.setBackupExecutor(Runnable::run);
     }
 
     private static JsonNode update(String text, String chatType) throws Exception {
@@ -353,5 +358,69 @@ class TelegramServiceTest {
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
         verifyNoInteractions(mutes);
+    }
+
+    // ------------------------------------------------------------------ backup
+
+    @Test
+    @DisplayName("sendBackup / sendBackupParts — bitta fayl va katta faylni qismlarga bo'lib yuboradi; xatolarda 400/410")
+    void sendsAndSplitsBackup() throws Exception {
+        Path file = Files.createTempFile("srv-bkp-", ".dump");
+        try {
+            Files.write(file, "ABCDEFGHIJ".getBytes()); // 10 bayt
+
+            when(bot.isEnabled()).thenReturn(true);
+            when(links.findById(1L)).thenReturn(Optional.of(TelegramLink.builder().userId(1L).chatId(CHAT).lang("ru").build()));
+            when(bot.sendDocument(eq(CHAT), eq(file), eq("db.dump"), eq("cap"))).thenReturn(TelegramBotClient.SendResult.OK);
+
+            assertThat(service.sendBackup(user, file, "db.dump", "cap")).isEqualTo(1);
+
+            // 4 baytdan bo'lganda 3 qism (.part00, .part01, .part02)
+            List<String> names = new ArrayList<>();
+            when(bot.sendDocument(eq(CHAT), any(Path.class), anyString(), anyString())).thenAnswer(inv -> {
+                names.add(inv.getArgument(2));
+                return TelegramBotClient.SendResult.OK;
+            });
+            assertThat(service.sendBackupParts(CHAT, 1L, file, "db.dump", "cap", 4L)).isEqualTo(3);
+            assertThat(names).containsExactly("db.dump.part00", "db.dump.part01", "db.dump.part02");
+
+            // Ulanmagan -> 400
+            when(links.findById(1L)).thenReturn(Optional.empty());
+            assertThatThrownBy(() -> service.sendBackup(user, file, "db.dump", "cap"))
+                    .isInstanceOfSatisfying(ResponseStatusException.class,
+                            e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+
+            // Bloklangan -> bog'lanish o'chadi va 410
+            when(links.findById(1L)).thenReturn(Optional.of(TelegramLink.builder().userId(1L).chatId(CHAT).lang("ru").build()));
+            when(bot.sendDocument(eq(CHAT), eq(file), eq("db.dump"), eq("cap"))).thenReturn(TelegramBotClient.SendResult.BLOCKED);
+            assertThatThrownBy(() -> service.sendBackup(user, file, "db.dump", "cap"))
+                    .isInstanceOfSatisfying(ResponseStatusException.class,
+                            e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.GONE));
+            verify(links).deleteByUserIdAndChatId(1L, CHAT);
+        } finally {
+            Files.deleteIfExists(file);
+        }
+    }
+
+    @Test
+    @DisplayName("sendBackupAsync — ulanmagan bo'lsa false, ulangan bo'lsa yuborib onComplete ni albatta chaqiradi")
+    void sendsBackupAsyncAndAlwaysReleases() throws Exception {
+        Path file = Files.createTempFile("srv-async-", ".dump");
+        try {
+            Files.writeString(file, "123");
+            when(bot.isEnabled()).thenReturn(true);
+            when(links.findById(1L)).thenReturn(Optional.empty());
+            AtomicBoolean done = new AtomicBoolean(false);
+
+            assertThat(service.sendBackupAsync(user, file, "db.dump", "cap", () -> done.set(true))).isFalse();
+            assertThat(done.get()).isFalse();
+
+            when(links.findById(1L)).thenReturn(Optional.of(TelegramLink.builder().userId(1L).chatId(CHAT).lang("ru").build()));
+            when(bot.sendDocument(eq(CHAT), eq(file), eq("db.dump"), eq("cap"))).thenReturn(TelegramBotClient.SendResult.FAILED);
+            assertThat(service.sendBackupAsync(user, file, "db.dump", "cap", () -> done.set(true))).isTrue();
+            assertThat(done.get()).isTrue();
+        } finally {
+            Files.deleteIfExists(file);
+        }
     }
 }

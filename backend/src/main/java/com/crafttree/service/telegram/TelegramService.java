@@ -25,7 +25,12 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
@@ -41,6 +46,7 @@ import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
@@ -85,6 +91,7 @@ public class TelegramService {
 
     private volatile String botUsername;
     private Executor executor = newSender();
+    private Executor backupExecutor = newBackupSender();
 
     // ------------------------------------------------------------------ ishga tushish
 
@@ -117,6 +124,10 @@ public class TelegramService {
         if (executor instanceof ExecutorService es) {
             es.shutdown();
             es.awaitTermination(10, TimeUnit.SECONDS);
+        }
+        if (backupExecutor instanceof ExecutorService bes) {
+            bes.shutdown();
+            bes.awaitTermination(10, TimeUnit.SECONDS);
         }
     }
 
@@ -207,6 +218,109 @@ public class TelegramService {
                 throw new ResponseStatusException(HttpStatus.GONE, "Bot is blocked in Telegram");
             }
             case FAILED -> throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Telegram did not accept the message");
+        }
+    }
+
+    public boolean isLinked(User user) {
+        return user != null && bot.isEnabled() && links.findById(user.getId()).isPresent();
+    }
+
+    /**
+     * Baza zaxirasini foydalanuvchining Telegram chatiga sinxron yuboradi (katta fayl bo'lsa bo'lib).
+     * Qaytaradi: yuborilgan qismlar soni.
+     */
+    public int sendBackup(User user, Path file, String filename, String caption) {
+        if (!bot.isEnabled()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Telegram is not configured");
+        }
+        TelegramLink link = links.findById(user.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Telegram is not linked"));
+        return sendBackupParts(link.getChatId(), link.getUserId(), file, filename, caption,
+                TelegramBotClient.MAX_DOCUMENT_BYTES);
+    }
+
+    /**
+     * Baza zaxirasini fonda Telegram'ga yuboradi (brauzerga yuklab olish bilan parallel).
+     * {@code true} qaytsa — vazifa navbatga qo'yildi va tugagach {@code onComplete} chaqiriladi.
+     */
+    public boolean sendBackupAsync(User user, Path file, String filename, String caption, Runnable onComplete) {
+        if (user == null || !bot.isEnabled()) {
+            return false;
+        }
+        Optional<TelegramLink> linkOpt = links.findById(user.getId());
+        if (linkOpt.isEmpty()) {
+            return false;
+        }
+        TelegramLink link = linkOpt.get();
+        try {
+            backupExecutor.execute(() -> {
+                try {
+                    sendBackupParts(link.getChatId(), link.getUserId(), file, filename, caption,
+                            TelegramBotClient.MAX_DOCUMENT_BYTES);
+                } catch (RuntimeException e) {
+                    log.warn("Telegram'ga backup yuborilmadi (user {}): {}", link.getUserId(), bot.redact(e.getMessage()));
+                } finally {
+                    onComplete.run();
+                }
+            });
+            return true;
+        } catch (RejectedExecutionException e) {
+            log.warn("Telegram backup navbati to'la: {}", e.getMessage());
+            return false;
+        }
+    }
+
+    int sendBackupParts(long chatId, Long userId, Path file, String filename, String caption, long maxPartBytes) {
+        final long size;
+        try {
+            size = Files.size(file);
+        } catch (IOException e) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Backup file is unreadable");
+        }
+        if (size <= maxPartBytes) {
+            handleUploadResult(userId, chatId, bot.sendDocument(chatId, file, filename, caption));
+            return 1;
+        }
+        int total = (int) ((size + maxPartBytes - 1) / maxPartBytes);
+        byte[] buf = new byte[64 * 1024];
+        try (InputStream in = Files.newInputStream(file)) {
+            for (int idx = 0; idx < total; idx++) {
+                long remaining = Math.min(maxPartBytes, size - (long) idx * maxPartBytes);
+                Path partFile = Files.createTempFile("tg-backup-part-", ".bin");
+                try {
+                    try (OutputStream out = Files.newOutputStream(partFile)) {
+                        while (remaining > 0) {
+                            int read = in.read(buf, 0, (int) Math.min(buf.length, remaining));
+                            if (read == -1) {
+                                break;
+                            }
+                            out.write(buf, 0, read);
+                            remaining -= read;
+                        }
+                    }
+                    String partName = String.format("%s.part%02d", filename, idx);
+                    String partCaption = (caption == null ? filename : caption) + " (" + (idx + 1) + "/" + total + ")";
+                    handleUploadResult(userId, chatId, bot.sendDocument(chatId, partFile, partName, partCaption));
+                } finally {
+                    Files.deleteIfExists(partFile);
+                }
+            }
+        } catch (IOException e) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to split backup");
+        }
+        return total;
+    }
+
+    private void handleUploadResult(Long userId, long chatId, TelegramBotClient.SendResult res) {
+        switch (res) {
+            case OK -> { }
+            case BLOCKED -> {
+                if (userId != null) {
+                    links.deleteByUserIdAndChatId(userId, chatId);
+                }
+                throw new ResponseStatusException(HttpStatus.GONE, "Bot is blocked in Telegram");
+            }
+            case FAILED -> throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Telegram did not accept backup");
         }
     }
 
@@ -423,9 +537,23 @@ public class TelegramService {
                 (r, ex) -> log.warn("Telegram yuborish navbati to'la — xabar tashlab yuborildi"));
     }
 
+    private static Executor newBackupSender() {
+        return new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(8),
+                r -> {
+                    Thread t = new Thread(r, "telegram-backup-sender");
+                    t.setDaemon(true);
+                    return t;
+                },
+                new ThreadPoolExecutor.AbortPolicy());
+    }
+
     /** Testlar uchun: yuborishni shu oqimda bajarish. */
     void setExecutor(Executor executor) {
         this.executor = executor;
+    }
+
+    void setBackupExecutor(Executor backupExecutor) {
+        this.backupExecutor = backupExecutor;
     }
 
     void setPublicUrl(String publicUrl) {

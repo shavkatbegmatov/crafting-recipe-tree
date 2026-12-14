@@ -1017,7 +1017,12 @@
     "restoring": "Restoring...",
     "restoreDone": "Database restored",
     "safetyBackup": "Copy of the previous state:",
-    "restartNeeded": "Restart the application: the schema may have changed while the running process still holds the old one."
+    "restartNeeded": "Restart the application: the schema may have changed while the running process still holds the old one.",
+    "alsoTelegram": "Also send to Telegram",
+    "sendTelegramButton": "Send to Telegram",
+    "sendingTelegram": "Sending to Telegram…",
+    "sentToTelegram": "Sent to Telegram: {{name}}",
+    "downloadedAndTelegram": "{{name}} · sending a copy to Telegram"
   },
   "versionCopy": {
     "title": "Copy from another version",
