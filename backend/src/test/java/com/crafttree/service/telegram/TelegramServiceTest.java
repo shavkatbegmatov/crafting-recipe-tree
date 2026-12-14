@@ -213,9 +213,9 @@ class TelegramServiceTest {
         service.connect();
 
         verify(bot).getMeUsername();
-        verify(bot).setMyCommands(argThat(c -> c.size() == 6), isNull());
-        verify(bot).setMyCommands(argThat(c -> c.size() == 6), eq("uz"));
-        verify(bot).setMyCommands(argThat(c -> c.size() == 6), eq("en"));
+        verify(bot).setMyCommands(argThat(c -> c.size() == 7), isNull());
+        verify(bot).setMyCommands(argThat(c -> c.size() == 7), eq("uz"));
+        verify(bot).setMyCommands(argThat(c -> c.size() == 7), eq("en"));
         verify(bot, never()).setWebhook(anyString(), anyString());
     }
 

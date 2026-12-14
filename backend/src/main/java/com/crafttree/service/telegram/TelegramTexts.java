@@ -32,6 +32,7 @@ public final class TelegramTexts {
             NotificationType.ROUTE_ALERT,
             NotificationType.ORDER_UNDERCUT,
             NotificationType.BOT_ALERT,
+            NotificationType.CONTRACT_DEADLINE,
             NotificationType.CHAT_MENTION,
             NotificationType.ACCESS_REQUEST_SUBMITTED,
             NotificationType.ACCESS_REQUEST_APPROVED,
@@ -79,12 +80,14 @@ public final class TelegramTexts {
                             + "/orders — ваши ордера на хабах\n"
                             + "/price &lt;название&gt; — цены предмета по хабам\n"
                             + "/routes — топ маршрутов (≤6 ч; <code>/routes all</code> — все)\n"
+                            + "/contracts — активные контракты и сроки\n"
                             + "/help — список команд\n"
                             + "/stop — отключить уведомления"),
                     Map.entry("cmdBots", "Статус ботов (zZz, трюм, энергия)"),
                     Map.entry("cmdOrders", "Мои ордера по хабам"),
                     Map.entry("cmdPrice", "Цены предмета: /price <название>"),
                     Map.entry("cmdRoutes", "Топ выгодных маршрутов"),
+                    Map.entry("cmdContracts", "Активные контракты и сроки"),
                     Map.entry("cmdHelp", "Список команд"),
                     Map.entry("cmdStop", "Отключить уведомления"),
                     Map.entry("botsTitle", "🤖 <b>Боты ({n})</b>"),
@@ -118,6 +121,18 @@ public final class TelegramTexts {
                     Map.entry("routesEmptyFresh", "Выгодных маршрутов среди свежих хабов (≤6 ч) сейчас нет. Попробуйте <code>/routes all</code>."),
                     Map.entry("routesEmptyAll", "Выгодных маршрутов сейчас нет."),
                     Map.entry("routesLine", "• {item}: {from} → {to} — <b>+{profit} ₣</b> ({qty} {unit})"),
+                    Map.entry("contractDeadlineTitle", "Истекает срок контракта"),
+                    Map.entry("contractDeadlineLine", "осталось <b>{time}</b> · выполнено {pct}% (поз.: {rem})"),
+                    Map.entry("openContracts", "Открыть контракты"),
+                    Map.entry("contractsTitle", "📑 <b>Контракты ({n})</b>"),
+                    Map.entry("contractsEmpty", "Активных контрактов сейчас нет."),
+                    Map.entry("contractsExpired", "просрочен"),
+                    Map.entry("contractsNoDeadline", "без срока"),
+                    Map.entry("contractsRemainingCount", "осталось поз.: {n}"),
+                    Map.entry("durDayHour", "{d} дн {h} ч"),
+                    Map.entry("durHourMin", "{h} ч {m} мин"),
+                    Map.entry("durHour", "{h} ч"),
+                    Map.entry("durMin", "{m} мин"),
                     Map.entry("unitKg", "кг"),
                     Map.entry("unitPcs", "шт"),
                     Map.entry("ageNow", "сейчас"),
@@ -164,12 +179,14 @@ public final class TelegramTexts {
                             + "/orders — hablardagi orderlaringiz\n"
                             + "/price &lt;nomi&gt; — predmet narxlari\n"
                             + "/routes — eng foydali yo'llar (≤6 s; <code>/routes all</code> — hammasi)\n"
+                            + "/contracts — faol kontraktlar va muddatlar\n"
                             + "/help — buyruqlar ro'yxati\n"
                             + "/stop — bildirishnomalarni o'chirish"),
                     Map.entry("cmdBots", "Botlar holati (zZz, trum, energiya)"),
                     Map.entry("cmdOrders", "Hablardagi orderlarim"),
                     Map.entry("cmdPrice", "Predmet narxlari: /price <nomi>"),
                     Map.entry("cmdRoutes", "Eng foydali savdo yo'llari"),
+                    Map.entry("cmdContracts", "Faol kontraktlar va muddatlar"),
                     Map.entry("cmdHelp", "Buyruqlar ro'yxati"),
                     Map.entry("cmdStop", "Bildirishnomalarni o'chirish"),
                     Map.entry("botsTitle", "🤖 <b>Botlar ({n})</b>"),
@@ -203,6 +220,18 @@ public final class TelegramTexts {
                     Map.entry("routesEmptyFresh", "Yangi hablar (≤6 s) orasida foydali yo'llar yo'q. <code>/routes all</code> ni sinab ko'ring."),
                     Map.entry("routesEmptyAll", "Hozircha foydali yo'llar yo'q."),
                     Map.entry("routesLine", "• {item}: {from} → {to} — <b>+{profit} ₣</b> ({qty} {unit})"),
+                    Map.entry("contractDeadlineTitle", "Kontrakt muddati tugayapti"),
+                    Map.entry("contractDeadlineLine", "qoldi <b>{time}</b> · bajarildi {pct}% (qoldi: {rem})"),
+                    Map.entry("openContracts", "Kontraktlarni ochish"),
+                    Map.entry("contractsTitle", "📑 <b>Kontraktlar ({n})</b>"),
+                    Map.entry("contractsEmpty", "Hozircha faol kontraktlar yo'q."),
+                    Map.entry("contractsExpired", "muddati o'tgan"),
+                    Map.entry("contractsNoDeadline", "muddatsiz"),
+                    Map.entry("contractsRemainingCount", "qolgan poz.: {n}"),
+                    Map.entry("durDayHour", "{d} kun {h} s"),
+                    Map.entry("durHourMin", "{h} s {m} daq"),
+                    Map.entry("durHour", "{h} s"),
+                    Map.entry("durMin", "{m} daq"),
                     Map.entry("unitKg", "kg"),
                     Map.entry("unitPcs", "dona"),
                     Map.entry("ageNow", "hozir"),
@@ -249,12 +278,14 @@ public final class TelegramTexts {
                             + "/orders — ҳаблардаги ордерларингиз\n"
                             + "/price &lt;номи&gt; — предмет нархлари\n"
                             + "/routes — энг фойдали йўллар (≤6 с; <code>/routes all</code> — ҳаммаси)\n"
+                            + "/contracts — фаол контрактлар ва муддатлар\n"
                             + "/help — буйруқлар рўйхати\n"
                             + "/stop — билдиришномаларни ўчириш"),
                     Map.entry("cmdBots", "Ботлар ҳолати (zZz, трюм, энергия)"),
                     Map.entry("cmdOrders", "Ҳаблардаги ордерларим"),
                     Map.entry("cmdPrice", "Предмет нархлари: /price <номи>"),
                     Map.entry("cmdRoutes", "Энг фойдали савдо йўллари"),
+                    Map.entry("cmdContracts", "Фаол контрактлар ва муддатлар"),
                     Map.entry("cmdHelp", "Буйруқлар рўйхати"),
                     Map.entry("cmdStop", "Билдиришномаларни ўчириш"),
                     Map.entry("botsTitle", "🤖 <b>Ботлар ({n})</b>"),
@@ -288,6 +319,18 @@ public final class TelegramTexts {
                     Map.entry("routesEmptyFresh", "Янги ҳаблар (≤6 с) орасида фойдали йўллар йўқ. <code>/routes all</code> ни синаб кўринг."),
                     Map.entry("routesEmptyAll", "Ҳозирча фойдали йўллар йўқ."),
                     Map.entry("routesLine", "• {item}: {from} → {to} — <b>+{profit} ₣</b> ({qty} {unit})"),
+                    Map.entry("contractDeadlineTitle", "Контракт муддати тугаяпти"),
+                    Map.entry("contractDeadlineLine", "қолди <b>{time}</b> · бажарилди {pct}% (қолди: {rem})"),
+                    Map.entry("openContracts", "Контрактларни очиш"),
+                    Map.entry("contractsTitle", "📑 <b>Контрактлар ({n})</b>"),
+                    Map.entry("contractsEmpty", "Ҳозирча фаол контрактлар йўқ."),
+                    Map.entry("contractsExpired", "муддати ўтган"),
+                    Map.entry("contractsNoDeadline", "муддатсиз"),
+                    Map.entry("contractsRemainingCount", "қолган поз.: {n}"),
+                    Map.entry("durDayHour", "{d} кун {h} с"),
+                    Map.entry("durHourMin", "{h} с {m} дақ"),
+                    Map.entry("durHour", "{h} с"),
+                    Map.entry("durMin", "{m} дақ"),
                     Map.entry("unitKg", "кг"),
                     Map.entry("unitPcs", "дона"),
                     Map.entry("ageNow", "ҳозир"),
@@ -334,12 +377,14 @@ public final class TelegramTexts {
                             + "/orders — your orders across hubs\n"
                             + "/price &lt;item&gt; — item prices across hubs\n"
                             + "/routes — top routes (≤6h; <code>/routes all</code> — all hubs)\n"
+                            + "/contracts — active contracts and deadlines\n"
                             + "/help — command list\n"
                             + "/stop — turn off notifications"),
                     Map.entry("cmdBots", "Bots status (zZz, cargo, energy)"),
                     Map.entry("cmdOrders", "My orders across hubs"),
                     Map.entry("cmdPrice", "Item prices: /price <name>"),
                     Map.entry("cmdRoutes", "Top profitable routes"),
+                    Map.entry("cmdContracts", "Active contracts and deadlines"),
                     Map.entry("cmdHelp", "Command list"),
                     Map.entry("cmdStop", "Turn off notifications"),
                     Map.entry("botsTitle", "🤖 <b>Bots ({n})</b>"),
@@ -373,6 +418,18 @@ public final class TelegramTexts {
                     Map.entry("routesEmptyFresh", "No profitable routes across fresh hubs (≤6h). Try <code>/routes all</code>."),
                     Map.entry("routesEmptyAll", "No profitable routes right now."),
                     Map.entry("routesLine", "• {item}: {from} → {to} — <b>+{profit} ₣</b> ({qty} {unit})"),
+                    Map.entry("contractDeadlineTitle", "Contract deadline approaching"),
+                    Map.entry("contractDeadlineLine", "<b>{time}</b> left · {pct}% done ({rem} item(s) left)"),
+                    Map.entry("openContracts", "Open contracts"),
+                    Map.entry("contractsTitle", "📑 <b>Contracts ({n})</b>"),
+                    Map.entry("contractsEmpty", "No active contracts right now."),
+                    Map.entry("contractsExpired", "overdue"),
+                    Map.entry("contractsNoDeadline", "no deadline"),
+                    Map.entry("contractsRemainingCount", "{n} item(s) left"),
+                    Map.entry("durDayHour", "{d}d {h}h"),
+                    Map.entry("durHourMin", "{h}h {m}m"),
+                    Map.entry("durHour", "{h}h"),
+                    Map.entry("durMin", "{m} min"),
                     Map.entry("unitKg", "kg"),
                     Map.entry("unitPcs", "pcs"),
                     Map.entry("ageNow", "now"),
@@ -475,6 +532,7 @@ public final class TelegramTexts {
             case NotificationType.ROUTE_ALERT -> routeAlert(l, params, url);
             case NotificationType.ORDER_UNDERCUT -> orderUndercut(l, params, url);
             case NotificationType.BOT_ALERT -> botAlert(l, params, url);
+            case NotificationType.CONTRACT_DEADLINE -> contractDeadline(l, params, url);
             case NotificationType.CHAT_MENTION ->
                     withLink(text(l, "chatMention", "actor", who) + quote(paramText(params, "text")), url, text(l, "openSite"));
             case NotificationType.ACCESS_REQUEST_SUBMITTED ->
@@ -647,6 +705,39 @@ public final class TelegramTexts {
         return body == null ? null : withLink(body, url, text(l, "openMap"));
     }
 
+    /**
+     * Kontrakt muddati eslatmasi ({@code ContractDeadlineService} params JSON'idan). Params buzilgan
+     * bo'lsa null — xabar yuborilmaydi.
+     *
+     * @param url kontraktlar sahifasi (to'liq manzil) yoki null
+     */
+    public static String contractDeadline(String lang, String paramsJson, String url) {
+        JsonNode p;
+        try {
+            p = paramsJson == null ? null : JSON.readTree(paramsJson);
+        } catch (Exception e) {
+            return null;
+        }
+        if (p == null || !p.path("title").isTextual() || !p.path("minutesLeft").isNumber()) {
+            return null;
+        }
+        String l = normalizeLang(lang);
+        String corp = p.path("corporation").asText(null);
+        String title = p.path("title").asText();
+        String label = corp != null && !corp.isBlank() ? corp + " — " + title : title;
+        String timeLeft = formatDurationMinutes(Math.max(1L, p.path("minutesLeft").asLong()), l);
+        long pct = Math.max(0L, Math.min(100L, p.path("progressPct").asLong(0L)));
+        long rem = Math.max(1L, p.path("remainingItems").asLong(1L));
+
+        String html = "⏰ <b>" + text(l, "contractDeadlineTitle") + "</b>\n"
+                + "<b>" + esc(label) + "</b> — "
+                + text(l, "contractDeadlineLine",
+                "time", esc(timeLeft),
+                "pct", pct,
+                "rem", rem);
+        return withLink(html, url, text(l, "openContracts"));
+    }
+
     /** Telegram "/" buyruqlar menyusi uchun ro'yxat. */
     public static List<TelegramBotClient.BotCommand> botCommands(String lang) {
         String l = normalizeLang(lang);
@@ -655,8 +746,38 @@ public final class TelegramTexts {
                 new TelegramBotClient.BotCommand("orders", text(l, "cmdOrders")),
                 new TelegramBotClient.BotCommand("price", text(l, "cmdPrice")),
                 new TelegramBotClient.BotCommand("routes", text(l, "cmdRoutes")),
+                new TelegramBotClient.BotCommand("contracts", text(l, "cmdContracts")),
                 new TelegramBotClient.BotCommand("help", text(l, "cmdHelp")),
                 new TelegramBotClient.BotCommand("stop", text(l, "cmdStop")));
+    }
+
+    static String formatDurationMinutes(long totalMins, String lang) {
+        String l = normalizeLang(lang);
+        long mins = Math.max(1L, totalMins);
+        long totalHours = mins / 60;
+        long remMins = mins % 60;
+        if (totalHours >= 24) {
+            long days = totalHours / 24;
+            long remHours = totalHours % 24;
+            return text(l, "durDayHour", "d", days, "h", remHours);
+        }
+        if (totalHours > 0) {
+            return remMins > 0
+                    ? text(l, "durHourMin", "h", totalHours, "m", remMins)
+                    : text(l, "durHour", "h", totalHours);
+        }
+        return text(l, "durMin", "m", mins);
+    }
+
+    static String formatRemaining(Instant deadline, Instant now, String lang) {
+        if (deadline == null) {
+            return null;
+        }
+        Duration d = Duration.between(now, deadline);
+        if (d.isZero() || d.isNegative()) {
+            return null;
+        }
+        return formatDurationMinutes(Math.max(1L, d.toMinutes()), lang);
     }
 
     static String formatCoord(long x, long y) {

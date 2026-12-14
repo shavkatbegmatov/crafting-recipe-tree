@@ -9,12 +9,15 @@ import { useContentWidth } from '../hooks/useContentWidth'
 import { useGoBack } from '../hooks/useGoBack'
 import { useAuth } from '../contexts/AuthContext'
 import { useContracts } from '../hooks/useContracts'
+import { useGameStorage } from '../hooks/useGameStorage'
+import { useInventory } from '../hooks/useInventory'
 import MaterialPicker, { type PickedItem } from '../components/items/MaterialPicker'
 import ItemImageIcon from '../components/ui/ItemImageIcon'
 import { formatTime } from '../utils/formatTime'
 import { DEFAULT_CATEGORY_COLOR } from '../utils/constants'
 import { formatQty } from '../utils/decimal'
 import { toCalculatorItems } from '../utils/contracts'
+import { buildStockMap, toMissingCalculatorItems } from '../utils/contractEconomics'
 import type { Contract } from '../api/contracts'
 
 const contractLabel = (c: Contract) => (c.corporation ? `${c.corporation} — ${c.title}` : c.title)
@@ -30,6 +33,9 @@ export default function CalculatorPage() {
   const { data: contracts } = useContracts(!!user)
   const [searchParams, setSearchParams] = useSearchParams()
   const contractParam = Number(searchParams.get('contract')) || null
+  const missingParam = searchParams.get('missing') === '1'
+  const storages = useGameStorage(!!user && missingParam)
+  const inventory = useInventory(!!user && missingParam)
 
   const [selected, setSelected] = useState<PickedItem[]>([])
   /** Kalkulyatorga qoldig'i yuklangan kontrakt (banner uchun). */
@@ -41,17 +47,24 @@ export default function CalculatorPage() {
     setLoadedContract(c)
   }
 
-  // "/calculator?contract=ID" — kontraktlar sahifasidan kelganda qoldiqni bir marta yuklaymiz.
-  const appliedParamRef = useRef<number | null>(null)
+  // "/calculator?contract=ID[&missing=1]" — kontraktlar sahifasidan kelganda qoldiqni bir marta yuklaymiz.
+  const appliedParamRef = useRef<string | null>(null)
   useEffect(() => {
-    if (!contractParam || !contracts || appliedParamRef.current === contractParam) return
-    appliedParamRef.current = contractParam
+    if (!contractParam || !contracts) return
+    const key = `${contractParam}|${missingParam ? 'm' : 'r'}`
+    if (appliedParamRef.current === key) return
+    if (missingParam && (storages.isLoading || inventory.isLoading)) return
     const c = contracts.find((x) => x.id === contractParam)
-    if (c) {
+    if (!c) return
+    appliedParamRef.current = key
+    if (missingParam) {
+      const stock = buildStockMap(storages.data, inventory.data)
+      setSelected(toMissingCalculatorItems(c, stock))
+    } else {
       setSelected(toCalculatorItems(c))
-      setLoadedContract(c)
     }
-  }, [contractParam, contracts])
+    setLoadedContract(c)
+  }, [contractParam, missingParam, contracts, storages.data, storages.isLoading, inventory.data, inventory.isLoading])
 
   const openContracts = contracts?.filter((c) => !c.completed) ?? []
 

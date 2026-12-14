@@ -1,6 +1,7 @@
 package com.crafttree.service.telegram;
 
 import com.crafttree.dto.BotTelemetryDto;
+import com.crafttree.dto.ContractDto;
 import com.crafttree.dto.MarketBaseDto;
 import com.crafttree.entity.CraftItem;
 import com.crafttree.entity.OrderWatch;
@@ -9,6 +10,7 @@ import com.crafttree.entity.User;
 import com.crafttree.repository.OrderWatchRepository;
 import com.crafttree.repository.TelegramLinkRepository;
 import com.crafttree.repository.UserRepository;
+import com.crafttree.service.ContractService;
 import com.crafttree.service.GameBotTrackService;
 import com.crafttree.service.MarketService;
 import com.crafttree.service.OrderStanding;
@@ -35,6 +37,7 @@ import static com.crafttree.service.telegram.TelegramTexts.formatAge;
 import static com.crafttree.service.telegram.TelegramTexts.formatCoord;
 import static com.crafttree.service.telegram.TelegramTexts.formatInt;
 import static com.crafttree.service.telegram.TelegramTexts.formatPrice;
+import static com.crafttree.service.telegram.TelegramTexts.formatRemaining;
 import static com.crafttree.service.telegram.TelegramTexts.hubName;
 import static com.crafttree.service.telegram.TelegramTexts.humanizeCode;
 import static com.crafttree.service.telegram.TelegramTexts.itemName;
@@ -69,6 +72,7 @@ public class TelegramCommandService {
     private final GameBotTrackService botTracks;
     private final OrderWatchRepository orderWatches;
     private final MarketService marketService;
+    private final ContractService contractService;
 
     public void handleUpdate(JsonNode update) {
         handleUpdate(update, Instant.now());
@@ -100,7 +104,8 @@ public class TelegramCommandService {
             return;
         }
 
-        if (!"/bots".equals(cmd) && !"/orders".equals(cmd) && !"/price".equals(cmd) && !"/routes".equals(cmd)) {
+        if (!"/bots".equals(cmd) && !"/orders".equals(cmd) && !"/price".equals(cmd)
+                && !"/routes".equals(cmd) && !"/contracts".equals(cmd)) {
             telegram.reply(chatId, text(lang, "help"));
             return;
         }
@@ -116,6 +121,7 @@ public class TelegramCommandService {
             case "/orders" -> handleOrders(chatId, user, lang);
             case "/price" -> handlePrice(chatId, arg, lang, now);
             case "/routes" -> handleRoutes(chatId, arg, lang, now);
+            case "/contracts" -> handleContracts(chatId, user, lang, now);
             default -> telegram.reply(chatId, text(lang, "help"));
         }
     }
@@ -529,6 +535,92 @@ public class TelegramCommandService {
             html.append("\n").append(text(lang, "routeMore", "n", routes.size() - shown));
         }
         telegram.reply(chatId, withLink(html.toString(), link, linkLabel));
+    }
+
+    // ------------------------------------------------------------------ /contracts
+
+    private void handleContracts(long chatId, User user, String lang, Instant now) {
+        String link = telegram.siteUrl("/contracts");
+        String linkLabel = text(lang, "openContracts");
+        List<ContractDto> open = contractService.list(user, null).stream()
+                .filter(c -> !c.completed())
+                .toList();
+        if (open.isEmpty()) {
+            telegram.reply(chatId, withLink(text(lang, "contractsEmpty"), link, linkLabel));
+            return;
+        }
+        List<ContractDto> active = new ArrayList<>();
+        List<ContractDto> expired = new ArrayList<>();
+        for (ContractDto c : open) {
+            if (c.deadline() != null && !c.deadline().isAfter(now)) {
+                expired.add(c);
+            } else {
+                active.add(c);
+            }
+        }
+        List<ContractDto> ordered = new ArrayList<>(open.size());
+        ordered.addAll(active);
+        ordered.addAll(expired);
+
+        StringBuilder html = new StringBuilder(text(lang, "contractsTitle", "n", ordered.size()));
+        int shown = 0;
+        for (ContractDto c : ordered) {
+            String line = "\n\n" + formatContractLine(c, lang, now);
+            if (shown > 0 && html.length() + line.length() > MAX_BODY_CHARS) {
+                break;
+            }
+            html.append(line);
+            shown++;
+        }
+        if (shown < ordered.size()) {
+            html.append("\n").append(text(lang, "routeMore", "n", ordered.size() - shown));
+        }
+        telegram.reply(chatId, withLink(html.toString(), link, linkLabel));
+    }
+
+    private static String formatContractLine(ContractDto c, String lang, Instant now) {
+        String label = c.corporation() != null && !c.corporation().isBlank()
+                ? c.corporation() + " — " + c.title()
+                : c.title();
+        boolean overdue = c.deadline() != null && !c.deadline().isAfter(now);
+        String icon = overdue ? "⚠️ " : "📌 ";
+
+        double sum = 0.0;
+        int remCount = 0;
+        for (ContractDto.ContractRequirementDto r : c.requirements()) {
+            double req = r.requiredQuantity().doubleValue();
+            double del = r.deliveredQuantity().doubleValue();
+            if (req <= 0.0) {
+                sum += 1.0;
+                continue;
+            }
+            if (del < req) {
+                remCount++;
+            }
+            sum += Math.min(1.0, Math.max(0.0, del / req));
+        }
+        long pct = c.requirements().isEmpty() ? 0L : Math.round((sum / c.requirements().size()) * 100.0);
+
+        String deadlineText;
+        if (c.deadline() == null) {
+            deadlineText = "∞ " + text(lang, "contractsNoDeadline");
+        } else if (overdue) {
+            deadlineText = text(lang, "contractsExpired");
+        } else {
+            String rem = formatRemaining(c.deadline(), now, lang);
+            deadlineText = "⏰ " + (rem != null ? rem : text(lang, "contractsExpired"));
+        }
+
+        StringBuilder sb = new StringBuilder(icon).append("<b>").append(esc(label)).append("</b>");
+        List<String> meta = new ArrayList<>();
+        meta.add(pct + "%");
+        meta.add(text(lang, "contractsRemainingCount", "n", remCount));
+        if (c.reward() != null) {
+            meta.add("🪙 " + formatPrice(c.reward().doubleValue(), lang) + " ₣");
+        }
+        meta.add(esc(deadlineText));
+        sb.append("\n").append(String.join(" · ", meta));
+        return sb.toString();
     }
 
     private static String urlEnc(String s) {

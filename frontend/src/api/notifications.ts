@@ -9,6 +9,7 @@ export type NotificationType =
   | 'ROUTE_ALERT'
   | 'ORDER_UNDERCUT'
   | 'BOT_ALERT'
+  | 'CONTRACT_DEADLINE'
 
 export interface AppNotification {
   id: number

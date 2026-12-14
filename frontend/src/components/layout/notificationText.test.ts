@@ -99,4 +99,15 @@ describe('notificationText', () => {
     expect(notificationText({ ...n, params: null }, i18n.t, 'ru-RU', getField))
       .toBe('Сработало уведомление о боте')
   })
+
+  it('CONTRACT_DEADLINE: nom, qolgan vaqt, bajarilish foizi va buzuq params holati', () => {
+    const n = { ...base, type: 'CONTRACT_DEADLINE' as const, link: '/contracts' }
+    const params = JSON.stringify({
+      contractId: 7, corporation: 'MAREX', title: 'Тормозная секция', stage: '3h', minutesLeft: 165, progressPct: 40, remainingItems: 2,
+    })
+    expect(notificationText({ ...n, params }, i18n.t, 'ru-RU', getField))
+      .toBe('Срок контракта «MAREX — Тормозная секция» — осталось 2 ч 45 мин (выполнено 40%)')
+    expect(notificationText({ ...n, params: null }, i18n.t, 'ru-RU', getField))
+      .toBe('Истекает срок контракта')
+  })
 })

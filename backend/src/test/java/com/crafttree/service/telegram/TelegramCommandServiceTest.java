@@ -1,6 +1,7 @@
 package com.crafttree.service.telegram;
 
 import com.crafttree.dto.BotTelemetryDto;
+import com.crafttree.dto.ContractDto;
 import com.crafttree.dto.MarketBaseDto;
 import com.crafttree.entity.CraftItem;
 import com.crafttree.entity.OrderWatch;
@@ -9,6 +10,7 @@ import com.crafttree.entity.User;
 import com.crafttree.repository.OrderWatchRepository;
 import com.crafttree.repository.TelegramLinkRepository;
 import com.crafttree.repository.UserRepository;
+import com.crafttree.service.ContractService;
 import com.crafttree.service.GameBotTrackService;
 import com.crafttree.service.MarketService;
 import com.crafttree.service.OrderStanding;
@@ -24,7 +26,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -53,6 +57,8 @@ class TelegramCommandServiceTest {
     OrderWatchRepository orderWatches;
     @Mock
     MarketService marketService;
+    @Mock
+    ContractService contractService;
     @InjectMocks
     TelegramCommandService commands;
 
@@ -267,5 +273,35 @@ class TelegramCommandServiceTest {
                 .contains("Eng foydali yo'llar (barcha hablar)")
                 .contains("Sirkon: Dia → Old — <b>+750,00 ₣</b> (50,00 kg)")
                 .contains("https://erz-online.uz/trade");
+    }
+
+    @Test
+    @DisplayName("/contracts — bo'sh holat, faol va muddati o'tgan kontraktlar")
+    void contractsList() throws Exception {
+        stubLinked("ru");
+        ContractDto done = new ContractDto(1L, "X", "Готовый", null, null, new BigDecimal("100"),
+                NOW.plusSeconds(3600), null, true, LocalDateTime.now(), LocalDateTime.now(),
+                List.of(new ContractDto.ContractRequirementDto(5L, new BigDecimal("10"), new BigDecimal("10"))));
+        ContractDto active = new ContractDto(2L, "<MAREX>", "Секция", null, null, new BigDecimal("5000"),
+                NOW.plusSeconds(4 * 3600), null, false, LocalDateTime.now(), LocalDateTime.now(),
+                List.of(new ContractDto.ContractRequirementDto(5L, new BigDecimal("10"), new BigDecimal("5"))));
+        ContractDto expired = new ContractDto(3L, null, "Старый", null, null, null,
+                NOW.minusSeconds(3600), null, false, LocalDateTime.now(), LocalDateTime.now(),
+                List.of(new ContractDto.ContractRequirementDto(6L, new BigDecimal("2"), BigDecimal.ZERO)));
+        when(contractService.list(user, null)).thenReturn(List.of(done, active, expired));
+
+        commands.handleUpdate(update("/contracts", "private"), NOW);
+
+        String reply = captureReply();
+        assertThat(reply)
+                .contains("Контракты (2)")
+                .doesNotContain("Готовый")
+                .contains("📌 <b>&lt;MAREX&gt; — Секция</b>")
+                .contains("50% · осталось поз.: 1 · 🪙 5")
+                .contains("⏰ 4 ч")
+                .contains("⚠️ <b>Старый</b>")
+                .contains("просрочен")
+                .contains("https://erz-online.uz/contracts");
+        assertThat(reply.indexOf("📌")).isLessThan(reply.indexOf("⚠️"));
     }
 }

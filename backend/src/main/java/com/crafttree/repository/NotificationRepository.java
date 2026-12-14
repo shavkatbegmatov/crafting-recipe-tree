@@ -23,4 +23,11 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     @Modifying
     @Query("UPDATE Notification n SET n.read = true WHERE n.recipient = :recipient AND n.read = false")
     int markAllRead(@Param("recipient") User recipient);
+
+    /** Shu foydalanuvchiga berilgan tur va params ichidagi kalit bilan xabar yuborilganmi. */
+    @Query("SELECT count(n) > 0 FROM Notification n WHERE n.recipient.id = :userId "
+            + "AND n.type = :type AND n.params LIKE :pattern")
+    boolean existsByRecipientAndTypeAndParamsLike(@Param("userId") Long userId,
+                                                  @Param("type") String type,
+                                                  @Param("pattern") String pattern);
 }

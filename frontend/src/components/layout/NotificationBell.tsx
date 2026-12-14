@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { motion } from 'framer-motion'
-import { Bell, BellRing, Bot, ShieldQuestion, ShieldCheck, XCircle, Check, AtSign, TrendingUp, TrendingDown } from 'lucide-react'
+import { AlarmClock, Bell, BellRing, Bot, ShieldQuestion, ShieldCheck, XCircle, Check, AtSign, TrendingUp, TrendingDown } from 'lucide-react'
 import type { TFunction } from 'i18next'
 import {
   useNotifications,
@@ -14,6 +14,7 @@ import {
 } from '../../hooks/useNotifications'
 import type { AppNotification, NotificationType } from '../../api/notifications'
 import { parseBotAlertParams } from '../../api/botWatch'
+import { parseContractDeadlineParams } from '../../api/contracts'
 import { parsePriceAlertParams } from '../../api/priceAlerts'
 import { parseRouteAlertParams } from '../../api/routeAlerts'
 import { parseOrderUndercutParams } from '../../api/orderWatch'
@@ -30,6 +31,7 @@ const ICONS: Record<NotificationType, { Icon: typeof Bell; cls: string }> = {
   ROUTE_ALERT: { Icon: TrendingUp, cls: 'text-green-400' },
   ORDER_UNDERCUT: { Icon: TrendingDown, cls: 'text-amber-400' },
   BOT_ALERT: { Icon: Bot, cls: 'text-amber-400' },
+  CONTRACT_DEADLINE: { Icon: AlarmClock, cls: 'text-amber-400' },
 }
 
 /**
@@ -97,6 +99,20 @@ export function notificationText(
       })
     }
     return t('notification.type.BOT_ALERT_ENERGY', { bot, coords })
+  }
+  if (n.type === 'CONTRACT_DEADLINE') {
+    const p = parseContractDeadlineParams(n.params)
+    if (!p) return t('notification.contractDeadlineGeneric')
+    const title = p.corporation ? `${p.corporation} — ${p.title}` : p.title
+    const mins = Math.max(1, Math.round(p.minutesLeft))
+    const hours = Math.floor(mins / 60)
+    const remMins = mins % 60
+    const timeLeft = hours > 0
+      ? remMins > 0
+        ? t('contracts.timeShortHoursMin', { hours, minutes: remMins })
+        : t('contracts.timeShortHours', { hours })
+      : t('contracts.timeShortMinutes', { minutes: mins })
+    return t('notification.type.CONTRACT_DEADLINE', { title, timeLeft, progress: p.progressPct })
   }
   return t(`notification.type.${n.type}`, { actor: n.actorUsername ?? '' })
 }
