@@ -390,7 +390,7 @@ class Pusher(threading.Thread):
 
     def run(self):
         db = market_db.connect(self.db_path)
-        delay = 60.0
+        delay = 30.0
         self.wake.set()  # ishga tushganda yig'ilib qolganlarini yuborish
         while not self.stopped:
             self.wake.wait(timeout=delay)
@@ -413,7 +413,7 @@ class Pusher(threading.Thread):
                     print(f"    botlar yo'li saytga yuborildi: {points} nuqta")
                 # Oxirida: tasdiq har ~30 s da keladi, qolganlarini to'sib qo'ymasin
                 sync_seen(db, self.cfg)
-                delay = 60.0
+                delay = 30.0
             except AuthError as e:
                 print(f'    [sayt] token qabul qilinmadi ({e}). Yuborish to\'xtatildi — '
                       f'tokenni yangilang: python recorder.py site-config')
@@ -426,17 +426,18 @@ class Pusher(threading.Thread):
 # --- botlar joyi real vaqtda ------------------------------------------------
 
 LIVE_PATH = '/api/market/map/bots/live'
-LIVE_INTERVAL = 2.0       # joy o'zgargan bo'lsa — shuncha soniyada bir yuboriladi
+LIVE_INTERVAL = 1.0       # joy o'zgargan bo'lsa — shuncha soniyada bir yuboriladi
 LIVE_KEEPALIVE = 20.0     # turgan bot ham shuncha soniyada bir (sayt uni "jonli" deb bilsin)
 LIVE_MAX_AGE = 60.0       # bundan eski kuzatuv yuborilmaydi (o'yin yopilgan / trafik to'xtagan)
 _LIVE_TIMEOUT = 5
 _LIVE_MAX_DELAY = 60.0
+_LIVE_MAX_PENDING = 200
 
 
 class LivePusher(threading.Thread):
-    """Botlarning hozirgi joyini saytga yuboradi — xaritada bot real vaqtda yuradi.
+    """Botlarning hozirgi joyini va oradagi burilish nuqtalarini saytga yuboradi — xaritada bot real vaqtda yuradi.
 
-    Asosiy oqim (`update`) faqat oxirgi joyni xotiraga yozadi, tarmoqni kutmaydi. Bu oqim har
+    Asosiy oqim (`update`, `add_points`) faqat xotiraga yozadi, tarmoqni kutmaydi. Bu oqim har
     `LIVE_INTERVAL` da o'zgarganlarini bitta kichik so'rovda yuboradi. Sayt ishlamasa (yoki eski
     versiyasida endpoint yo'q — 404) kutish `_LIVE_MAX_DELAY` gacha uzayadi; log faqat holat
     o'zgarganda yoziladi.
@@ -449,7 +450,26 @@ class LivePusher(threading.Thread):
         self._lock = threading.Lock()
         self._latest: dict[str, tuple[float, int, int, str | None]] = {}   # bot -> (unix, x, y, nom)
         self._sent: dict[str, tuple[float, int, int]] = {}                 # bot -> (yuborilgan payt, x, y)
+        self._pending: dict[str, list[list[int]]] = {}                     # bot -> [[unix_ms, x, y, seg], ...]
+        self._sending: dict[str, int] = {}                                 # bot -> yuborilayotgan _pending max t_ms
         self._failing = False
+
+    def add_points(self, points: list[tuple[str, float, int, int, int]]) -> None:
+        if not points:
+            return
+        with self._lock:
+            for bot_id, unix, x, y, seg in points:
+                t_ms = int(round(unix * 1000))
+                buf = self._pending.setdefault(bot_id, [])
+                if buf:
+                    last = buf[-1]
+                    if t_ms <= last[0] and last[1] == x and last[2] == y and (seg == 0 or last[3] == 1):
+                        continue
+                    if t_ms <= last[0]:
+                        t_ms = last[0] + 1
+                buf.append([t_ms, x, y, seg])
+                if len(buf) > _LIVE_MAX_PENDING:
+                    del buf[:-_LIVE_MAX_PENDING]
 
     def update(self, bot_id: str, ts: float, x: int, y: int, name: str | None = None) -> None:
         with self._lock:
@@ -458,22 +478,45 @@ class LivePusher(threading.Thread):
                 self._latest[bot_id] = (ts, x, y, name or (cur[3] if cur else None))
 
     def due(self, now: float) -> list[dict]:
-        """Yuboriladiganlar: joyi o'zgargan yoki `LIVE_KEEPALIVE` dan beri yuborilmagan botlar."""
+        """Yuboriladiganlar: joyi/yo'li yangilangan yoki `LIVE_KEEPALIVE` dan beri yuborilmagan botlar."""
         with self._lock:
             latest = list(self._latest.items())
+            pending = {b: list(pts) for b, pts in self._pending.items() if pts}
+            sent_map = dict(self._sent)
         out = []
         for bot, (ts, x, y, name) in latest:
             if now - ts > LIVE_MAX_AGE:
                 continue
-            sent = self._sent.get(bot)
-            if sent and (sent[1], sent[2]) == (x, y) and now - sent[0] < LIVE_KEEPALIVE:
+            pts = pending.get(bot) or []
+            sent = sent_map.get(bot)
+            if not pts and sent and (sent[1], sent[2]) == (x, y) and now - sent[0] < LIVE_KEEPALIVE:
                 continue
-            out.append({'id': bot, 'name': name, 't': int(round(ts * 1000)), 'x': x, 'y': y})
+            out_pts = list(pts)
+            t_ms = int(round(ts * 1000))
+            if not out_pts or (out_pts[-1][1], out_pts[-1][2]) != (x, y):
+                p_ms = max(t_ms, out_pts[-1][0] + 1) if out_pts else t_ms
+                out_pts.append([p_ms, x, y, 0])
+            msg_t = max(t_ms, out_pts[-1][0])
+            with self._lock:
+                self._sending[bot] = pts[-1][0] if pts else 0
+            out.append({'id': bot, 'name': name, 't': msg_t, 'x': x, 'y': y, 'points': out_pts})
         return out
 
     def mark_sent(self, bots: list[dict], now: float) -> None:
-        for b in bots:
-            self._sent[b['id']] = (now, b['x'], b['y'])
+        with self._lock:
+            for b in bots:
+                bid = b['id']
+                self._sent[bid] = (now, b['x'], b['y'])
+                pts = b.get('points')
+                sent_max_t = pts[-1][0] if pts else b['t']
+                cutoff = self._sending.pop(bid, sent_max_t)
+                buf = self._pending.get(bid)
+                if buf:
+                    rest = [p for p in buf if p[0] > cutoff]
+                    if rest:
+                        self._pending[bid] = rest
+                    else:
+                        del self._pending[bid]
 
     def run(self):
         delay = LIVE_INTERVAL

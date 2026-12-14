@@ -139,4 +139,32 @@ class GameBotLiveServiceTest {
         assertThat(v.validate(req(new Bot(botId, "B", null, 1, 2)))).isNotEmpty();
         assertThat(v.validate(new MapBotsLiveRequest(List.of()))).isNotEmpty();
     }
+
+    @Test
+    @DisplayName("jonli burilish nuqtalari WebSocket'ga uzatiladi, recentTrail'da saqlanadi, xato nuqta rad etiladi")
+    void ingestForwardsAndBuffersTrailPoints() {
+        ownedBy(1L);
+        List<long[]> batch1 = List.of(
+                new long[]{now - 2000, 10, 10, 1},
+                new long[]{now - 1500, 20, 10, 0});
+        List<long[]> batch2 = List.of(
+                new long[]{now - 1000, 20, 20, 0});
+
+        service.ingest(owner, req(new Bot(botId, "Bot 2", now - 1500, 20, 10, batch1)));
+        service.ingest(owner, req(new Bot(botId, null, now - 1000, 20, 20, batch2)));
+
+        ArgumentCaptor<MapBotsLiveDto> sent = ArgumentCaptor.forClass(MapBotsLiveDto.class);
+        verify(messaging, times(2)).convertAndSendToUser(eq("owner"), eq(GameBotLiveService.USER_QUEUE), sent.capture());
+        assertThat(sent.getAllValues().get(0).bots().get(0).points()).hasSize(2);
+        assertThat(sent.getAllValues().get(1).bots().get(0).points()).hasSize(1);
+
+        List<long[]> recent = service.recentTrail(1L, botId, now - 60_000);
+        assertThat(recent).hasSize(3);
+        assertThat(recent.get(1)).containsExactly(now - 1500, 20, 10, 0);
+        assertThat(recent.get(2)).containsExactly(now - 1000, 20, 20, 0);
+
+        assertThatThrownBy(() -> service.ingest(owner, req(
+                new Bot(botId, "B", now, 1, 2, List.<long[]>of(new long[]{now, -1, 2, 0})))))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
 }

@@ -9,7 +9,9 @@ import {
   BACKGROUND, CHUNK, cellKey, codesMask, isExplored, knownCell, overviewColor, paintChunk, rgbCss,
 } from '../../utils/mapCells'
 import type { MapMode } from '../../utils/mapCells'
-import { botHeading, formatCoord, isBotLive, trackAlpha, trackSegments } from '../../utils/mapBots'
+import {
+  botHeading, buildAnimPath, formatCoord, isBotLive, polylineAt, trackAlpha, trackSegments,
+} from '../../utils/mapBots'
 import { intlLocale, relativeTime } from '../../utils/market'
 import {
   DETAIL_SCALE, TILE, fitBounds, fitView, occupiedTiles, scaleBar, screenToWorld, visibleTiles, zoomAt,
@@ -75,8 +77,8 @@ const BOT_RADIUS = 6.5
 const SPAN = TILE * CHUNK
 const BUTTON_ZOOM = 1.6
 const TILE_CACHE = 64
-/** Bot yangi joyga shuncha vaqtda silliq o'tadi (recorder ~2 s da yuboradi — harakat uzilmaydi). */
-const ANIM_MS = 2000
+/** Bot yangi joyga shuncha vaqtda silliq o'tadi (recorder ~1 s da yuboradi — harakat uzilmaydi). */
+const ANIM_MS = 1000
 /** Bundan uzoq sakrash animatsiyasiz (teleport, boshqa yo'ldosh). */
 const TELEPORT_CELLS = 120
 /** Jonli qatlam kadri: ~30 kadr/s yetarli. */
@@ -88,14 +90,15 @@ const MINI_W = 176
 const MINI_H = 116
 
 interface Anim {
-  from: [number, number]
+  path: [number, number][]
   to: [number, number]
+  cutTime: number | null
   start: number
 }
 
-function animPos(a: Anim, now: number): [number, number] {
-  const k = Math.min(1, Math.max(0, (now - a.start) / ANIM_MS))
-  return [a.from[0] + (a.to[0] - a.from[0]) * k, a.from[1] + (a.to[1] - a.from[1]) * k]
+function animState(a: Anim, now: number): { pos: [number, number]; drawn: [number, number][]; heading: number | null } {
+  const k = a.start === 0 ? 1 : Math.min(1, Math.max(0, (now - a.start) / ANIM_MS))
+  return polylineAt(a.path, k)
 }
 
 /** Yulduzli fon: bir marta chiziladigan takrorlanuvchi naqsh (chunk yo'q joylarda ko'rinadi). */
@@ -212,7 +215,7 @@ export default function GameMapCanvas({
     return () => el.removeEventListener('wheel', onWheel)
   }, [])
 
-  // Bot yangi joyga sakramasdan, silliq o'tadi (tarix rejimida — darhol)
+  // Bot yangi joyga sakramasdan, burilish nuqtalari bo'ylab silliq o'tadi (tarix rejimida — darhol)
   useEffect(() => {
     const now = performance.now()
     const seen = new Set<string>()
@@ -222,13 +225,18 @@ export default function GameMapCanvas({
       const to: [number, number] = [b.pos[0], b.pos[1]]
       const a = anims.current.get(b.id)
       if (!a || history) {
-        anims.current.set(b.id, { from: to, to, start: 0 })
+        anims.current.set(b.id, { path: [to], to, cutTime: null, start: 0 })
         continue
       }
       if (a.to[0] === to[0] && a.to[1] === to[1]) continue
-      const cur = animPos(a, now)
+      const cur = animState(a, now).pos
       const far = Math.max(Math.abs(cur[0] - to[0]), Math.abs(cur[1] - to[1])) > TELEPORT_CELLS
-      anims.current.set(b.id, { from: far ? to : cur, to, start: now })
+      if (far) {
+        anims.current.set(b.id, { path: [to], to, cutTime: null, start: 0 })
+        continue
+      }
+      const { path, cutTime } = buildAnimPath(a.to, cur, b.points, to)
+      anims.current.set(b.id, { path, to, cutTime, start: now })
     }
     for (const id of [...anims.current.keys()]) if (!seen.has(id)) anims.current.delete(id)
   }, [bots, history])
@@ -272,13 +280,20 @@ export default function GameMapCanvas({
   const hlKey = [...highlight].sort((a, b) => a - b).join(',')
 
   /**
-   * Jonli bot yo'lining oxirgi nuqtasi (bot hozir boradigan joy) pastki qatlamda chizilmaydi —
-   * uni ustki qatlam bot belgisi bilan birga silliq "cho'zadi".
+   * Jonli bot yo'lining oxirgi qismi (bot hozir yurib o'tayotgan burilishlar) pastki qatlamda
+   * chizilmaydi — uni ustki qatlam bot belgisi bilan birga burilishlar bo'ylab silliq "cho'zadi".
    */
   const trimLive = (b: CanvasBot, now: number): BotTrackPoint[] => {
     const last = b.points[b.points.length - 1]
     if (history || !b.pos || !last || last[1] !== b.pos[0] || last[2] !== b.pos[1]) return b.points
     if (!isBotLive(b.lastSeenAt, now) || last[3] === 1) return b.points
+    const a = anims.current.get(b.id)
+    if (a && a.cutTime != null && a.to[0] === b.pos[0] && a.to[1] === b.pos[1]) {
+      for (let i = b.points.length - 2; i >= Math.max(0, b.points.length - 64); i--) {
+        if (b.points[i + 1][3] === 1) break
+        if (b.points[i][0] === a.cutTime) return b.points.slice(0, i + 1)
+      }
+    }
     return b.points.slice(0, -1)
   }
 
@@ -471,42 +486,45 @@ export default function GameMapCanvas({
       for (const b of bots) {
         if (!b.pos) continue
         const a = anims.current.get(b.id)
-        const [wx, wy] = a ? animPos(a, tNow) : b.pos
-        if (a && tNow - a.start < ANIM_MS) busy = true
+        const state = a ? animState(a, tNow) : { pos: b.pos, drawn: [b.pos], heading: null }
+        const [wx, wy] = state.pos
+        if (a && a.start > 0 && tNow - a.start < ANIM_MS) busy = true
         const x = px(wx)
         const y = py(wy)
         const live = !history && isBotLive(b.lastSeenAt, wall)
 
-        // yo'lning jonli uchi: oxirgi chizilgan nuqtadan bot belgisigacha
+        // yo'lning jonli uchi: oxirgi chizilgan nuqtadan burilishlar orqali bot belgisigacha
         const trimmed = trimLive(b, wall)
         if (trimmed !== b.points && trimmed.length > 0) {
           const p = trimmed[trimmed.length - 1]
+          const path = new Path2D()
+          path.moveTo(px(p[1]), py(p[2]))
+          for (const pt of state.drawn) path.lineTo(px(pt[0]), py(pt[1]))
+          if (state.drawn.length === 0) path.lineTo(x, y)
+          ctx.lineJoin = 'round'
           ctx.lineCap = 'round'
           ctx.strokeStyle = 'rgba(0,0,0,0.75)'
           ctx.lineWidth = lw + 2
-          ctx.beginPath()
-          ctx.moveTo(px(p[1]), py(p[2]))
-          ctx.lineTo(x, y)
-          ctx.stroke()
+          ctx.stroke(path)
           ctx.strokeStyle = b.color
           ctx.lineWidth = lw
-          ctx.stroke()
+          ctx.stroke(path)
         }
 
         if (x < -160 || y < -30 || x > size.w + 30 || y > size.h + 30) continue
         if (live) busy = true
-        drawBot(ctx, x, y, b, botHeading(b.points, b.pos), live, b.id === follow, pulse)
+        drawBot(ctx, x, y, b, state.heading ?? botHeading(b.points, b.pos), live, b.id === follow, pulse)
       }
 
       // Kuzatish: xarita bot bilan birga suriladi
       if (follow) {
         const a = anims.current.get(follow)
         if (a) {
-          const [fx, fy] = animPos(a, tNow)
+          const [fx, fy] = animState(a, tNow).pos
           if (Math.abs(fx + 0.5 - view.x) * s > 0.5 || Math.abs(fy + 0.5 - view.y) * s > 0.5) {
             setView((v) => (v ? { ...v, x: fx + 0.5, y: fy + 0.5 } : v))
           }
-          if (tNow - a.start < ANIM_MS) busy = true
+          if (a.start > 0 && tNow - a.start < ANIM_MS) busy = true
         }
       }
       return busy

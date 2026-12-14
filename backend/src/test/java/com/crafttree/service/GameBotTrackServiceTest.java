@@ -16,6 +16,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.RowMapper;
 
 import java.sql.ResultSet;
@@ -192,5 +193,62 @@ class GameBotTrackServiceTest {
         for (int i = 1; i < out.size(); i++) {
             assertThat(out.get(i)[0]).isGreaterThan(out.get(i - 1)[0]);
         }
+    }
+
+    @Test
+    @DisplayName("geometrik siyraklashtirish: 90° burchak va 180° burilish saqlanadi, to'g'ri chiziqdagilar tushadi")
+    void thinPreservesCornersAndTurnarounds() {
+        List<long[]> pts = List.of(
+                new long[]{1, 0, 0, 1},
+                new long[]{2, 5, 0, 0},       // to'g'ri chiziq ustida (og'ish 0)
+                new long[]{3, 10, 0, 0},      // 90° burchak
+                new long[]{4, 10, 10, 0},     // 180° burilish
+                new long[]{5, 10, 5, 0},      // oraliq nuqta
+                new long[]{6, 10, 0, 0}       // oxirgi nuqta
+        );
+        List<long[]> out = GameBotTrackService.thin(pts, 4);
+        assertThat(out).containsExactly(pts.get(0), pts.get(2), pts.get(3), pts.get(5));
+    }
+
+    @Test
+    @DisplayName("ro'yxat: bazadagi yo'lga jonli bufferdagi nuqtalar ulanadi, sakrashda yangi bo'lak")
+    @SuppressWarnings("unchecked")
+    void listMergesLiveRecentTrail() throws Exception {
+        Instant dbSeen = Instant.ofEpochMilli(now - 5_000);
+        doAnswer(inv -> {
+            RowCallbackHandler rch = inv.getArgument(1);
+            ResultSet rs = mock(ResultSet.class);
+            when(rs.getObject(1, UUID.class)).thenReturn(botId);
+            when(rs.getTimestamp(2)).thenReturn(Timestamp.from(Instant.ofEpochMilli(now - 5_000)));
+            when(rs.getInt(3)).thenReturn(10);
+            when(rs.getInt(4)).thenReturn(10);
+            when(rs.getBoolean(5)).thenReturn(true);
+            rch.processRow(rs);
+            return null;
+        }).when(jdbc).query(startsWith("SELECT p.bot_id"), any(RowCallbackHandler.class), eq(1L), any());
+
+        when(liveService.latest(1L)).thenReturn(Map.of(
+                botId, new MapBotsLiveDto.Bot(botId, "Bot 2", now - 2_000, 500, 10)));
+        when(liveService.recentTrail(eq(1L), eq(botId), anyLong())).thenReturn(List.of(
+                new long[]{now - 5_000, 10, 10, 0}, // bazada bor — takrorlanmaydi
+                new long[]{now - 4_000, 20, 10, 0}, // davomi
+                new long[]{now - 2_000, 500, 10, 0} // sakrash — seg=1 bo'lishi kerak
+        ));
+        when(jdbc.query(startsWith("SELECT id, name"), any(RowMapper.class), eq(1L))).thenAnswer(inv -> {
+            RowMapper<MapBotsDto.Bot> mapper = inv.getArgument(1);
+            ResultSet rs = mock(ResultSet.class);
+            when(rs.getObject(1, UUID.class)).thenReturn(botId);
+            when(rs.getString(2)).thenReturn("Bot 2");
+            when(rs.getTimestamp(3)).thenReturn(Timestamp.from(dbSeen));
+            when(rs.getObject(4)).thenReturn(10);
+            when(rs.getObject(5)).thenReturn(10);
+            return List.of(mapper.mapRow(rs, 0));
+        });
+
+        List<long[]> pts = service.list(uploader, 24).bots().get(0).points();
+        assertThat(pts).hasSize(3);
+        assertThat(pts.get(0)).containsExactly(now - 5_000, 10, 10, 1);
+        assertThat(pts.get(1)).containsExactly(now - 4_000, 20, 10, 0);
+        assertThat(pts.get(2)).containsExactly(now - 2_000, 500, 10, 1);
     }
 }

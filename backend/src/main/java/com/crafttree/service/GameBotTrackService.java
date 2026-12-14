@@ -15,10 +15,12 @@ import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.PriorityQueue;
 import java.util.Set;
 import java.util.UUID;
 
@@ -38,10 +40,13 @@ public class GameBotTrackService {
 
     static final Duration RETENTION = Duration.ofDays(30);
     static final int MAX_HOURS = 720;
-    /** Bitta bot uchun javobdagi nuqtalar chegarasi — ko'p bo'lsa siyraklashtiriladi. */
-    static final int MAX_RESPONSE_POINTS = 20_000;
+    /** Bitta bot uchun javobdagi nuqtalar chegarasi — ko'p bo'lsa geometriyaga ko'ra siyraklashtiriladi. */
+    static final int MAX_RESPONSE_POINTS = 40_000;
     /** Dunyo hujayrasi koordinatasi chegarasi (chunk koordinatasi u16). */
     static final long MAX_CELL = 65_536L * CHUNK_SIZE - 1;
+    static final double MAX_SPEED = 35.0;
+    static final double JUMP_SLACK = 30.0;
+    static final long GAP_MS = 60_000L;
 
     private final JdbcTemplate jdbc;
     private final GameBotLiveService liveService;
@@ -125,6 +130,7 @@ public class GameBotTrackService {
             throw new IllegalArgumentException("hours must be 1.." + MAX_HOURS);
         }
         Instant from = Instant.now().minus(Duration.ofHours(hours));
+        long fromMs = from.toEpochMilli();
         Map<UUID, List<long[]>> points = new LinkedHashMap<>();
         jdbc.query("""
                         SELECT p.bot_id, p.t, p.x, p.y, p.seg_start FROM game_bot_track_points p
@@ -158,8 +164,10 @@ public class GameBotTrackService {
                             name = now.name();
                         }
                     }
-                    return new MapBotsDto.Bot(id, name, seenAt, x, y,
-                            thin(points.getOrDefault(id, List.of()), MAX_RESPONSE_POINTS));
+                    List<long[]> merged = mergeLiveTrail(
+                            points.getOrDefault(id, List.of()),
+                            liveService.recentTrail(user.getId(), id, fromMs));
+                    return new MapBotsDto.Bot(id, name, seenAt, x, y, thin(merged, MAX_RESPONSE_POINTS));
                 },
                 user.getId());
         return new MapBotsDto(from, bots);
@@ -191,21 +199,107 @@ public class GameBotTrackService {
         return best;
     }
 
+    static List<long[]> mergeLiveTrail(List<long[]> dbPoints, List<long[]> livePoints) {
+        if (livePoints == null || livePoints.isEmpty()) {
+            return dbPoints;
+        }
+        long lastDbT = dbPoints.isEmpty() ? Long.MIN_VALUE : dbPoints.get(dbPoints.size() - 1)[0];
+        List<long[]> tail = new ArrayList<>();
+        for (long[] p : livePoints) {
+            if (p[0] > lastDbT) {
+                tail.add(p);
+            }
+        }
+        if (tail.isEmpty()) {
+            return dbPoints;
+        }
+        List<long[]> merged = new ArrayList<>(dbPoints.size() + tail.size());
+        merged.addAll(dbPoints);
+        for (long[] p : tail) {
+            boolean segStart = p[3] == 1 || merged.isEmpty() || isJump(merged.get(merged.size() - 1), p);
+            merged.add(new long[]{p[0], p[1], p[2], segStart ? 1 : 0});
+        }
+        return merged;
+    }
+
+    private static boolean isJump(long[] a, long[] b) {
+        long dtMs = b[0] - a[0];
+        if (dtMs > GAP_MS) {
+            return true;
+        }
+        double dt = Math.max(0.0, dtMs / 1000.0);
+        long dist = Math.max(Math.abs(b[1] - a[1]), Math.abs(b[2] - a[2]));
+        return dist > MAX_SPEED * dt + JUMP_SLACK;
+    }
+
+    private record ThinNode(double err, int idx) {
+    }
+
+    private static double pointToSegmentDist(long[] p, long[] a, long[] b) {
+        double dx = (double) b[1] - a[1];
+        double dy = (double) b[2] - a[2];
+        double lenSq = dx * dx + dy * dy;
+        double k = lenSq == 0.0 ? 0.0
+                : Math.max(0.0, Math.min(1.0, (((double) p[1] - a[1]) * dx + ((double) p[2] - a[2]) * dy) / lenSq));
+        return Math.hypot((double) p[1] - (a[1] + k * dx), (double) p[2] - (a[2] + k * dy));
+    }
+
     /**
-     * Nuqtalar {@code max} dan ko'p bo'lsa — har k-chisi qoladi; bo'laklarning boshi va oxiri hamda
-     * eng oxirgi nuqta (bot hozirgi joyi) har doim saqlanadi.
+     * Nuqtalar {@code max} dan ko'p bo'lsa — eng kichik geometrik og'ishli oraliq nuqtalardan
+     * boshlab olib tashlanadi (Visvalingam-Whyatt / masofa usuli); burilish burchaklari saqlanadi,
+     * bo'laklarning boshi va oxiri hamda eng oxirgi nuqta har doim qoladi.
      */
     static List<long[]> thin(List<long[]> points, int max) {
         int n = points.size();
         if (n <= max) {
             return points;
         }
-        int k = (n + max - 1) / max;
-        List<long[]> out = new ArrayList<>(max * 2);
+        int[] prev = new int[n];
+        int[] next = new int[n];
+        boolean[] removed = new boolean[n];
+        double[] err = new double[n];
+        PriorityQueue<ThinNode> pq = new PriorityQueue<>(
+                Comparator.comparingDouble(ThinNode::err).thenComparingInt(ThinNode::idx));
+
         for (int i = 0; i < n; i++) {
-            boolean segStart = points.get(i)[3] == 1;
-            boolean segEnd = i + 1 < n && points.get(i + 1)[3] == 1;
-            if (i % k == 0 || segStart || segEnd || i == n - 1) {
+            boolean segStart = i == 0 || points.get(i)[3] == 1;
+            boolean segEnd = i == n - 1 || points.get(i + 1)[3] == 1;
+            prev[i] = segStart ? -1 : i - 1;
+            next[i] = segEnd ? -1 : i + 1;
+        }
+        for (int i = 0; i < n; i++) {
+            if (prev[i] != -1 && next[i] != -1) {
+                err[i] = pointToSegmentDist(points.get(i), points.get(prev[i]), points.get(next[i]));
+                pq.add(new ThinNode(err[i], i));
+            }
+        }
+
+        int remaining = n;
+        while (remaining > max && !pq.isEmpty()) {
+            ThinNode node = pq.poll();
+            int i = node.idx();
+            if (removed[i] || Double.compare(node.err(), err[i]) != 0) {
+                continue;
+            }
+            removed[i] = true;
+            remaining--;
+            int a = prev[i];
+            int b = next[i];
+            next[a] = b;
+            prev[b] = a;
+            if (prev[a] != -1 && next[a] != -1) {
+                err[a] = pointToSegmentDist(points.get(a), points.get(prev[a]), points.get(next[a]));
+                pq.add(new ThinNode(err[a], a));
+            }
+            if (prev[b] != -1 && next[b] != -1) {
+                err[b] = pointToSegmentDist(points.get(b), points.get(prev[b]), points.get(next[b]));
+                pq.add(new ThinNode(err[b], b));
+            }
+        }
+
+        List<long[]> out = new ArrayList<>(remaining);
+        for (int i = 0; i < n; i++) {
+            if (!removed[i]) {
                 out.add(points.get(i));
             }
         }
