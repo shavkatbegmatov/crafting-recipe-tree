@@ -62,6 +62,15 @@ interface Props {
   follow?: string | null
   /** Foydalanuvchi xaritani o'zi surdi — kuzatish to'xtaydi. */
   onFollowCancel?: () => void
+  /** Tanlangan boy kon nishoni (xochcha va botdan punktir chiziq). */
+  target?: MapTarget | null
+}
+
+export interface MapTarget {
+  pos: [number, number]
+  from?: [number, number] | null
+  label: string
+  color: string
 }
 
 export interface AreaLabel {
@@ -151,6 +160,7 @@ function pill(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h:
 export default function GameMapCanvas({
   overview, mode, highlight, initialView, home, focus, onViewChange, bots = NO_BOTS, trackFrom = 0,
   areaLabels = NO_LABELS, tileAt, trackTo, historyBadge, statusBadge, follow = null, onFollowCancel,
+  target = null,
 }: Props) {
   const { t, i18n } = useTranslation()
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -518,6 +528,11 @@ export default function GameMapCanvas({
         drawBot(ctx, x, y, b, state.heading ?? botHeading(b.points, b.pos), live, b.id === follow, pulse)
       }
 
+      if (target) {
+        busy = true
+        drawTarget(ctx, px, py, target, pulse, size.w, size.h)
+      }
+
       // Kuzatish: xarita bot bilan birga suriladi
       if (follow) {
         const a = anims.current.get(follow)
@@ -546,7 +561,7 @@ export default function GameMapCanvas({
       if (raf) cancelAnimationFrame(raf)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, size, bots, hover, follow, history])
+  }, [view, size, bots, hover, follow, history, target])
 
   const local = (e: ReactPointerEvent) => {
     const r = liveRef.current!.getBoundingClientRect()
@@ -838,6 +853,115 @@ function drawBot(
   }
   ctx.fillStyle = live ? '#ffffff' : 'rgba(255,255,255,0.7)'
   ctx.fillText(pillLabel, lx + pad, y + 0.5)
+}
+
+/** Tanlangan kon nishoni: botdan punktir chiziq, pulsatsiyalanuvchi halqa, xochcha va yorliq. */
+function drawTarget(
+  ctx: CanvasRenderingContext2D,
+  px: (wx: number) => number,
+  py: (wy: number) => number,
+  target: MapTarget,
+  pulse: number,
+  w: number,
+  h: number,
+) {
+  const tx = px(target.pos[0])
+  const ty = py(target.pos[1])
+
+  if (target.from) {
+    const fx = px(target.from[0])
+    const fy = py(target.from[1])
+    ctx.save()
+    ctx.setLineDash([6, 4])
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.moveTo(fx, fy)
+    ctx.lineTo(tx, ty)
+    ctx.lineWidth = 3.5
+    ctx.strokeStyle = 'rgba(11,11,16,0.8)'
+    ctx.stroke()
+    ctx.lineWidth = 1.75
+    ctx.strokeStyle = target.color
+    ctx.stroke()
+    ctx.setLineDash([])
+
+    if (Math.hypot(tx - fx, ty - fy) > 90) {
+      const mx = (fx + tx) / 2
+      const my = (fy + ty) / 2
+      if (mx >= -40 && mx <= w + 40 && my >= -20 && my <= h + 20) {
+        const distLabel = `${Math.round(Math.hypot(target.pos[0] - target.from[0], target.pos[1] - target.from[1]))}`
+        ctx.font = '600 10px ui-monospace, monospace'
+        ctx.textBaseline = 'middle'
+        const tw = ctx.measureText(distLabel).width
+        pill(ctx, mx - tw / 2 - 5, my - 8, tw + 10, 16, 4)
+        ctx.fillStyle = 'rgba(11,11,16,0.88)'
+        ctx.fill()
+        ctx.lineWidth = 1
+        ctx.strokeStyle = target.color
+        ctx.stroke()
+        ctx.fillStyle = '#e8c878'
+        ctx.fillText(distLabel, mx - tw / 2, my + 0.5)
+      }
+    }
+    ctx.restore()
+  }
+
+  if (tx < -140 || ty < -60 || tx > w + 140 || ty > h + 60) return
+
+  // Pulsatsiyalanuvchi halqa
+  ctx.beginPath()
+  ctx.arc(tx, ty, 10 + pulse * 14, 0, Math.PI * 2)
+  ctx.strokeStyle = target.color
+  ctx.globalAlpha = 0.75 * (1 - pulse)
+  ctx.lineWidth = 2
+  ctx.stroke()
+  ctx.globalAlpha = 1
+
+  // Xochcha
+  ctx.save()
+  ctx.strokeStyle = '#0b0b10'
+  ctx.lineWidth = 4
+  ctx.beginPath()
+  ctx.arc(tx, ty, 8, 0, Math.PI * 2)
+  ctx.moveTo(tx - 14, ty)
+  ctx.lineTo(tx - 5, ty)
+  ctx.moveTo(tx + 5, ty)
+  ctx.lineTo(tx + 14, ty)
+  ctx.moveTo(tx, ty - 14)
+  ctx.lineTo(tx, ty - 5)
+  ctx.moveTo(tx, ty + 5)
+  ctx.lineTo(tx, ty + 14)
+  ctx.stroke()
+
+  ctx.strokeStyle = target.color
+  ctx.lineWidth = 2
+  ctx.beginPath()
+  ctx.arc(tx, ty, 8, 0, Math.PI * 2)
+  ctx.moveTo(tx - 14, ty)
+  ctx.lineTo(tx - 5, ty)
+  ctx.moveTo(tx + 5, ty)
+  ctx.lineTo(tx + 14, ty)
+  ctx.moveTo(tx, ty - 14)
+  ctx.lineTo(tx, ty - 5)
+  ctx.moveTo(tx, ty + 5)
+  ctx.lineTo(tx, ty + 14)
+  ctx.stroke()
+
+  ctx.font = '600 11px system-ui, sans-serif'
+  ctx.textBaseline = 'middle'
+  const tw = ctx.measureText(target.label).width
+  const pw = tw + 14
+  const px0 = Math.max(4, Math.min(w - pw - 4, tx - pw / 2))
+  const py0 = Math.max(4, ty - 28)
+  pill(ctx, px0, py0, pw, 18, 5)
+  ctx.fillStyle = 'rgba(11,11,16,0.9)'
+  ctx.fill()
+  ctx.lineWidth = 1
+  ctx.strokeStyle = target.color
+  ctx.stroke()
+  ctx.fillStyle = '#ffffff'
+  ctx.fillText(target.label, px0 + 7, py0 + 9.5)
+  ctx.restore()
 }
 
 /** Mini-xarita: butun xarita kichik ko'rinishda, ekrandagi qism ramkada; bosilsa — o'sha joyga. */

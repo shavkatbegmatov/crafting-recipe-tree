@@ -1238,6 +1238,31 @@
       "cargo": "Trum",
       "kg": "kg",
       "noEnergy": "Energiya tugagan"
+    },
+    "deposits": {
+      "title": "Eng yaqin boy konlar",
+      "subtitle": "Geologiya ma'lumotlari bo'yicha tanlangan jinsning qazilmagan konlarini topadi, botdan masofa va yo'nalishini ko'rsatadi",
+      "rock": "Jins",
+      "fromBot": "Botdan",
+      "noBot": "Butun xarita",
+      "scope": "Hudud",
+      "scopeBotSat": "Bot yo'ldoshi ({{name}})",
+      "scopeAll": "Butun xarita",
+      "unminedOnly": "Qazilmagan (≤50%)",
+      "largeOnly": "Yirik (≥3 chunk)",
+      "sortNearest": "Eng yaqini",
+      "sortRichest": "Eng yirigi",
+      "chunksCount": "{{count}} ch",
+      "exploredPct": "ochilg. {{pct}}%",
+      "distanceCells": "{{n}} katak",
+      "rareFallback": "Kamyob jins: yaxlit tomirlar yo'q, uchraydigan barcha chunklar ko'rsatilmoqda.",
+      "empty": "Mos keladigan kon topilmadi.",
+      "showExplored": "Ochilganlarni ham ko'rsatish",
+      "showSmall": "Kichiklarini ham ko'rsatish",
+      "copyCoords": "Koordinatani nusxalash",
+      "copiedCoords": "Nusxalandi: {{coords}}",
+      "clearTarget": "Nishonni yopish",
+      "focusHint": "Konni xaritada ko'rsatish"
     }
   },
   "mining": {

@@ -1238,6 +1238,31 @@
       "cargo": "Cargo",
       "kg": "kg",
       "noEnergy": "Out of energy"
+    },
+    "deposits": {
+      "title": "Nearest rich deposits",
+      "subtitle": "Finds untouched veins of the selected rock from geology data and shows distance and direction from your bot",
+      "rock": "Rock",
+      "fromBot": "From bot",
+      "noBot": "Whole map",
+      "scope": "Area",
+      "scopeBotSat": "Bot's satellite ({{name}})",
+      "scopeAll": "Whole map",
+      "unminedOnly": "Untouched (≤50%)",
+      "largeOnly": "Large (≥3 chunks)",
+      "sortNearest": "Nearest",
+      "sortRichest": "Largest",
+      "chunksCount": "{{count}} ch",
+      "exploredPct": "{{pct}}% explored",
+      "distanceCells": "{{n}} cells",
+      "rareFallback": "Rare rock: showing all chunks where it appears (no pure veins).",
+      "empty": "No matching deposits found.",
+      "showExplored": "Include explored",
+      "showSmall": "Include small",
+      "copyCoords": "Copy coordinates",
+      "copiedCoords": "Copied: {{coords}}",
+      "clearTarget": "Clear target",
+      "focusHint": "Locate deposit on map"
     }
   },
   "mining": {
