@@ -117,6 +117,13 @@ public class TelegramService {
         } else if (bot.setWebhook(webhookUrl, bot.webhookSecret())) {
             log.info("Telegram webhook: {}", webhookUrl);
         }
+        registerCommands();
+    }
+
+    private void registerCommands() {
+        bot.setMyCommands(TelegramTexts.botCommands("ru"), null);
+        bot.setMyCommands(TelegramTexts.botCommands("uz"), "uz");
+        bot.setMyCommands(TelegramTexts.botCommands("en"), "en");
     }
 
     @PreDestroy
@@ -442,7 +449,7 @@ public class TelegramService {
                 .toList();
     }
 
-    private void reply(long chatId, String html) {
+    void reply(long chatId, String html) {
         sendAfterCommit(null, chatId, html);
     }
 
@@ -504,7 +511,7 @@ public class TelegramService {
         return publicUrl.replaceAll("/+$", "") + path;
     }
 
-    private String siteLine(String path) {
+    String siteLine(String path) {
         String url = siteUrl(path);
         return url == null ? "" : "\n" + esc(url);
     }

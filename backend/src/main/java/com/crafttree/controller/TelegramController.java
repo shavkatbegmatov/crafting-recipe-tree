@@ -5,6 +5,7 @@ import com.crafttree.dto.TelegramLinkDto;
 import com.crafttree.dto.TelegramMutedRequest;
 import com.crafttree.dto.TelegramStatusDto;
 import com.crafttree.entity.User;
+import com.crafttree.service.telegram.TelegramCommandService;
 import com.crafttree.service.telegram.TelegramService;
 import com.fasterxml.jackson.databind.JsonNode;
 import io.swagger.v3.oas.annotations.Hidden;
@@ -29,6 +30,7 @@ import org.springframework.web.bind.annotation.*;
 public class TelegramController {
 
     private final TelegramService service;
+    private final TelegramCommandService commands;
 
     @GetMapping
     @Operation(summary = "Telegram holati: bot sozlanganmi, akkauntga ulanganmi")
@@ -80,7 +82,7 @@ public class TelegramController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
         try {
-            service.handleUpdate(update);
+            commands.handleUpdate(update);
         } catch (RuntimeException e) {
             log.warn("Telegram webhook yangilanishi qayta ishlanmadi: {}", e.toString());
         }

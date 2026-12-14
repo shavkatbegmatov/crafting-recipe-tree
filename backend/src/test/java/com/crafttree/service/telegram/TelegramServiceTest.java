@@ -205,6 +205,20 @@ class TelegramServiceTest {
         assertThat(service.isValidWebhookSecret(null)).isFalse();
     }
 
+    @Test
+    @DisplayName("connect — bot nomi, webhook va buyruqlar menyusini ro'yxatdan o'tkazadi")
+    void connectRegistersCommands() {
+        when(bot.getMeUsername()).thenReturn(Optional.of("erz_online_uz_bot"));
+
+        service.connect();
+
+        verify(bot).getMeUsername();
+        verify(bot).setMyCommands(argThat(c -> c.size() == 6), isNull());
+        verify(bot).setMyCommands(argThat(c -> c.size() == 6), eq("uz"));
+        verify(bot).setMyCommands(argThat(c -> c.size() == 6), eq("en"));
+        verify(bot, never()).setWebhook(anyString(), anyString());
+    }
+
     // ------------------------------------------------------------------ bildirishnomalar
 
     @Test

@@ -1,0 +1,271 @@
+package com.crafttree.service.telegram;
+
+import com.crafttree.dto.BotTelemetryDto;
+import com.crafttree.dto.MarketBaseDto;
+import com.crafttree.entity.CraftItem;
+import com.crafttree.entity.OrderWatch;
+import com.crafttree.entity.TelegramLink;
+import com.crafttree.entity.User;
+import com.crafttree.repository.OrderWatchRepository;
+import com.crafttree.repository.TelegramLinkRepository;
+import com.crafttree.repository.UserRepository;
+import com.crafttree.service.GameBotTrackService;
+import com.crafttree.service.MarketService;
+import com.crafttree.service.OrderStanding;
+import com.crafttree.service.RouteFinder;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+/**
+ * {@link TelegramCommandService}: interaktiv bot buyruqlari ({@code /bots}, {@code /orders},
+ * {@code /price}, {@code /routes}, {@code /help}) va ruxsat tekshiruvi.
+ */
+@ExtendWith(MockitoExtension.class)
+class TelegramCommandServiceTest {
+
+    @Mock
+    TelegramService telegram;
+    @Mock
+    TelegramLinkRepository links;
+    @Mock
+    UserRepository users;
+    @Mock
+    GameBotTrackService botTracks;
+    @Mock
+    OrderWatchRepository orderWatches;
+    @Mock
+    MarketService marketService;
+    @InjectMocks
+    TelegramCommandService commands;
+
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final long CHAT = 777L;
+    private static final Instant NOW = Instant.parse("2026-12-14T15:00:00Z");
+    private final User user = User.builder().id(1L).username("pilot").role("USER").build();
+
+    @BeforeEach
+    void stubSiteUrl() {
+        lenient().when(telegram.siteUrl(anyString())).thenAnswer(inv -> "https://erz-online.uz" + inv.getArgument(0));
+        lenient().when(telegram.siteLine(anyString())).thenAnswer(inv -> "\nhttps://erz-online.uz" + inv.getArgument(0));
+    }
+
+    private static JsonNode update(String text, String chatType) throws Exception {
+        return JSON.readTree("""
+                {"update_id":1,"message":{"message_id":2,"text":%s,
+                 "from":{"id":777,"username":"tg_pilot","language_code":"ru"},
+                 "chat":{"id":777,"type":"%s"}}}""".formatted(JSON.writeValueAsString(text), chatType));
+    }
+
+    private void stubLinked(String lang) {
+        when(links.findByChatId(CHAT)).thenReturn(Optional.of(TelegramLink.builder().userId(1L).chatId(CHAT).lang(lang).build()));
+        when(users.findById(1L)).thenReturn(Optional.of(user));
+    }
+
+    private String captureReply() {
+        ArgumentCaptor<String> html = ArgumentCaptor.forClass(String.class);
+        verify(telegram).reply(eq(CHAT), html.capture());
+        return html.getValue();
+    }
+
+    @Test
+    @DisplayName("guruh xabarlari e'tiborsiz")
+    void ignoresNonPrivate() throws Exception {
+        commands.handleUpdate(update("/bots", "group"), NOW);
+        verifyNoInteractions(telegram, links, users, botTracks, orderWatches, marketService);
+    }
+
+    @Test
+    @DisplayName("/start va /stop (@bot bilan ham) TelegramService'ga uzatiladi")
+    void delegatesStartAndStop() throws Exception {
+        JsonNode start = update("/start@erz_online_uz_bot tok", "private");
+        JsonNode stop = update("/stop", "private");
+
+        commands.handleUpdate(start, NOW);
+        commands.handleUpdate(stop, NOW);
+
+        verify(telegram).handleUpdate(start);
+        verify(telegram).handleUpdate(stop);
+        verifyNoInteractions(links, botTracks, orderWatches, marketService);
+    }
+
+    @Test
+    @DisplayName("/help va noma'lum buyruq barcha buyruqlarni ko'rsatadi")
+    void helpListsCommands() throws Exception {
+        when(links.findByChatId(CHAT)).thenReturn(Optional.of(TelegramLink.builder().userId(1L).chatId(CHAT).lang("uz").build()));
+        commands.handleUpdate(update("/help", "private"), NOW);
+        assertThat(captureReply())
+                .contains("/bots")
+                .contains("/orders")
+                .contains("/price")
+                .contains("/routes");
+    }
+
+    @Test
+    @DisplayName("ulanmagan chat /bots, /orders, /price, /routes uchun rad javobini oladi")
+    void unlinkedRejected() throws Exception {
+        when(links.findByChatId(CHAT)).thenReturn(Optional.empty());
+
+        commands.handleUpdate(update("/bots", "private"), NOW);
+
+        assertThat(captureReply()).contains("не подключён").contains("https://erz-online.uz/market");
+        verifyNoInteractions(botTracks, orderWatches, marketService);
+    }
+
+    @Test
+    @DisplayName("/bots — barcha holatlar (docked, mining, idle zZz, energy 0!, offline) va HTML ekranlash")
+    void botsFormatsStatuses() throws Exception {
+        stubLinked("ru");
+        UUID id1 = UUID.fromString("11111111-1111-1111-1111-111111111111");
+        UUID id2 = UUID.fromString("22222222-2222-2222-2222-222222222222");
+        UUID id3 = UUID.fromString("33333333-3333-3333-3333-333333333333");
+        UUID id4 = UUID.fromString("44444444-4444-4444-4444-444444444444");
+        when(botTracks.summary(user)).thenReturn(List.of(
+                new GameBotTrackService.BotSummary(id1, "<Bot 1>", NOW.minusSeconds(20), 1000, 2000,
+                        new BotTelemetryDto(0.0, List.of(), 5000.0, 100.0, "dia", "Хаб <Диа>", false, 0, "docked", NOW.toEpochMilli())),
+                new GameBotTrackService.BotSummary(id2, "Bot 2", NOW.minusSeconds(120), 4903, 21578,
+                        new BotTelemetryDto(3400.5, List.of(), 0.0, 90.0, null, null, false, 0, "idle",
+                                NOW.minusSeconds(600).toEpochMilli())),
+                new GameBotTrackService.BotSummary(id3, "Bot 3", NOW.minusSeconds(30), 1200, 3000,
+                        new BotTelemetryDto(150.0, List.of(), 2400.0, 100.0, null, null, true, 2, "mining", NOW.toEpochMilli())),
+                new GameBotTrackService.BotSummary(id4, null, NOW.minusSeconds(7200), 10, 20, null)
+        ));
+
+        commands.handleUpdate(update("/bots", "private"), NOW);
+
+        String reply = captureReply();
+        assertThat(reply)
+                .contains("Боты (4)")
+                .contains("<b>&lt;Bot 1&gt;</b> — 🏠 На базе: Хаб &lt;Диа&gt;")
+                .contains("<b>Bot 2</b> — 💤 Простой zZz (8 мин)")
+                .contains("⚡ <b>0!</b>")
+                .contains("<b>Bot 3</b> — ⛏️ Добыча")
+                .contains("<b>Bot 44444444</b> — ⏸ Нет связи")
+                .contains("4\u202F903 : 21\u202F578")
+                .contains("href=\"https://erz-online.uz/map\"");
+    }
+
+    @Test
+    @DisplayName("/orders — nik yo'qligi, o'zib ketilgan va eng yaxshi orderlar")
+    void ordersShowsUndercutFirst() throws Exception {
+        stubLinked("ru");
+        when(orderWatches.findByUser(user)).thenReturn(Optional.empty());
+
+        commands.handleUpdate(update("/orders", "private"), NOW);
+        assertThat(captureReply()).contains("Ник в игре не указан").contains("trade?mode=orders");
+
+        reset(telegram);
+        lenient().when(telegram.siteUrl(anyString())).thenAnswer(inv -> "https://erz-online.uz" + inv.getArgument(0));
+        when(orderWatches.findByUser(user)).thenReturn(Optional.of(OrderWatch.builder().nick("Trader<1>").notify(true).build()));
+        when(marketService.bases()).thenReturn(List.of(
+                new MarketBaseDto("dia", "Диа", 5, NOW, NOW),
+                new MarketBaseDto("empty", "Пусто", 0, null, null)));
+        when(marketService.catalogByCode()).thenReturn(Map.of(
+                "zircon", CraftItem.builder().gameCode("Zircon").name("Циркон").nameEn("Zircon").build(),
+                "iron", CraftItem.builder().gameCode("Iron").name("Железо").nameEn("Iron").build()));
+        when(marketService.latestOwnedBook("dia")).thenReturn(Map.of(
+                "zircon", new OrderStanding.Book("Zircon",
+                        List.of(new OrderStanding.Order(90.0, 10, "Rival", false),
+                                new OrderStanding.Order(95.0, 20, "Trader<1>", false)),
+                        List.of()),
+                "iron", new OrderStanding.Book("Iron",
+                        List.of(),
+                        List.of(new OrderStanding.Order(15.0, 50, "Trader<1>", false),
+                                new OrderStanding.Order(14.0, 50, "Other", false)))));
+
+        commands.handleUpdate(update("/orders", "private"), NOW);
+
+        String reply = captureReply();
+        assertThat(reply)
+                .contains("Мои ордера</b> (Trader&lt;1&gt;)")
+                .contains("всего 2, перебито: <b>1</b>")
+                .contains("🔴 Диа: Продажа Циркон")
+                .contains("90,00 ₣")
+                .contains("🟢 Диа: Покупка Железо");
+        assertThat(reply.indexOf("🔴")).isLessThan(reply.indexOf("🟢"));
+    }
+
+    @Test
+    @DisplayName("/price — bo'sh so'rov, noaniq moslik va aniq item narxlari")
+    void priceSearchAndDetails() throws Exception {
+        stubLinked("ru");
+        commands.handleUpdate(update("/price", "private"), NOW);
+        assertThat(captureReply()).contains("/price циркон");
+
+        reset(telegram);
+        lenient().when(telegram.siteUrl(anyString())).thenAnswer(inv -> "https://erz-online.uz" + inv.getArgument(0));
+        CraftItem iron = CraftItem.builder().gameCode("Iron").name("Железо").nameEn("Iron").build();
+        CraftItem ironOre = CraftItem.builder().gameCode("IronOre").name("Железная руда").nameEn("Iron Ore").build();
+        when(marketService.catalogByCode()).thenReturn(Map.of("iron", iron, "ironore", ironOre));
+        when(marketService.latestPrices()).thenReturn(List.of(
+                new MarketService.LatestHubPrice("dia", "Диа", NOW.minusSeconds(120), "Iron", 20.5, 18.0, 100.0, 50.0),
+                new MarketService.LatestHubPrice("mareks", "Марекс", NOW.minusSeconds(3600), "Iron", 18.0, 19.2, 80.0, 40.0),
+                new MarketService.LatestHubPrice("dia", "Диа", NOW.minusSeconds(120), "IronOre", 50.0, 45.0, 10.0, 10.0)));
+
+        // qisman prefiks ikkalasini topadi
+        commands.handleUpdate(update("/price жел", "private"), NOW);
+        assertThat(captureReply())
+                .contains("Найдено несколько предметов")
+                .contains("<code>/price Железная руда</code>")
+                .contains("<code>/price Железо</code>");
+
+        // aniq so'rov bitta itemni tanlaydi
+        reset(telegram);
+        lenient().when(telegram.siteUrl(anyString())).thenAnswer(inv -> "https://erz-online.uz" + inv.getArgument(0));
+        commands.handleUpdate(update("/price железо", "private"), NOW);
+        String detail = captureReply();
+        assertThat(detail)
+                .contains("💎 <b>Железо</b>")
+                .contains("Купить дешевле: <b>18,00 ₣</b> — Марекс")
+                .contains("Продать дороже: <b>19,20 ₣</b> — Марекс")
+                .contains("Диа (2 мин)")
+                .contains("https://erz-online.uz/market?base=mareks&amp;item=Iron");
+    }
+
+    @Test
+    @DisplayName("/routes — yangi hablar (≤6 s), kam bo'lganda ogohlantirish va /routes all")
+    void routesFreshAndAll() throws Exception {
+        stubLinked("uz");
+        // faqat 1 ta yangi hab (6 soat ichida), bittasi eski (10 soat)
+        when(marketService.bases()).thenReturn(List.of(
+                new MarketBaseDto("dia", "Dia", 5, NOW.minusSeconds(600), NOW.minusSeconds(600)),
+                new MarketBaseDto("old", "Old", 5, NOW.minusSeconds(36000), NOW.minusSeconds(36000))));
+
+        commands.handleUpdate(update("/routes", "private"), NOW);
+        assertThat(captureReply()).contains("/routes all");
+
+        // /routes all eski hablarni ham oladi
+        reset(telegram);
+        lenient().when(telegram.siteUrl(anyString())).thenAnswer(inv -> "https://erz-online.uz" + inv.getArgument(0));
+        when(marketService.latestBooks(List.of("dia", "old"))).thenReturn(Map.of(
+                "dia", Map.of("zircon", new RouteFinder.Book("Zircon",
+                        List.of(new RouteFinder.Order(10.0, 100)), List.of())),
+                "old", Map.of("zircon", new RouteFinder.Book("Zircon",
+                        List.of(), List.of(new RouteFinder.Order(25.0, 50))))));
+        when(marketService.catalogByCode()).thenReturn(Map.of(
+                "zircon", CraftItem.builder().gameCode("Zircon").name("Циркон").nameUz("Sirkon").build()));
+
+        commands.handleUpdate(update("/routes all", "private"), NOW);
+        assertThat(captureReply())
+                .contains("Eng foydali yo'llar (barcha hablar)")
+                .contains("Sirkon: Dia → Old — <b>+750,00 ₣</b> (50,00 kg)")
+                .contains("https://erz-online.uz/trade");
+    }
+}
