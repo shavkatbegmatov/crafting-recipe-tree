@@ -4,6 +4,9 @@ import com.crafttree.entity.NotificationType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** {@link TelegramTexts}: narx bildirishnomasi matni — til, nom, narx formati, ekranlash. */
@@ -208,5 +211,36 @@ class TelegramTextsTest {
         assertThat(quoted).isEqualTo("\n<blockquote>" + "y".repeat(TelegramTexts.QUOTE_MAX) + "…</blockquote>");
         String emojiAtEdge = TelegramTexts.quote("y".repeat(TelegramTexts.QUOTE_MAX - 1) + "😀😀");
         assertThat(emojiAtEdge).isEqualTo("\n<blockquote>" + "y".repeat(TelegramTexts.QUOTE_MAX - 1) + "…</blockquote>");
+    }
+
+    @Test
+    @DisplayName("buyruqlar menyusi, yordam va vaqt formati barcha 4 tilda")
+    void commandsAndAgeInAllLanguages() {
+        List<String> keys = List.of(
+                "notLinked", "help", "botsTitle", "botsEmpty", "botDocked", "botDockedUnknown",
+                "botMining", "botMoving", "botIdle", "botIdleMin", "botOffline", "botCargo",
+                "ordersTitle", "ordersNoNick", "ordersEmpty", "ordersSummary", "ordersAllBest",
+                "ordersUndercutLine", "ordersBestLine",
+                "priceUsage", "priceNotFound", "priceMultiple", "priceBestBuy", "priceBestSell",
+                "priceByHub", "priceAskShort", "priceBidShort",
+                "routesTitleFresh", "routesTitleAll", "routesNotEnoughFresh",
+                "routesEmptyFresh", "routesEmptyAll", "routesLine", "unitKg", "unitPcs",
+                "ageNow", "ageMin", "ageHour", "ageDay");
+        for (String lang : TelegramTexts.LANGS) {
+            List<TelegramBotClient.BotCommand> cmds = TelegramTexts.botCommands(lang);
+            assertThat(cmds).extracting(TelegramBotClient.BotCommand::command)
+                    .containsExactly("bots", "orders", "price", "routes", "help", "stop");
+            for (TelegramBotClient.BotCommand c : cmds) {
+                assertThat(c.description()).isNotBlank();
+            }
+            for (String k : keys) {
+                assertThat(TelegramTexts.text(lang, k)).as("%s / %s", lang, k).isNotBlank();
+            }
+        }
+        Instant now = Instant.parse("2026-12-14T12:00:00Z");
+        assertThat(TelegramTexts.formatAge(now.minusSeconds(30), now, "ru")).isEqualTo("сейчас");
+        assertThat(TelegramTexts.formatAge(now.minusSeconds(15 * 60), now, "uz")).isEqualTo("15 daq");
+        assertThat(TelegramTexts.formatAge(now.minusSeconds(5 * 3600), now, "en")).isEqualTo("5h");
+        assertThat(TelegramTexts.formatAge(now.minusSeconds(72 * 3600), now, "ru")).isEqualTo("3 дн");
     }
 }

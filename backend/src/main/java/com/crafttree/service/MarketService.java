@@ -441,6 +441,35 @@ public class MarketService {
         return out;
     }
 
+    /** Bitta hab va bitta item bo'yicha eng oxirgi narx (Telegram /price uchun). */
+    public record LatestHubPrice(String baseId, String baseName, Instant seenAt, String itemCode,
+                                 Double bestAsk, Double bestBid, Double askVolume, Double bidVolume) {
+    }
+
+    /** Barcha hablarning eng oxirgi snapshotlaridagi item narxlari. */
+    @Transactional(readOnly = true)
+    public List<LatestHubPrice> latestPrices() {
+        return jdbc.query("""
+                SELECT s.base_id, b.name AS base_name,
+                       greatest(b.last_seen_at, s.captured_at) AS seen_at,
+                       p.item_code, p.best_ask, p.best_bid, p.ask_volume_kg, p.bid_volume_kg
+                  FROM (SELECT DISTINCT ON (base_id) id, base_id, captured_at
+                          FROM market_snapshots
+                         ORDER BY base_id, captured_at DESC, id DESC) s
+                  JOIN market_bases b ON b.id = s.base_id
+                  JOIN market_prices p ON p.snapshot_id = s.id
+                 ORDER BY seen_at DESC NULLS LAST, s.base_id, p.item_code
+                """, (rs, i) -> new LatestHubPrice(
+                rs.getString("base_id"),
+                rs.getString("base_name"),
+                instant(rs, "seen_at"),
+                rs.getString("item_code"),
+                dbl(rs, "best_ask"),
+                dbl(rs, "best_bid"),
+                dbl(rs, "ask_volume_kg"),
+                dbl(rs, "bid_volume_kg")));
+    }
+
     /**
      * Habning eng oxirgi snapshotidagi order kitobi egalari bilan: item kaliti ({@link #normalize})
      * → kitob ({@link OrderStanding}). Hajmi noma'lum order'lar miqdori 0.
@@ -595,7 +624,7 @@ public class MarketService {
      * (aniq moslik), u bo'lmasa inglizcha nom yoki item kaliti bo'yicha — harf/raqamdan
      * boshqa belgilarsiz: "MeteoricIron" ≡ "Meteoric Iron".
      */
-    Map<String, CraftItem> catalogByCode() {
+    public Map<String, CraftItem> catalogByCode() {
         Long versionId;
         try {
             versionId = gameVersionService.getCurrent().getId();
@@ -621,7 +650,7 @@ public class MarketService {
         return map;
     }
 
-    static String normalize(String s) {
+    public static String normalize(String s) {
         return s.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
     }
 

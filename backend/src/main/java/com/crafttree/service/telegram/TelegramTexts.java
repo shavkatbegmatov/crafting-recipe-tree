@@ -1,10 +1,14 @@
 package com.crafttree.service.telegram;
 
+import com.crafttree.entity.CraftItem;
 import com.crafttree.entity.NotificationType;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.text.NumberFormat;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -68,8 +72,58 @@ public final class TelegramTexts {
                     Map.entry("linked", "✅ Telegram подключён к аккаунту <b>{user}</b>.\nСюда будут приходить уведомления сайта: о ценах, упоминания в чате и другие. Отключить — /stop или на сайте."),
                     Map.entry("linkInvalid", "Ссылка устарела или уже использована. Получите новую на сайте: «Подключить Telegram»."),
                     Map.entry("welcome", "Это бот ERZ Online. Чтобы получать уведомления сайта (о ценах, упоминания в чате и другие), нажмите «Подключить Telegram» на сайте."),
+                    Map.entry("notLinked", "Этот чат не подключён к аккаунту. Нажмите «Подключить Telegram» на сайте ERZ Online."),
                     Map.entry("alreadyLinked", "Telegram уже подключён к аккаунту <b>{user}</b>. Отключить — /stop."),
-                    Map.entry("help", "Команды:\n/stop — отключить уведомления\nПодключение и настройки — на сайте ERZ Online."),
+                    Map.entry("help", "<b>Команды ERZ Online:</b>\n"
+                            + "/bots — статус ваших ботов (zZz, трюм, энергия)\n"
+                            + "/orders — ваши ордера на хабах\n"
+                            + "/price &lt;название&gt; — цены предмета по хабам\n"
+                            + "/routes — топ маршрутов (≤6 ч; <code>/routes all</code> — все)\n"
+                            + "/help — список команд\n"
+                            + "/stop — отключить уведомления"),
+                    Map.entry("cmdBots", "Статус ботов (zZz, трюм, энергия)"),
+                    Map.entry("cmdOrders", "Мои ордера по хабам"),
+                    Map.entry("cmdPrice", "Цены предмета: /price <название>"),
+                    Map.entry("cmdRoutes", "Топ выгодных маршрутов"),
+                    Map.entry("cmdHelp", "Список команд"),
+                    Map.entry("cmdStop", "Отключить уведомления"),
+                    Map.entry("botsTitle", "🤖 <b>Боты ({n})</b>"),
+                    Map.entry("botsEmpty", "Боты ещё не зафиксированы. Запустите рекордер в игре."),
+                    Map.entry("botDocked", "На базе: {base}"),
+                    Map.entry("botDockedUnknown", "На базе"),
+                    Map.entry("botMining", "Добыча"),
+                    Map.entry("botMoving", "В движении"),
+                    Map.entry("botIdle", "Простой zZz"),
+                    Map.entry("botIdleMin", "Простой zZz ({min} мин)"),
+                    Map.entry("botOffline", "Нет связи"),
+                    Map.entry("botCargo", "трюм {kg} кг"),
+                    Map.entry("ordersTitle", "📋 <b>Мои ордера</b> ({nick})"),
+                    Map.entry("ordersNoNick", "Ник в игре не указан. Задайте его в разделе «Мои ордера» на сайте."),
+                    Map.entry("ordersEmpty", "Активных ордеров для <b>{nick}</b> сейчас не найдено."),
+                    Map.entry("ordersSummary", "всего {total}, перебито: <b>{undercut}</b>"),
+                    Map.entry("ordersAllBest", "все {total} на лучшей цене"),
+                    Map.entry("ordersUndercutLine", "🔴 {hub}: {side} {item} — {mine} ₣ → <b>{rival} ₣</b>"),
+                    Map.entry("ordersBestLine", "🟢 {hub}: {side} {item} — <b>{mine} ₣</b>"),
+                    Map.entry("priceUsage", "Укажите предмет, например:\n<code>/price циркон</code>\n<code>/price Zircon</code>"),
+                    Map.entry("priceNotFound", "Предмет «{q}» не найден в актуальных ценах рынка."),
+                    Map.entry("priceMultiple", "Найдено несколько предметов — уточните:"),
+                    Map.entry("priceBestBuy", "Купить дешевле: <b>{price} ₣</b> — {hub} ({age})"),
+                    Map.entry("priceBestSell", "Продать дороже: <b>{price} ₣</b> — {hub} ({age})"),
+                    Map.entry("priceByHub", "По хабам:"),
+                    Map.entry("priceAskShort", "прод"),
+                    Map.entry("priceBidShort", "пок"),
+                    Map.entry("routesTitleFresh", "💰 <b>Топ маршрутов (≤6 ч)</b>"),
+                    Map.entry("routesTitleAll", "💰 <b>Топ маршрутов (все хабы)</b>"),
+                    Map.entry("routesNotEnoughFresh", "Менее 2 свежих хабов (≤6 ч, сейчас: {n}). Попробуйте <code>/routes all</code>."),
+                    Map.entry("routesEmptyFresh", "Выгодных маршрутов среди свежих хабов (≤6 ч) сейчас нет. Попробуйте <code>/routes all</code>."),
+                    Map.entry("routesEmptyAll", "Выгодных маршрутов сейчас нет."),
+                    Map.entry("routesLine", "• {item}: {from} → {to} — <b>+{profit} ₣</b> ({qty} {unit})"),
+                    Map.entry("unitKg", "кг"),
+                    Map.entry("unitPcs", "шт"),
+                    Map.entry("ageNow", "сейчас"),
+                    Map.entry("ageMin", "{n} мин"),
+                    Map.entry("ageHour", "{n} ч"),
+                    Map.entry("ageDay", "{n} дн"),
                     Map.entry("stopDone", "Telegram отключён от аккаунта <b>{user}</b>. Уведомления больше не придут."),
                     Map.entry("stopNotLinked", "Этот чат не подключён ни к одному аккаунту."),
                     Map.entry("unlinkedFromSite", "Telegram отключён на сайте. Уведомления больше не придут."),
@@ -103,8 +157,58 @@ public final class TelegramTexts {
                     Map.entry("linked", "✅ Telegram <b>{user}</b> akkauntiga ulandi.\nSayt bildirishnomalari — narxlar, chatdagi eslatishlar va boshqalar — shu yerga keladi. Uzish — /stop yoki saytda."),
                     Map.entry("linkInvalid", "Havola eskirgan yoki allaqachon ishlatilgan. Saytda yangisini oling: «Telegram'ni ulash»."),
                     Map.entry("welcome", "Bu ERZ Online boti. Sayt bildirishnomalarini (narxlar, chatdagi eslatishlar va boshqalar) olish uchun saytda «Telegram'ni ulash» tugmasini bosing."),
+                    Map.entry("notLinked", "Bu chat akkauntga ulanmagan. ERZ Online saytida «Telegram'ni ulash» tugmasini bosing."),
                     Map.entry("alreadyLinked", "Telegram allaqachon <b>{user}</b> akkauntiga ulangan. Uzish — /stop."),
-                    Map.entry("help", "Buyruqlar:\n/stop — bildirishnomalarni o'chirish\nUlash va sozlamalar — ERZ Online saytida."),
+                    Map.entry("help", "<b>ERZ Online buyruqlari:</b>\n"
+                            + "/bots — botlaringiz holati (zZz, trum, energiya)\n"
+                            + "/orders — hablardagi orderlaringiz\n"
+                            + "/price &lt;nomi&gt; — predmet narxlari\n"
+                            + "/routes — eng foydali yo'llar (≤6 s; <code>/routes all</code> — hammasi)\n"
+                            + "/help — buyruqlar ro'yxati\n"
+                            + "/stop — bildirishnomalarni o'chirish"),
+                    Map.entry("cmdBots", "Botlar holati (zZz, trum, energiya)"),
+                    Map.entry("cmdOrders", "Hablardagi orderlarim"),
+                    Map.entry("cmdPrice", "Predmet narxlari: /price <nomi>"),
+                    Map.entry("cmdRoutes", "Eng foydali savdo yo'llari"),
+                    Map.entry("cmdHelp", "Buyruqlar ro'yxati"),
+                    Map.entry("cmdStop", "Bildirishnomalarni o'chirish"),
+                    Map.entry("botsTitle", "🤖 <b>Botlar ({n})</b>"),
+                    Map.entry("botsEmpty", "Botlar hali qayd etilmagan. O'yinda recorder'ni yoqing."),
+                    Map.entry("botDocked", "Bazada: {base}"),
+                    Map.entry("botDockedUnknown", "Bazada"),
+                    Map.entry("botMining", "Qazish"),
+                    Map.entry("botMoving", "Harakatda"),
+                    Map.entry("botIdle", "To'xtagan zZz"),
+                    Map.entry("botIdleMin", "To'xtagan zZz ({min} daq)"),
+                    Map.entry("botOffline", "Aloqa yo'q"),
+                    Map.entry("botCargo", "trum {kg} kg"),
+                    Map.entry("ordersTitle", "📋 <b>Orderlarim</b> ({nick})"),
+                    Map.entry("ordersNoNick", "O'yindagi nik ko'rsatilmagan. Uni saytdagi «Orderlarim» bo'limida kiriting."),
+                    Map.entry("ordersEmpty", "<b>{nick}</b> uchun faol orderlar topilmadi."),
+                    Map.entry("ordersSummary", "jami {total}, o'zib ketilgan: <b>{undercut}</b>"),
+                    Map.entry("ordersAllBest", "barcha {total} ta eng yaxshi narxda"),
+                    Map.entry("ordersUndercutLine", "🔴 {hub}: {side} {item} — {mine} ₣ → <b>{rival} ₣</b>"),
+                    Map.entry("ordersBestLine", "🟢 {hub}: {side} {item} — <b>{mine} ₣</b>"),
+                    Map.entry("priceUsage", "Predmet nomini yozing, masalan:\n<code>/price sirkon</code>\n<code>/price Zircon</code>"),
+                    Map.entry("priceNotFound", "«{q}» bozor narxlarida topilmadi."),
+                    Map.entry("priceMultiple", "Bir nechta predmet topildi — aniqlashtiring:"),
+                    Map.entry("priceBestBuy", "Arzonroq olish: <b>{price} ₣</b> — {hub} ({age})"),
+                    Map.entry("priceBestSell", "Qimmatroq sotish: <b>{price} ₣</b> — {hub} ({age})"),
+                    Map.entry("priceByHub", "Hablar bo'yicha:"),
+                    Map.entry("priceAskShort", "sot"),
+                    Map.entry("priceBidShort", "xar"),
+                    Map.entry("routesTitleFresh", "💰 <b>Eng foydali yo'llar (≤6 s)</b>"),
+                    Map.entry("routesTitleAll", "💰 <b>Eng foydali yo'llar (barcha hablar)</b>"),
+                    Map.entry("routesNotEnoughFresh", "Yangi hablar 2 tadan kam (≤6 s, hozir: {n}). <code>/routes all</code> ni sinab ko'ring."),
+                    Map.entry("routesEmptyFresh", "Yangi hablar (≤6 s) orasida foydali yo'llar yo'q. <code>/routes all</code> ni sinab ko'ring."),
+                    Map.entry("routesEmptyAll", "Hozircha foydali yo'llar yo'q."),
+                    Map.entry("routesLine", "• {item}: {from} → {to} — <b>+{profit} ₣</b> ({qty} {unit})"),
+                    Map.entry("unitKg", "kg"),
+                    Map.entry("unitPcs", "dona"),
+                    Map.entry("ageNow", "hozir"),
+                    Map.entry("ageMin", "{n} daq"),
+                    Map.entry("ageHour", "{n} s"),
+                    Map.entry("ageDay", "{n} kun"),
                     Map.entry("stopDone", "Telegram <b>{user}</b> akkauntidan uzildi. Bildirishnomalar endi kelmaydi."),
                     Map.entry("stopNotLinked", "Bu chat hech qaysi akkauntga ulanmagan."),
                     Map.entry("unlinkedFromSite", "Telegram saytda uzildi. Bildirishnomalar endi kelmaydi."),
@@ -138,8 +242,58 @@ public final class TelegramTexts {
                     Map.entry("linked", "✅ Telegram <b>{user}</b> аккаунтига уланди.\nСайт билдиришномалари — нархлар, чатдаги эслатишлар ва бошқалар — шу ерга келади. Узиш — /stop ёки сайтда."),
                     Map.entry("linkInvalid", "Ҳавола эскирган ёки аллақачон ишлатилган. Сайтда янгисини олинг: «Telegram'ни улаш»."),
                     Map.entry("welcome", "Бу ERZ Online боти. Сайт билдиришномаларини (нархлар, чатдаги эслатишлар ва бошқалар) олиш учун сайтда «Telegram'ни улаш» тугмасини босинг."),
+                    Map.entry("notLinked", "Бу чат аккаунтга уланмаган. ERZ Online сайтида «Telegram'ни улаш» тугмасини босинг."),
                     Map.entry("alreadyLinked", "Telegram аллақачон <b>{user}</b> аккаунтига уланган. Узиш — /stop."),
-                    Map.entry("help", "Буйруқлар:\n/stop — билдиришномаларни ўчириш\nУлаш ва созламалар — ERZ Online сайтида."),
+                    Map.entry("help", "<b>ERZ Online буйруқлари:</b>\n"
+                            + "/bots — ботларингиз ҳолати (zZz, трюм, энергия)\n"
+                            + "/orders — ҳаблардаги ордерларингиз\n"
+                            + "/price &lt;номи&gt; — предмет нархлари\n"
+                            + "/routes — энг фойдали йўллар (≤6 с; <code>/routes all</code> — ҳаммаси)\n"
+                            + "/help — буйруқлар рўйхати\n"
+                            + "/stop — билдиришномаларни ўчириш"),
+                    Map.entry("cmdBots", "Ботлар ҳолати (zZz, трюм, энергия)"),
+                    Map.entry("cmdOrders", "Ҳаблардаги ордерларим"),
+                    Map.entry("cmdPrice", "Предмет нархлари: /price <номи>"),
+                    Map.entry("cmdRoutes", "Энг фойдали савдо йўллари"),
+                    Map.entry("cmdHelp", "Буйруқлар рўйхати"),
+                    Map.entry("cmdStop", "Билдиришномаларни ўчириш"),
+                    Map.entry("botsTitle", "🤖 <b>Ботлар ({n})</b>"),
+                    Map.entry("botsEmpty", "Ботлар ҳали қайд этилмаган. Ўйинда recorder'ни ёқинг."),
+                    Map.entry("botDocked", "Базада: {base}"),
+                    Map.entry("botDockedUnknown", "Базада"),
+                    Map.entry("botMining", "Қазиш"),
+                    Map.entry("botMoving", "Ҳаракатда"),
+                    Map.entry("botIdle", "Тўхтаган zZz"),
+                    Map.entry("botIdleMin", "Тўхтаган zZz ({min} дақ)"),
+                    Map.entry("botOffline", "Алоқа йўқ"),
+                    Map.entry("botCargo", "трюм {kg} кг"),
+                    Map.entry("ordersTitle", "📋 <b>Ордерларим</b> ({nick})"),
+                    Map.entry("ordersNoNick", "Ўйиндаги ник кўрсатилмаган. Уни сайтдаги «Ордерларим» бўлимида киритинг."),
+                    Map.entry("ordersEmpty", "<b>{nick}</b> учун фаол ордерлар топилмади."),
+                    Map.entry("ordersSummary", "жами {total}, ўзиб кетилган: <b>{undercut}</b>"),
+                    Map.entry("ordersAllBest", "барча {total} та энг яхши нархда"),
+                    Map.entry("ordersUndercutLine", "🔴 {hub}: {side} {item} — {mine} ₣ → <b>{rival} ₣</b>"),
+                    Map.entry("ordersBestLine", "🟢 {hub}: {side} {item} — <b>{mine} ₣</b>"),
+                    Map.entry("priceUsage", "Предмет номини ёзинг, масалан:\n<code>/price сиркон</code>\n<code>/price Zircon</code>"),
+                    Map.entry("priceNotFound", "«{q}» бозор нархларида топилмади."),
+                    Map.entry("priceMultiple", "Бир нечта предмет топилди — аниқлаштиринг:"),
+                    Map.entry("priceBestBuy", "Арзонроқ олиш: <b>{price} ₣</b> — {hub} ({age})"),
+                    Map.entry("priceBestSell", "Қимматроқ сотиш: <b>{price} ₣</b> — {hub} ({age})"),
+                    Map.entry("priceByHub", "Ҳаблар бўйича:"),
+                    Map.entry("priceAskShort", "сот"),
+                    Map.entry("priceBidShort", "хар"),
+                    Map.entry("routesTitleFresh", "💰 <b>Энг фойдали йўллар (≤6 с)</b>"),
+                    Map.entry("routesTitleAll", "💰 <b>Энг фойдали йўллар (барча ҳаблар)</b>"),
+                    Map.entry("routesNotEnoughFresh", "Янги ҳаблар 2 тадан кам (≤6 с, ҳозир: {n}). <code>/routes all</code> ни синаб кўринг."),
+                    Map.entry("routesEmptyFresh", "Янги ҳаблар (≤6 с) орасида фойдали йўллар йўқ. <code>/routes all</code> ни синаб кўринг."),
+                    Map.entry("routesEmptyAll", "Ҳозирча фойдали йўллар йўқ."),
+                    Map.entry("routesLine", "• {item}: {from} → {to} — <b>+{profit} ₣</b> ({qty} {unit})"),
+                    Map.entry("unitKg", "кг"),
+                    Map.entry("unitPcs", "дона"),
+                    Map.entry("ageNow", "ҳозир"),
+                    Map.entry("ageMin", "{n} дақ"),
+                    Map.entry("ageHour", "{n} с"),
+                    Map.entry("ageDay", "{n} кун"),
                     Map.entry("stopDone", "Telegram <b>{user}</b> аккаунтидан узилди. Билдиришномалар энди келмайди."),
                     Map.entry("stopNotLinked", "Бу чат ҳеч қайси аккаунтга уланмаган."),
                     Map.entry("unlinkedFromSite", "Telegram сайтда узилди. Билдиришномалар энди келмайди."),
@@ -173,8 +327,58 @@ public final class TelegramTexts {
                     Map.entry("linked", "✅ Telegram is connected to account <b>{user}</b>.\nSite notifications — prices, chat mentions and more — will arrive here. To disconnect — /stop or on the site."),
                     Map.entry("linkInvalid", "This link has expired or was already used. Get a new one on the site: “Connect Telegram”."),
                     Map.entry("welcome", "This is the ERZ Online bot. To receive site notifications (prices, chat mentions and more), press “Connect Telegram” on the site."),
+                    Map.entry("notLinked", "This chat is not connected to any account. Press “Connect Telegram” on the ERZ Online site."),
                     Map.entry("alreadyLinked", "Telegram is already connected to account <b>{user}</b>. To disconnect — /stop."),
-                    Map.entry("help", "Commands:\n/stop — turn off notifications\nConnecting and settings — on the ERZ Online site."),
+                    Map.entry("help", "<b>ERZ Online commands:</b>\n"
+                            + "/bots — your bots status (zZz, cargo, energy)\n"
+                            + "/orders — your orders across hubs\n"
+                            + "/price &lt;item&gt; — item prices across hubs\n"
+                            + "/routes — top routes (≤6h; <code>/routes all</code> — all hubs)\n"
+                            + "/help — command list\n"
+                            + "/stop — turn off notifications"),
+                    Map.entry("cmdBots", "Bots status (zZz, cargo, energy)"),
+                    Map.entry("cmdOrders", "My orders across hubs"),
+                    Map.entry("cmdPrice", "Item prices: /price <name>"),
+                    Map.entry("cmdRoutes", "Top profitable routes"),
+                    Map.entry("cmdHelp", "Command list"),
+                    Map.entry("cmdStop", "Turn off notifications"),
+                    Map.entry("botsTitle", "🤖 <b>Bots ({n})</b>"),
+                    Map.entry("botsEmpty", "No bots recorded yet. Start the recorder in-game."),
+                    Map.entry("botDocked", "Docked: {base}"),
+                    Map.entry("botDockedUnknown", "Docked"),
+                    Map.entry("botMining", "Mining"),
+                    Map.entry("botMoving", "Moving"),
+                    Map.entry("botIdle", "Idle zZz"),
+                    Map.entry("botIdleMin", "Idle zZz ({min} min)"),
+                    Map.entry("botOffline", "Offline"),
+                    Map.entry("botCargo", "cargo {kg} kg"),
+                    Map.entry("ordersTitle", "📋 <b>My orders</b> ({nick})"),
+                    Map.entry("ordersNoNick", "In-game nick is not set. Enter it in “My orders” on the site."),
+                    Map.entry("ordersEmpty", "No active orders found for <b>{nick}</b>."),
+                    Map.entry("ordersSummary", "total {total}, beaten: <b>{undercut}</b>"),
+                    Map.entry("ordersAllBest", "all {total} at best price"),
+                    Map.entry("ordersUndercutLine", "🔴 {hub}: {side} {item} — {mine} ₣ → <b>{rival} ₣</b>"),
+                    Map.entry("ordersBestLine", "🟢 {hub}: {side} {item} — <b>{mine} ₣</b>"),
+                    Map.entry("priceUsage", "Specify an item, for example:\n<code>/price zircon</code>\n<code>/price циркон</code>"),
+                    Map.entry("priceNotFound", "Item “{q}” not found in market prices."),
+                    Map.entry("priceMultiple", "Multiple items found — please specify:"),
+                    Map.entry("priceBestBuy", "Best buy: <b>{price} ₣</b> — {hub} ({age})"),
+                    Map.entry("priceBestSell", "Best sell: <b>{price} ₣</b> — {hub} ({age})"),
+                    Map.entry("priceByHub", "By hub:"),
+                    Map.entry("priceAskShort", "sell"),
+                    Map.entry("priceBidShort", "buy"),
+                    Map.entry("routesTitleFresh", "💰 <b>Top routes (≤6h)</b>"),
+                    Map.entry("routesTitleAll", "💰 <b>Top routes (all hubs)</b>"),
+                    Map.entry("routesNotEnoughFresh", "Fewer than 2 fresh hubs (≤6h, now: {n}). Try <code>/routes all</code>."),
+                    Map.entry("routesEmptyFresh", "No profitable routes across fresh hubs (≤6h). Try <code>/routes all</code>."),
+                    Map.entry("routesEmptyAll", "No profitable routes right now."),
+                    Map.entry("routesLine", "• {item}: {from} → {to} — <b>+{profit} ₣</b> ({qty} {unit})"),
+                    Map.entry("unitKg", "kg"),
+                    Map.entry("unitPcs", "pcs"),
+                    Map.entry("ageNow", "now"),
+                    Map.entry("ageMin", "{n} min"),
+                    Map.entry("ageHour", "{n}h"),
+                    Map.entry("ageDay", "{n}d"),
                     Map.entry("stopDone", "Telegram is disconnected from account <b>{user}</b>. Notifications will no longer arrive."),
                     Map.entry("stopNotLinked", "This chat is not connected to any account."),
                     Map.entry("unlinkedFromSite", "Telegram was disconnected on the site. Notifications will no longer arrive."),
@@ -443,8 +647,60 @@ public final class TelegramTexts {
         return body == null ? null : withLink(body, url, text(l, "openMap"));
     }
 
+    /** Telegram "/" buyruqlar menyusi uchun ro'yxat. */
+    public static List<TelegramBotClient.BotCommand> botCommands(String lang) {
+        String l = normalizeLang(lang);
+        return List.of(
+                new TelegramBotClient.BotCommand("bots", text(l, "cmdBots")),
+                new TelegramBotClient.BotCommand("orders", text(l, "cmdOrders")),
+                new TelegramBotClient.BotCommand("price", text(l, "cmdPrice")),
+                new TelegramBotClient.BotCommand("routes", text(l, "cmdRoutes")),
+                new TelegramBotClient.BotCommand("help", text(l, "cmdHelp")),
+                new TelegramBotClient.BotCommand("stop", text(l, "cmdStop")));
+    }
+
     static String formatCoord(long x, long y) {
         return formatIntGrouped(x) + " : " + formatIntGrouped(y);
+    }
+
+    static String formatInt(long v) {
+        return formatIntGrouped(v);
+    }
+
+    static String formatAge(Instant at, Instant now, String lang) {
+        if (at == null) {
+            return "—";
+        }
+        long mins = Math.max(0L, Duration.between(at, now).toMinutes());
+        String l = normalizeLang(lang);
+        if (mins < 1) {
+            return text(l, "ageNow");
+        }
+        if (mins < 60) {
+            return text(l, "ageMin", "n", mins);
+        }
+        long hours = mins / 60;
+        if (hours < 48) {
+            return text(l, "ageHour", "n", hours);
+        }
+        return text(l, "ageDay", "n", hours / 24);
+    }
+
+    static String hubName(String name, String baseId) {
+        return firstNonBlank(name, shortId(baseId), "—");
+    }
+
+    static String itemName(CraftItem item, String code, String lang) {
+        if (item == null) {
+            return firstNonBlank(humanizeCode(code), code, "—");
+        }
+        String localized = switch (normalizeLang(lang)) {
+            case "uz" -> item.getNameUz();
+            case "uz-cyr" -> item.getNameUzCyr();
+            case "en" -> item.getNameEn();
+            default -> item.getName();
+        };
+        return firstNonBlank(localized, item.getName(), humanizeCode(code), code, "—");
     }
 
     private static String formatIntGrouped(long n) {
@@ -472,7 +728,7 @@ public final class TelegramTexts {
     }
 
     /** Xabar oxiriga sayt havolasi (url bo'lmasa — havolasiz). */
-    private static String withLink(String html, String url, String label) {
+    static String withLink(String html, String url, String label) {
         return url == null ? html : html + "\n<a href=\"" + esc(url) + "\">" + label + "</a>";
     }
 

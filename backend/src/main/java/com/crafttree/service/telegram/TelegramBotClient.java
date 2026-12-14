@@ -44,6 +44,10 @@ public class TelegramBotClient {
     /** Xabar yuborish natijasi. BLOCKED — foydalanuvchi botni bloklagan yoki chat yo'q (403/400). */
     public enum SendResult { OK, BLOCKED, FAILED }
 
+    /** Bot buyruq menyusi elementi ({@code setMyCommands}). */
+    public record BotCommand(String command, String description) {
+    }
+
     /** 429 da Telegram aytgan kutish shundan uzun bo'lsa — qayta urinmaymiz. */
     static final int MAX_RETRY_AFTER_SECONDS = 30;
     /** Bot API bitta faylni 50 MB gacha qabul qiladi; sarlavha/multipart zaxirasi bilan 45 MB. */
@@ -113,6 +117,20 @@ public class TelegramBotClient {
         Response r = call("setWebhook", body);
         if (!r.ok()) {
             log.warn("Telegram setWebhook muvaffaqiyatsiz: {}", r.describe());
+        }
+        return r.ok();
+    }
+
+    /** Telegram chatidagi "/" buyruqlar menyusini ro'yxatdan o'tkazadi. */
+    public boolean setMyCommands(List<BotCommand> commands, String languageCode) {
+        ObjectNode body = json.createObjectNode();
+        body.set("commands", json.valueToTree(commands));
+        if (languageCode != null && !languageCode.isBlank()) {
+            body.put("language_code", languageCode);
+        }
+        Response r = call("setMyCommands", body);
+        if (!r.ok()) {
+            log.warn("Telegram setMyCommands muvaffaqiyatsiz: {}", r.describe());
         }
         return r.ok();
     }

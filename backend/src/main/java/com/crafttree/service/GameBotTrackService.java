@@ -1,5 +1,6 @@
 package com.crafttree.service;
 
+import com.crafttree.dto.BotTelemetryDto;
 import com.crafttree.dto.MapBotsDto;
 import com.crafttree.dto.MapBotsIngestRequest;
 import com.crafttree.dto.MapBotsLiveDto;
@@ -124,6 +125,22 @@ public class GameBotTrackService {
         return new MapIngestResultDto(saved, skipped);
     }
 
+    /** Bot haqida qisqacha holat (Telegram /bots uchun — yo'l nuqtalarini yuklamasdan). */
+    public record BotSummary(UUID id, String name, Instant lastSeenAt, Integer lastX, Integer lastY,
+                             BotTelemetryDto telemetry) {
+    }
+
+    /** Foydalanuvchining botlari holati (jonli ma'lumot bilan birlashtirilgan, yo'l nuqtalarisiz). */
+    @Transactional(readOnly = true)
+    public List<BotSummary> summary(User user) {
+        Map<UUID, MapBotsLiveDto.Bot> live = liveService.latest(user.getId());
+        return jdbc.query("""
+                        SELECT id, name, last_seen_at, last_x, last_y FROM game_bots
+                        WHERE owner_id = ? ORDER BY name NULLS LAST, id""",
+                (rs, i) -> toSummary(rs, live),
+                user.getId());
+    }
+
     /** Foydalanuvchining botlari va so'nggi {@code hours} soatdagi yo'li. */
     public MapBotsDto list(User user, int hours) {
         if (hours < 1 || hours > MAX_HOURS) {
@@ -149,29 +166,35 @@ public class GameBotTrackService {
                         SELECT id, name, last_seen_at, last_x, last_y FROM game_bots
                         WHERE owner_id = ? ORDER BY name NULLS LAST, id""",
                 (rs, i) -> {
-                    UUID id = rs.getObject(1, UUID.class);
-                    Timestamp seen = rs.getTimestamp(3);
-                    Instant seenAt = seen == null ? null : seen.toInstant();
-                    Integer x = (Integer) rs.getObject(4);
-                    Integer y = (Integer) rs.getObject(5);
-                    String name = rs.getString(2);
-                    MapBotsLiveDto.Bot now = live.get(id);
-                    if (now != null && (seenAt == null || now.t() > seenAt.toEpochMilli())) {
-                        seenAt = Instant.ofEpochMilli(now.t());
-                        x = now.x();
-                        y = now.y();
-                        if (name == null) {
-                            name = now.name();
-                        }
-                    }
+                    BotSummary s = toSummary(rs, live);
                     List<long[]> merged = mergeLiveTrail(
-                            points.getOrDefault(id, List.of()),
-                            liveService.recentTrail(user.getId(), id, fromMs));
-                    return new MapBotsDto.Bot(id, name, seenAt, x, y, thin(merged, MAX_RESPONSE_POINTS),
-                            now != null ? now.telemetry() : null);
+                            points.getOrDefault(s.id(), List.of()),
+                            liveService.recentTrail(user.getId(), s.id(), fromMs));
+                    return new MapBotsDto.Bot(s.id(), s.name(), s.lastSeenAt(), s.lastX(), s.lastY(),
+                            thin(merged, MAX_RESPONSE_POINTS), s.telemetry());
                 },
                 user.getId());
         return new MapBotsDto(from, bots);
+    }
+
+    private static BotSummary toSummary(java.sql.ResultSet rs, Map<UUID, MapBotsLiveDto.Bot> live)
+            throws java.sql.SQLException {
+        UUID id = rs.getObject(1, UUID.class);
+        Timestamp seen = rs.getTimestamp(3);
+        Instant seenAt = seen == null ? null : seen.toInstant();
+        Integer x = (Integer) rs.getObject(4);
+        Integer y = (Integer) rs.getObject(5);
+        String name = rs.getString(2);
+        MapBotsLiveDto.Bot now = live.get(id);
+        if (now != null && (seenAt == null || now.t() > seenAt.toEpochMilli())) {
+            seenAt = Instant.ofEpochMilli(now.t());
+            x = now.x();
+            y = now.y();
+            if (name == null) {
+                name = now.name();
+            }
+        }
+        return new BotSummary(id, name, seenAt, x, y, now != null ? now.telemetry() : null);
     }
 
     static void validatePoint(long[] p, long minT, long maxT) {

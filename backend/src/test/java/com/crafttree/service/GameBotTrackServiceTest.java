@@ -1,5 +1,6 @@
 package com.crafttree.service;
 
+import com.crafttree.dto.BotTelemetryDto;
 import com.crafttree.dto.MapBotsDto;
 import com.crafttree.dto.MapBotsIngestRequest;
 import com.crafttree.dto.MapBotsIngestRequest.Bot;
@@ -250,5 +251,36 @@ class GameBotTrackServiceTest {
         assertThat(pts.get(0)).containsExactly(now - 5_000, 10, 10, 1);
         assertThat(pts.get(1)).containsExactly(now - 4_000, 20, 10, 0);
         assertThat(pts.get(2)).containsExactly(now - 2_000, 500, 10, 1);
+    }
+
+    @Test
+    @DisplayName("summary: jonli telemetriya va joyni birlashtiradi, yo'l nuqtalarini o'qimaydi")
+    @SuppressWarnings("unchecked")
+    void summaryMergesLiveWithoutReadingPoints() throws Exception {
+        Instant dbSeen = Instant.ofEpochMilli(now - 60_000);
+        BotTelemetryDto tel = new BotTelemetryDto(1200.0, List.of(), 5000.0, 100.0, null, null, true, 1, "mining", now);
+        when(liveService.latest(1L)).thenReturn(Map.of(
+                botId, new MapBotsLiveDto.Bot(botId, "LiveBot", now, 777, 888, List.of(), tel)));
+        when(jdbc.query(startsWith("SELECT id, name"), any(RowMapper.class), eq(1L))).thenAnswer(inv -> {
+            RowMapper<GameBotTrackService.BotSummary> mapper = inv.getArgument(1);
+            ResultSet rs = mock(ResultSet.class);
+            when(rs.getObject(1, UUID.class)).thenReturn(botId);
+            when(rs.getString(2)).thenReturn("Bot 2");
+            when(rs.getTimestamp(3)).thenReturn(Timestamp.from(dbSeen));
+            when(rs.getObject(4)).thenReturn(10);
+            when(rs.getObject(5)).thenReturn(20);
+            return List.of(mapper.mapRow(rs, 0));
+        });
+
+        List<GameBotTrackService.BotSummary> res = service.summary(uploader);
+
+        assertThat(res).singleElement().satisfies(b -> {
+            assertThat(b.name()).isEqualTo("Bot 2");
+            assertThat(b.lastX()).isEqualTo(777);
+            assertThat(b.lastY()).isEqualTo(888);
+            assertThat(b.telemetry()).isEqualTo(tel);
+        });
+        verify(jdbc, never()).query(startsWith("SELECT p.bot_id"), any(RowCallbackHandler.class), any(), any());
+        verifyNoMoreInteractions(liveService);
     }
 }

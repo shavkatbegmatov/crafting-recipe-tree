@@ -176,4 +176,20 @@ class TelegramBotClientTest {
             Files.deleteIfExists(tmp);
         }
     }
+
+    @Test
+    @DisplayName("setMyCommands — buyruqlar menyusi va ixtiyoriy til kodi yuboriladi")
+    void setsMyCommands() {
+        List<TelegramBotClient.BotCommand> cmds = List.of(
+                new TelegramBotClient.BotCommand("bots", "Bots"),
+                new TelegramBotClient.BotCommand("help", "Help"));
+
+        assertThat(client.setMyCommands(cmds, null)).isTrue();
+        assertThat(client.setMyCommands(cmds, "en")).isTrue();
+
+        assertThat(paths).containsExactly("/bot" + TOKEN + "/setMyCommands", "/bot" + TOKEN + "/setMyCommands");
+        assertThat(bodies.get(0).path("commands")).hasSize(2);
+        assertThat(bodies.get(0).has("language_code")).isFalse();
+        assertThat(bodies.get(1).path("language_code").asText()).isEqualTo("en");
+    }
 }
