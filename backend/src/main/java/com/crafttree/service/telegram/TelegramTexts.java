@@ -32,6 +32,7 @@ public final class TelegramTexts {
             NotificationType.ROUTE_ALERT,
             NotificationType.ORDER_UNDERCUT,
             NotificationType.ORDER_FILLED,
+            NotificationType.WALLET_INCOME,
             NotificationType.BOT_ALERT,
             NotificationType.MAP_DEPOSIT_ALERT,
             NotificationType.CONTRACT_DEADLINE,
@@ -54,6 +55,9 @@ public final class TelegramTexts {
                     Map.entry("orderFilledBid", "Куплено {item}: {qty} {unit} × {price} ₣ ≈ <b>{total} ₣</b>"),
                     Map.entry("orderFilledLeft", " (осталось {rem} {unit})"),
                     Map.entry("orderFilledFull", " (полностью)"),
+                    Map.entry("walletIncomeTitle", "Пополнение баланса"),
+                    Map.entry("walletIncomeLine", "+<b>{delta} ₣</b> (сейчас <b>{balance} ₣</b>)"),
+                    Map.entry("walletIncomeMaybe", "Возможно: {items}"),
                     Map.entry("openOrders", "Открыть мои ордера"),
                     Map.entry("botIdleTitle", "Бот простаивает"),
                     Map.entry("botIdleLine", "<b>{bot}</b> стоит без дела <b>{minutes} мин</b> ({coords})"),
@@ -162,6 +166,9 @@ public final class TelegramTexts {
                     Map.entry("orderFilledBid", "Sotib olindi — {item}: {qty} {unit} × {price} ₣ ≈ <b>{total} ₣</b>"),
                     Map.entry("orderFilledLeft", " (qoldi {rem} {unit})"),
                     Map.entry("orderFilledFull", " (to'liq)"),
+                    Map.entry("walletIncomeTitle", "Balans to'ldirildi"),
+                    Map.entry("walletIncomeLine", "+<b>{delta} ₣</b> (hozir <b>{balance} ₣</b>)"),
+                    Map.entry("walletIncomeMaybe", "Ehtimol: {items}"),
                     Map.entry("openOrders", "Orderlarimni ochish"),
                     Map.entry("botIdleTitle", "Bot to'xtab qoldi"),
                     Map.entry("botIdleLine", "<b>{bot}</b> <b>{minutes} daq</b> dan beri harakatsiz ({coords})"),
@@ -270,6 +277,9 @@ public final class TelegramTexts {
                     Map.entry("orderFilledBid", "Сотиб олинди — {item}: {qty} {unit} × {price} ₣ ≈ <b>{total} ₣</b>"),
                     Map.entry("orderFilledLeft", " (қолди {rem} {unit})"),
                     Map.entry("orderFilledFull", " (тўлиқ)"),
+                    Map.entry("walletIncomeTitle", "Баланс тўлдирилди"),
+                    Map.entry("walletIncomeLine", "+<b>{delta} ₣</b> (ҳозир <b>{balance} ₣</b>)"),
+                    Map.entry("walletIncomeMaybe", "Эҳтимол: {items}"),
                     Map.entry("openOrders", "Ордерларимни очиш"),
                     Map.entry("botIdleTitle", "Бот тўхтаб қолди"),
                     Map.entry("botIdleLine", "<b>{bot}</b> <b>{minutes} дақ</b> дан бери ҳаракатсиз ({coords})"),
@@ -378,6 +388,9 @@ public final class TelegramTexts {
                     Map.entry("orderFilledBid", "Bought {item}: {qty} {unit} × {price} ₣ ≈ <b>{total} ₣</b>"),
                     Map.entry("orderFilledLeft", " ({rem} {unit} left)"),
                     Map.entry("orderFilledFull", " (filled)"),
+                    Map.entry("walletIncomeTitle", "Balance increased"),
+                    Map.entry("walletIncomeLine", "+<b>{delta} ₣</b> (now <b>{balance} ₣</b>)"),
+                    Map.entry("walletIncomeMaybe", "Possibly: {items}"),
                     Map.entry("openOrders", "Open my orders"),
                     Map.entry("botIdleTitle", "Bot is idle"),
                     Map.entry("botIdleLine", "<b>{bot}</b> idle for <b>{minutes} min</b> ({coords})"),
@@ -570,6 +583,7 @@ public final class TelegramTexts {
             case NotificationType.ROUTE_ALERT -> routeAlert(l, params, url);
             case NotificationType.ORDER_UNDERCUT -> orderUndercut(l, params, url);
             case NotificationType.ORDER_FILLED -> orderFilled(l, params, url);
+            case NotificationType.WALLET_INCOME -> walletIncome(l, params, url);
             case NotificationType.BOT_ALERT -> botAlert(l, params, url);
             case NotificationType.MAP_DEPOSIT_ALERT -> mapDepositAlert(l, params, url);
             case NotificationType.CONTRACT_DEADLINE -> contractDeadline(l, params, url);
@@ -752,6 +766,50 @@ public final class TelegramTexts {
         int more = p.path("count").asInt(listed) - listed;
         if (more > 0) {
             html.append("\n").append(text(l, "routeMore", "n", more));
+        }
+        return withLink(html.toString(), url, text(l, "openOrders"));
+    }
+
+    /**
+     * O'yindagi ₣ balansi oshganda yuboriladigan xabar ({@code WalletAlertService} params JSON'idan).
+     *
+     * @param url "Мои ордера" sahifasi (to'liq manzil) yoki null
+     */
+    public static String walletIncome(String lang, String paramsJson, String url) {
+        JsonNode p;
+        try {
+            p = paramsJson == null ? null : JSON.readTree(paramsJson);
+        } catch (Exception e) {
+            return null;
+        }
+        if (p == null || !p.path("delta").isNumber() || !p.path("balance").isNumber()
+                || p.path("delta").asDouble() <= 0) {
+            return null;
+        }
+        String l = normalizeLang(lang);
+        StringBuilder html = new StringBuilder("💰 <b>").append(text(l, "walletIncomeTitle")).append("</b>\n")
+                .append(text(l, "walletIncomeLine",
+                        "delta", formatPrice(p.path("delta").asDouble(), l),
+                        "balance", formatPrice(p.path("balance").asDouble(), l)));
+        JsonNode matches = p.path("matches");
+        if (matches.isArray() && !matches.isEmpty()) {
+            StringBuilder items = new StringBuilder();
+            for (JsonNode m : matches) {
+                if (!m.path("code").isTextual()) {
+                    continue;
+                }
+                if (!items.isEmpty()) {
+                    items.append(", ");
+                }
+                items.append(esc(itemName(m, l)));
+                String hub = firstNonBlank(m.path("hub").asText(null), shortId(m.path("baseId").asText(null)), null);
+                if (hub != null) {
+                    items.append(" (").append(esc(hub)).append(")");
+                }
+            }
+            if (!items.isEmpty()) {
+                html.append("\n").append(text(l, "walletIncomeMaybe", "items", items.toString()));
+            }
         }
         return withLink(html.toString(), url, text(l, "openOrders"));
     }

@@ -32,6 +32,9 @@ public final class NotificationType {
     /** Foydalanuvchiga: o'yindagi orderi qisman yoki to'liq bajarildi / sotildi (params — JSON). */
     public static final String ORDER_FILLED = "ORDER_FILLED";
 
+    /** Foydalanuvchiga: o'yindagi balansi (Fed) ko'paydi (params — JSON). */
+    public static final String WALLET_INCOME = "WALLET_INCOME";
+
     /** Foydalanuvchiga: bot to'xtab qoldi, trumi to'ldi yoki energiyasi tugadi (params — JSON). */
     public static final String BOT_ALERT = "BOT_ALERT";
 

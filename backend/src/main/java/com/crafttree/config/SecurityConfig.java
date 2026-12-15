@@ -72,6 +72,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/market/storage").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/market/bases/names").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/market/bases/seen").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/market/wallet").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/market/map/chunks").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/market/map/bots").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/market/map/bots/live").permitAll()

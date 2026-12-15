@@ -36,7 +36,7 @@ import site_sync
 from erz_protocol import (BOT_NAME_FRAME_TYPES, ITEM_ID, TYPE_INIT_GAMEPLAY, TYPE_USER_BASE_INVENTORY,
                           find_base_inventories, find_bot_inventories, find_bot_moves, find_bot_names,
                           find_bot_states, find_map_chunks, find_market_messages, find_user_info,
-                          has_message_type, is_piece, message_starts, own_bot_ids)
+                          has_message_type, is_piece, message_starts, own_bot_ids, parse_user_inventory)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DB = os.path.join(HERE, 'data', 'market.sqlite3')
@@ -108,10 +108,21 @@ class Recorder:
         self.name_hints = set()  # o'yindagi nomi bases.json'dagidan farq qilgan hablar (bir marta aytiladi)
         self.home_base_id = market_db.get_meta(db, 'home_base_id')
         self.warned_no_home = False
+        self._last_fed: float | None = None
 
     def on_binary(self, frame: bytes, ts: float):
         if self.raw_dir and has_message_type(frame, RAW_TYPES):
             self.save_raw(frame, ts)
+        wallet = parse_user_inventory(frame)
+        if wallet:
+            fed = wallet['fed']
+            if self.live:
+                self.live.update_wallet(ts, fed)
+            if self.verbose and self._last_fed is not None and abs(fed - self._last_fed) >= 1.0:
+                delta = fed - self._last_fed
+                sign = '+' if delta > 0 else ''
+                print(f'[{_stamp(ts)}] Balans: {_num(fed)} ₣ ({sign}{_num(delta)} ₣)')
+            self._last_fed = fed
         info = find_user_info(frame)
         if info:
             if info['bases']:

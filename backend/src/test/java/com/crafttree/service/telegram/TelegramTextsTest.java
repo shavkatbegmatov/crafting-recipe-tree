@@ -121,6 +121,10 @@ class TelegramTextsTest {
              {"code":"Alumite","itemId":5,"name":"Алюмит","nameUz":"Alyumit","nameEn":"Alumite","side":"ask","filledQty":320,"remainingQty":180,"price":2.5,"total":800,"pieces":false,"complete":false},
              {"code":"Drill","side":"bid","filledQty":2,"remainingQty":0,"price":1500,"total":3000,"pieces":true,"complete":true}]}""";
 
+    private static final String WALLET_INCOME_PARAMS = """
+            {"delta":6183.66,"balance":21340.34,"prevBalance":15156.68,"matches":[
+             {"code":"Quartz","name":"Кварц","nameUz":"Kvars","nameEn":"Quartz","nameUzCyr":"Кварц","baseId":"base-123456789","hub":"<Диа>"}]}""";
+
     @Test
     @DisplayName("orderlar: tomon, item, sizning va raqib narxi; qolganlari soni; nomsiz hab — #id oxiri")
     void orderUndercut() {
@@ -166,6 +170,31 @@ class TelegramTextsTest {
         assertThat(TelegramTexts.orderFilled("ru", "not json", null)).isNull();
         assertThat(TelegramTexts.orderFilled("ru", "{\"fills\":[{\"code\":\"X\"}]}", null)).isNull();
         assertThat(TelegramTexts.supports(NotificationType.ORDER_FILLED)).isTrue();
+    }
+
+    @Test
+    @DisplayName("balans to'ldirilishi: 4 til, ehtimoliy orderlar, HTML ekranlash, buzilgan params")
+    void walletIncome() {
+        String ru = TelegramTexts.notification("ru", NotificationType.WALLET_INCOME, null, WALLET_INCOME_PARAMS,
+                "https://erz-online.uz/trade?mode=orders");
+        assertThat(ru)
+                .contains("💰 <b>Пополнение баланса</b>")
+                .contains("+<b>" + TelegramTexts.formatPrice(6183.66, "ru") + " ₣</b>")
+                .contains("<b>" + TelegramTexts.formatPrice(21340.34, "ru") + " ₣</b>")
+                .contains("Возможно: Кварц (&lt;Диа&gt;)")
+                .contains("<a href=\"https://erz-online.uz/trade?mode=orders\">Открыть мои ордера</a>");
+        assertThat(TelegramTexts.walletIncome("uz", WALLET_INCOME_PARAMS, null))
+                .contains("Balans to'ldirildi")
+                .contains("Ehtimol: Kvars (&lt;Диа&gt;)");
+        assertThat(TelegramTexts.walletIncome("uz-cyr", WALLET_INCOME_PARAMS, null))
+                .contains("Баланс тўлдирилди")
+                .contains("Эҳтимол: Кварц (&lt;Диа&gt;)");
+        assertThat(TelegramTexts.walletIncome("en", "{\"delta\":50,\"balance\":150}", null))
+                .contains("Balance increased")
+                .doesNotContain("Possibly:");
+        assertThat(TelegramTexts.walletIncome("ru", "{\"delta\":0,\"balance\":100}", null)).isNull();
+        assertThat(TelegramTexts.walletIncome("ru", "bad", null)).isNull();
+        assertThat(TelegramTexts.supports(NotificationType.WALLET_INCOME)).isTrue();
     }
 
     private static final String BOT_IDLE_PARAMS = """
@@ -229,6 +258,7 @@ class TelegramTextsTest {
                         : NotificationType.ROUTE_ALERT.equals(type) ? ROUTE_PARAMS
                         : NotificationType.ORDER_UNDERCUT.equals(type) ? ORDER_PARAMS
                         : NotificationType.ORDER_FILLED.equals(type) ? ORDER_FILLED_PARAMS
+                        : NotificationType.WALLET_INCOME.equals(type) ? WALLET_INCOME_PARAMS
                         : NotificationType.BOT_ALERT.equals(type) ? BOT_IDLE_PARAMS
                         : NotificationType.MAP_DEPOSIT_ALERT.equals(type) ? MAP_DEPOSIT_BOT_PARAMS
                         : NotificationType.CONTRACT_DEADLINE.equals(type) ? CONTRACT_DEADLINE_PARAMS : null;

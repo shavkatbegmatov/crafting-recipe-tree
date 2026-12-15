@@ -3,12 +3,15 @@ from __future__ import annotations
 
 import http.client
 import io
+import math
 import sqlite3
+import struct
 import time
 import unittest
 import urllib.error
 from unittest.mock import MagicMock, patch
 
+import erz_protocol
 import site_sync
 
 _CFG = {'url': 'https://example.invalid', 'token': 'erzm_testtoken123'}
@@ -106,6 +109,55 @@ class LivePusherLoopResilienceTest(unittest.TestCase):
         self.assertEqual(calls, 2)
         self.assertFalse(live._failing)
         self.assertIn('bot-1', live._sent)
+
+
+class WalletTrackingTest(unittest.TestCase):
+    def test_parse_user_inventory_valid_and_invalid(self):
+        frame = bytes([erz_protocol.TYPE_USER_INVENTORY]) + struct.pack('<3d', 814692.0, 0.0, 0.0)
+        self.assertEqual(erz_protocol.parse_user_inventory(frame), {'fed': 8146.92, 'cred': 0.0, 'erzc': 0.0})
+
+        multi = frame + b'\x16rest_payload'
+        self.assertEqual(erz_protocol.parse_user_inventory(multi)['fed'], 8146.92)
+
+        self.assertIsNone(erz_protocol.parse_user_inventory(frame[:-1]))
+        self.assertIsNone(erz_protocol.parse_user_inventory(b'\x16' + frame[1:]))
+        neg = bytes([erz_protocol.TYPE_USER_INVENTORY]) + struct.pack('<3d', -10.0, 0.0, 0.0)
+        self.assertIsNone(erz_protocol.parse_user_inventory(neg))
+        nan = bytes([erz_protocol.TYPE_USER_INVENTORY]) + struct.pack('<3d', math.nan, 0.0, 0.0)
+        self.assertIsNone(erz_protocol.parse_user_inventory(nan))
+
+    def test_live_pusher_wallet_baseline_settle_and_zero_bots(self):
+        live = site_sync.LivePusher(_CFG)
+        t0 = 1_700_000_000.0
+        live.update_wallet(t0, 15156.68)
+        self.assertEqual(live.due_wallet(t0), {'fed': 15156.68, 't': int(round(t0 * 1000))})
+
+        live.mark_wallet_sent(15156.68)
+        self.assertIsNone(live.due_wallet(t0))
+
+        # Yangilanish 2 soniyalik settle oynasida kutiladi, keyin ketadi
+        live.update_wallet(t0 + 0.5, 21340.34)
+        self.assertIsNone(live.due_wallet(t0 + 1.0))
+        self.assertEqual(live.due_wallet(t0 + 2.6), {'fed': 21340.34, 't': int(round((t0 + 0.5) * 1000))})
+
+        # Bots bo'lmasa ham LivePusher.run() balansni yuboradi
+        live2 = site_sync.LivePusher(_CFG)
+        live2.update_wallet(t0, 5000.0)
+        pushed = []
+
+        def fake_push(_cfg, payload, path, timeout=None):
+            pushed.append((path, payload))
+            live2.stopped = True
+            return {'status': 'baseline', 'delta': 0.0}
+
+        with patch('site_sync.time.sleep', return_value=None), \
+             patch('site_sync.time.time', return_value=t0 + 0.1), \
+             patch('site_sync.push', side_effect=fake_push), \
+             patch('builtins.print'):
+            live2.run()
+
+        self.assertEqual(pushed, [(site_sync.WALLET_PATH, {'fed': 5000.0, 't': int(round(t0 * 1000))})])
+        self.assertEqual(live2._wallet_sent, 5000.0)
 
 
 if __name__ == '__main__':

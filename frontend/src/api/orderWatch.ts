@@ -101,3 +101,37 @@ export function parseOrderFilledParams(raw: string | null | undefined): OrderFil
     return null
   }
 }
+
+/** WALLET_INCOME bildirishnomasidagi ehtimoliy mos order. */
+export interface WalletIncomeMatch {
+  code: string
+  baseId?: string
+  hub?: string | null
+  itemId?: number
+  name?: string | null
+  nameUz?: string | null
+  nameEn?: string | null
+  nameUzCyr?: string | null
+}
+
+/** WALLET_INCOME params JSON'i: balans o'sishi, joriy balans va ehtimoliy orderlar. */
+export interface WalletIncomeParams {
+  delta: number
+  balance: number
+  prevBalance?: number
+  matches: WalletIncomeMatch[]
+}
+
+export function parseWalletIncomeParams(raw: string | null | undefined): WalletIncomeParams | null {
+  if (!raw) return null
+  try {
+    const p = JSON.parse(raw)
+    if (!p || typeof p.delta !== 'number' || typeof p.balance !== 'number' || p.delta <= 0) return null
+    const matches = Array.isArray(p.matches)
+      ? (p.matches as WalletIncomeMatch[]).filter((m) => m && typeof m.code === 'string')
+      : []
+    return { delta: p.delta, balance: p.balance, prevBalance: p.prevBalance, matches }
+  } catch {
+    return null
+  }
+}
