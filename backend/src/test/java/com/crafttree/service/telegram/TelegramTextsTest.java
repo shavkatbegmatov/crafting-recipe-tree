@@ -116,6 +116,11 @@ class TelegramTextsTest {
              {"code":"Alumite","itemId":5,"name":"Алюмит","nameEn":"Alumite","side":"ask","myPrice":2.0,"rivalPrice":1.95},
              {"code":"CarbonMass","side":"bid","myPrice":1500,"rivalPrice":1510.5}]}""";
 
+    private static final String ORDER_FILLED_PARAMS = """
+            {"baseId":"base-123456789","hub":"Хаб «Диа»","count":3,"fills":[
+             {"code":"Alumite","itemId":5,"name":"Алюмит","nameUz":"Alyumit","nameEn":"Alumite","side":"ask","filledQty":320,"remainingQty":180,"price":2.5,"total":800,"pieces":false,"complete":false},
+             {"code":"Drill","side":"bid","filledQty":2,"remainingQty":0,"price":1500,"total":3000,"pieces":true,"complete":true}]}""";
+
     @Test
     @DisplayName("orderlar: tomon, item, sizning va raqib narxi; qolganlari soni; nomsiz hab — #id oxiri")
     void orderUndercut() {
@@ -135,6 +140,32 @@ class TelegramTextsTest {
         assertThat(TelegramTexts.orderUndercut("ru", "not json", null)).isNull();
         assertThat(TelegramTexts.orderUndercut("ru", "{\"orders\":[{\"code\":\"X\"}]}", null)).isNull();
         assertThat(TelegramTexts.supports(NotificationType.ORDER_UNDERCUT)).isTrue();
+    }
+
+    @Test
+    @DisplayName("order bajarilishi: sotildi/olindi, qolgan yoki to'liq, dona/kg, buzilgan params")
+    void orderFilled() {
+        String html = TelegramTexts.notification("ru", NotificationType.ORDER_FILLED, null, ORDER_FILLED_PARAMS,
+                "https://erz-online.uz/trade?mode=orders");
+        assertThat(html)
+                .contains("💰 <b>Сделки по вашим ордерам</b> (Хаб «Диа»)")
+                .contains("Продано Алюмит:")
+                .contains("Куплено Drill:")
+                .contains("шт")
+                .contains("(полностью)")
+                .contains("…и ещё 1")
+                .contains("<a href=\"https://erz-online.uz/trade?mode=orders\">Открыть мои ордера</a>");
+        assertThat(TelegramTexts.orderFilled("uz", ORDER_FILLED_PARAMS, null))
+                .contains("Orderlaringiz bajarildi")
+                .contains("Sotildi — Alyumit:")
+                .contains("(qoldi");
+        assertThat(TelegramTexts.orderFilled("en", ORDER_FILLED_PARAMS, null))
+                .contains("Your orders filled")
+                .contains("Sold Alumite:")
+                .contains("Bought Drill:");
+        assertThat(TelegramTexts.orderFilled("ru", "not json", null)).isNull();
+        assertThat(TelegramTexts.orderFilled("ru", "{\"fills\":[{\"code\":\"X\"}]}", null)).isNull();
+        assertThat(TelegramTexts.supports(NotificationType.ORDER_FILLED)).isTrue();
     }
 
     private static final String BOT_IDLE_PARAMS = """
@@ -173,6 +204,7 @@ class TelegramTextsTest {
                 String params = NotificationType.PRICE_ALERT.equals(type) ? PARAMS
                         : NotificationType.ROUTE_ALERT.equals(type) ? ROUTE_PARAMS
                         : NotificationType.ORDER_UNDERCUT.equals(type) ? ORDER_PARAMS
+                        : NotificationType.ORDER_FILLED.equals(type) ? ORDER_FILLED_PARAMS
                         : NotificationType.BOT_ALERT.equals(type) ? BOT_IDLE_PARAMS
                         : NotificationType.CONTRACT_DEADLINE.equals(type) ? CONTRACT_DEADLINE_PARAMS : null;
                 assertThat(TelegramTexts.notification(lang, type, "pilot", params, null))

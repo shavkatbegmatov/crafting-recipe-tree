@@ -196,4 +196,29 @@ class OrderWatchServiceTest {
         assertThat(service.check(snapshot("Хаб «Диа»"), NOW)).isZero();
         verifyNoInteractions(notificationService);
     }
+
+    @Test
+    @DisplayName("check — oldingi snapshotga nisbatan order hajmi kamaysa ORDER_FILLED yuboriladi")
+    void notifiesOrderFilled() throws Exception {
+        watch("Pilot");
+        Map<String, OrderStanding.Book> prev = Map.of("alumite",
+                new OrderStanding.Book("Alumite", List.of(o(2.0, 500, "Pilot")), List.of()));
+        when(marketService.previousOwnedBook(DIA)).thenReturn(prev);
+        book.put("alumite", new OrderStanding.Book("Alumite", List.of(o(2.0, 150, "Pilot"), o(2.5, 100, "Rival")), List.of()));
+
+        assertThat(service.check(snapshot("Хаб «Диа»"), NOW)).isEqualTo(1);
+
+        ArgumentCaptor<String> params = ArgumentCaptor.forClass(String.class);
+        verify(notificationService).notifyUser(eq(user), eq(NotificationType.ORDER_FILLED), isNull(),
+                eq("/trade?mode=orders"), params.capture());
+        JsonNode p = new ObjectMapper().readTree(params.getValue());
+        assertThat(p.get("hub").asText()).isEqualTo("Хаб «Диа»");
+        JsonNode first = p.get("fills").get(0);
+        assertThat(first.get("code").asText()).isEqualTo("Alumite");
+        assertThat(first.get("side").asText()).isEqualTo("ask");
+        assertThat(first.get("filledQty").asDouble()).isEqualTo(350.0);
+        assertThat(first.get("remainingQty").asDouble()).isEqualTo(150.0);
+        assertThat(first.get("total").asDouble()).isEqualTo(700.0);
+        assertThat(first.get("complete").asBoolean()).isFalse();
+    }
 }

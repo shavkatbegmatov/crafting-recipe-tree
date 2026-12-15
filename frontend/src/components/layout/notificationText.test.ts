@@ -74,6 +74,29 @@ describe('notificationText', () => {
     expect(notificationText({ ...n, params: null }, i18n.t, 'ru-RU', getField)).toBe('Ваши ордера перебили')
   })
 
+  it('ORDER_FILLED: sotildi/olindi, dona/kg, qolganlari soni va buzuq params', () => {
+    const n = { ...base, type: 'ORDER_FILLED' as const, link: '/trade?mode=orders' }
+    const askParams = JSON.stringify({
+      baseId: 'dia', hub: 'Хаб «Диа»', count: 2,
+      fills: [
+        { code: 'Alumite', name: 'Алюмит', side: 'ask', filledQty: 320, remainingQty: 180, price: 2.5, total: 800, pieces: false },
+        { code: 'Drill', side: 'bid', filledQty: 2, remainingQty: 0, price: 1500, total: 3000, pieces: true },
+      ],
+    })
+    expect(notificationText({ ...n, params: askParams }, i18n.t, 'ru-RU', getField).replace(/\s/g, ' '))
+      .toBe('Продано — Алюмит: 320 кг ≈ 800,00 ₣ (Хаб «Диа») · ещё сделок: 1')
+
+    const bidParams = JSON.stringify({
+      baseId: 'base-123456789', hub: null, count: 1,
+      fills: [{ code: 'Drill', side: 'bid', filledQty: 2, remainingQty: 0, price: 1500, total: 3000, pieces: true }],
+    })
+    expect(notificationText({ ...n, params: bidParams }, i18n.t, 'ru-RU', getField).replace(/\s/g, ' '))
+      .toBe('Куплено — Drill: 2 шт ≈ 3 000 ₣ (#456789)')
+
+    expect(notificationText({ ...n, params: '{"fills":[]}' }, i18n.t, 'ru-RU', getField)).toBe('Сделка по вашему ордеру')
+    expect(notificationText({ ...n, params: null }, i18n.t, 'ru-RU', getField)).toBe('Сделка по вашему ордеру')
+  })
+
   it("BOT_ALERT: idle, cargo, energy, botName bo'lmasa id boshi, params buzuq — umumiy matn", () => {
     const n = { ...base, type: 'BOT_ALERT' as const, link: '/map?x=4903&y=21578&z=6' }
     const idle = JSON.stringify({

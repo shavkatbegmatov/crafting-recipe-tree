@@ -29,6 +29,9 @@ public final class NotificationType {
     /** Foydalanuvchiga: o'yindagi orderidan yaxshiroq narx qo'yildi (params — JSON). */
     public static final String ORDER_UNDERCUT = "ORDER_UNDERCUT";
 
+    /** Foydalanuvchiga: o'yindagi orderi qisman yoki to'liq bajarildi / sotildi (params — JSON). */
+    public static final String ORDER_FILLED = "ORDER_FILLED";
+
     /** Foydalanuvchiga: bot to'xtab qoldi, trumi to'ldi yoki energiyasi tugadi (params — JSON). */
     public static final String BOT_ALERT = "BOT_ALERT";
 

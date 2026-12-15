@@ -61,3 +61,43 @@ export function parseOrderUndercutParams(raw: string | null | undefined): OrderU
     return null
   }
 }
+
+/** ORDER_FILLED bildirishnomasidagi bitta bajarilgan order. */
+export interface OrderFill {
+  code: string
+  side: 'ask' | 'bid'
+  filledQty: number
+  remainingQty: number
+  price: number
+  total: number
+  pieces?: boolean
+  complete?: boolean
+  itemId?: number
+  name?: string | null
+  nameUz?: string | null
+  nameEn?: string | null
+  nameUzCyr?: string | null
+}
+
+/** ORDER_FILLED params JSON'i: hab va bajarilgan orderlar ro'yxati. */
+export interface OrderFilledParams {
+  baseId: string
+  hub: string | null
+  count: number
+  fills: OrderFill[]
+}
+
+export function parseOrderFilledParams(raw: string | null | undefined): OrderFilledParams | null {
+  if (!raw) return null
+  try {
+    const p = JSON.parse(raw)
+    if (!p || !Array.isArray(p.fills)) return null
+    const fills = (p.fills as OrderFill[]).filter(
+      (f) => f && typeof f.code === 'string' && typeof f.filledQty === 'number' && typeof f.total === 'number',
+    )
+    if (fills.length === 0) return null
+    return { ...p, fills, count: typeof p.count === 'number' ? p.count : fills.length } as OrderFilledParams
+  } catch {
+    return null
+  }
+}

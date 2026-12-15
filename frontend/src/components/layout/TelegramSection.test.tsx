@@ -109,7 +109,7 @@ describe('TelegramSection (profil menyusi)', () => {
       await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
     }
 
-    it('ulanmagan — tanlov yo\'q; ulangan — yig\'ilgan, ochilganda 7 ta belgi', async () => {
+    it('ulanmagan — tanlov yo\'q; ulangan — yig\'ilgan, ochilganda 8 ta belgi', async () => {
       state.status = status({})
       await render()
       expect(host.querySelector('[data-testid="telegram-types"]')).toBeNull()
@@ -117,15 +117,15 @@ describe('TelegramSection (profil menyusi)', () => {
       state.status = status({ linked: true, lang: 'en', mutedTypes: ['ACCESS_REQUEST_APPROVED'] })
       qc.clear()
       await render()
-      expect(toggle().textContent).toBe('What to send· 6 of 7') // bo'shliqni gap beradi
+      expect(toggle().textContent).toBe('What to send· 7 of 8') // bo'shliqni gap beradi
       expect(toggle().getAttribute('aria-expanded')).toBe('false')
       expect(host.querySelectorAll('input[type="checkbox"]')).toHaveLength(0)
 
       await click(toggle())
       const boxes = [...host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')]
-      expect(boxes.map((b) => b.dataset.group)).toEqual(['prices', 'routes', 'orders', 'bots', 'contracts', 'mentions', 'access'])
+      expect(boxes.map((b) => b.dataset.group)).toEqual(['prices', 'routes', 'orders', 'orderFills', 'bots', 'contracts', 'mentions', 'access'])
       // Admin arizalarining bitta turi o'chirilgan — butun guruh o'chiq ko'rinadi
-      expect(boxes.map((b) => b.checked)).toEqual([true, true, true, true, true, true, false])
+      expect(boxes.map((b) => b.checked)).toEqual([true, true, true, true, true, true, true, false])
       expect(host.textContent).toContain('Muted notifications stay on the site')
     })
 
@@ -138,12 +138,12 @@ describe('TelegramSection (profil menyusi)', () => {
       await click(box('prices'))
       expect(state.setMuted).toHaveBeenLastCalledWith(['ACCESS_REQUEST_APPROVED', 'PRICE_ALERT'])
       expect(box('prices').checked).toBe(false)
-      expect(toggle().textContent).toContain('5 of 7')
+      expect(toggle().textContent).toContain('6 of 8')
 
       await click(box('access'))
       expect(state.setMuted).toHaveBeenLastCalledWith(['PRICE_ALERT'])
       expect(box('access').checked).toBe(true)
-      expect(toggle().textContent).toContain('6 of 7')
+      expect(toggle().textContent).toContain('7 of 8')
     })
 
     it('saqlanmadi — oldingi holat qaytadi va xato ko\'rsatiladi', async () => {
@@ -156,7 +156,7 @@ describe('TelegramSection (profil menyusi)', () => {
 
       expect(state.setMuted).toHaveBeenCalledWith(['CHAT_MENTION'])
       expect(box('mentions').checked).toBe(true)
-      expect(toggle().textContent).toContain('7 of 7')
+      expect(toggle().textContent).toContain('8 of 8')
       expect(state.toastErr).toHaveBeenCalledWith(i18n.t('telegram.error'))
     })
 
@@ -164,12 +164,12 @@ describe('TelegramSection (profil menyusi)', () => {
       state.status = status({
         linked: true, lang: 'en',
         mutedTypes: ['ACCESS_REQUEST_APPROVED', 'ACCESS_REQUEST_REJECTED', 'ACCESS_REQUEST_SUBMITTED',
-          'BOT_ALERT', 'CHAT_MENTION', 'CONTRACT_DEADLINE', 'ORDER_UNDERCUT', 'PRICE_ALERT', 'ROUTE_ALERT'],
+          'BOT_ALERT', 'CHAT_MENTION', 'CONTRACT_DEADLINE', 'ORDER_FILLED', 'ORDER_UNDERCUT', 'PRICE_ALERT', 'ROUTE_ALERT'],
       })
       await render()
       await click(toggle())
 
-      expect(toggle().textContent).toContain('0 of 7')
+      expect(toggle().textContent).toContain('0 of 8')
       expect(host.textContent).toContain('Nothing is sent to Telegram right now.')
     })
   })

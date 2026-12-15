@@ -10,6 +10,7 @@ import com.crafttree.entity.OrderWatchHit;
 import com.crafttree.entity.User;
 import com.crafttree.repository.OrderWatchHitRepository;
 import com.crafttree.repository.OrderWatchRepository;
+import com.crafttree.util.GameUnits;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -112,6 +113,7 @@ public class OrderWatchService {
         }
         String base = event.baseId();
         Map<String, OrderStanding.Book> book = marketService.latestOwnedBook(base);
+        Map<String, OrderStanding.Book> prevBook = marketService.previousOwnedBook(base);
         LocalDateTime nowLocal = LocalDateTime.ofInstant(now, ZoneId.systemDefault());
         Map<String, CraftItem> catalog = null; // item nomlari — faqat xabar yuborilganda yuklanadi
         String hub = event.baseName();
@@ -159,6 +161,21 @@ public class OrderWatchService {
                         LINK, params(found, base, hub, catalog));
                 sent++;
             }
+            if (prevBook != null && !prevBook.isEmpty()) {
+                List<OrderFillDetector.Fill> fills = OrderFillDetector.detect(prevBook, book, watch.getNick());
+                if (!fills.isEmpty()) {
+                    if (catalog == null) {
+                        catalog = marketService.catalogByCode();
+                        if (hub == null) {
+                            hub = marketService.bases().stream().filter(b -> base.equals(b.id()))
+                                    .map(MarketBaseDto::name).filter(Objects::nonNull).findFirst().orElse(null);
+                        }
+                    }
+                    notificationService.notifyUser(watch.getUser(), NotificationType.ORDER_FILLED, null,
+                            LINK, fillParams(fills, base, hub, catalog));
+                    sent++;
+                }
+            }
         }
         return sent;
     }
@@ -188,6 +205,42 @@ public class OrderWatchService {
         p.put("hub", hub);
         p.put("count", found.size());
         p.put("orders", listed);
+        try {
+            return JSON.writeValueAsString(p);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Bajarilgan orderlar bildirishnomasi matni uchun parametrlar. */
+    private static String fillParams(List<OrderFillDetector.Fill> fills, String baseId, String hub,
+                                     Map<String, CraftItem> catalog) {
+        List<Map<String, Object>> listed = new ArrayList<>();
+        for (OrderFillDetector.Fill f : fills.subList(0, Math.min(MAX_LISTED, fills.size()))) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("code", f.code());
+            CraftItem item = catalog.get(f.key());
+            if (item != null) {
+                m.put("itemId", item.getId());
+                m.put("name", item.getName());
+                m.put("nameUz", item.getNameUz());
+                m.put("nameEn", item.getNameEn());
+                m.put("nameUzCyr", item.getNameUzCyr());
+            }
+            m.put("side", f.side());
+            m.put("filledQty", f.filledQty());
+            m.put("remainingQty", f.remainingQty());
+            m.put("price", f.price());
+            m.put("total", f.estimatedTotal());
+            m.put("pieces", GameUnits.isPieces(f.code()));
+            m.put("complete", f.complete());
+            listed.add(m);
+        }
+        Map<String, Object> p = new LinkedHashMap<>();
+        p.put("baseId", baseId);
+        p.put("hub", hub);
+        p.put("count", fills.size());
+        p.put("fills", listed);
         try {
             return JSON.writeValueAsString(p);
         } catch (JsonProcessingException e) {
