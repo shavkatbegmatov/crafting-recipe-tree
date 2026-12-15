@@ -75,11 +75,14 @@ public class TelegramService {
     private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9_-]{16,64}");
     private static final SecureRandom RANDOM = new SecureRandom();
 
+    static final int MAX_PHOTO_CAPTION = 1000;
+
     private final TelegramBotClient bot;
     private final TelegramLinkRepository links;
     private final TelegramLinkTokenRepository tokens;
     private final UserRepository users;
     private final TelegramMutedTypeRepository mutes;
+    private final TelegramItemMediaService media;
 
     /** Telegram yangilanishlarni yuboradigan ochiq HTTPS manzil. Bo'sh — webhook o'rnatilmaydi. */
     @Value("${app.telegram.webhook-url:}")
@@ -147,7 +150,15 @@ public class TelegramService {
         }
         List<String> muted = mutedTypes(user.getId());
         return links.findById(user.getId())
-                .map(l -> new TelegramStatusDto(true, true, l.getUsername(), l.getFirstName(), l.getLang(), l.getLinkedAt(), muted))
+                .map(l -> new TelegramStatusDto(
+                        true,
+                        true,
+                        l.getUsername(),
+                        l.getFirstName(),
+                        l.getLang(),
+                        l.getLinkedAt(),
+                        muted,
+                        TelegramLink.normalizeImageMode(l.getImageMode())))
                 .orElseGet(() -> TelegramStatusDto.notLinked(muted));
     }
 
@@ -173,6 +184,18 @@ public class TelegramService {
         TelegramLink link = links.findById(user.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Telegram is not linked"));
         link.setLang(TelegramTexts.normalizeLang(lang));
+        return status(user);
+    }
+
+    /** Bot xabarlarida material rasmlarini ko'rsatish rejimini saqlaydi (`preview`, `photo`, `off`). */
+    @Transactional
+    public TelegramStatusDto setImageMode(User user, String mode) {
+        if (mode == null || !TelegramLink.IMAGE_MODES.contains(mode.strip().toLowerCase(Locale.ROOT))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown image mode");
+        }
+        TelegramLink link = links.findById(user.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Telegram is not linked"));
+        link.setImageMode(TelegramLink.normalizeImageMode(mode));
         return status(user);
     }
 
@@ -218,7 +241,10 @@ public class TelegramService {
     public void sendTest(User user) {
         TelegramLink link = links.findById(user.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Telegram is not linked"));
-        switch (bot.sendMessage(link.getChatId(), text(link.getLang(), "test"))) {
+        List<String> sample = media == null ? List.of() : media.sampleTestCode();
+        TelegramBotClient.SendResult res = sendWithMedia(
+                link.getChatId(), text(link.getLang(), "test"), link.getImageMode(), sample);
+        switch (res) {
             case OK -> { }
             case BLOCKED -> {
                 links.deleteByUserIdAndChatId(link.getUserId(), link.getChatId());
@@ -429,7 +455,8 @@ public class TelegramService {
                         String html = TelegramTexts.notification(link.getLang(), n.getType(), n.getActorUsername(),
                                 n.getParams(), siteUrl(n.getLink()));
                         if (html != null) {
-                            sendAfterCommit(link.getUserId(), link.getChatId(), html);
+                            List<String> codes = TelegramItemMediaService.extractCodes(n.getType(), n.getParams());
+                            sendAfterCommit(link.getUserId(), link.getChatId(), html, link.getImageMode(), codes);
                         }
                     });
         } catch (RuntimeException e) {
@@ -450,14 +477,23 @@ public class TelegramService {
     }
 
     void reply(long chatId, String html) {
-        sendAfterCommit(null, chatId, html);
+        sendAfterCommit(null, chatId, html, TelegramLink.IMAGE_OFF, List.of());
+    }
+
+    void reply(long chatId, String html, String imageMode, List<String> itemCodes) {
+        sendAfterCommit(null, chatId, html, imageMode, itemCodes);
     }
 
     /** Tranzaksiya commit bo'lgach (bo'lmasa — darhol) yuborish oqimiga qo'yadi. */
     private void sendAfterCommit(Long userId, long chatId, String html) {
+        sendAfterCommit(userId, chatId, html, TelegramLink.IMAGE_OFF, List.of());
+    }
+
+    private void sendAfterCommit(Long userId, long chatId, String html, String imageMode, List<String> itemCodes) {
+        List<String> safeCodes = itemCodes == null ? List.of() : List.copyOf(itemCodes);
         Runnable task = () -> {
             try {
-                deliver(userId, chatId, html);
+                deliver(userId, chatId, html, imageMode, safeCodes);
             } catch (RuntimeException e) {
                 log.warn("Telegram yuborishda xato: {}", bot.redact(e.toString()));
             }
@@ -476,10 +512,38 @@ public class TelegramService {
 
     /** Yuboradi; foydalanuvchi botni bloklagan bo'lsa uning bog'lanishini o'chiradi. */
     void deliver(Long userId, long chatId, String html) {
-        if (bot.sendMessage(chatId, html) == TelegramBotClient.SendResult.BLOCKED && userId != null
-                && links.deleteByUserIdAndChatId(userId, chatId) > 0) {
+        deliver(userId, chatId, html, TelegramLink.IMAGE_OFF, List.of());
+    }
+
+    void deliver(Long userId, long chatId, String html, String imageMode, List<String> itemCodes) {
+        if (sendWithMedia(chatId, html, imageMode, itemCodes) == TelegramBotClient.SendResult.BLOCKED
+                && userId != null && links.deleteByUserIdAndChatId(userId, chatId) > 0) {
             log.info("Telegram: bot bloklangan — user {} bog'lanishi o'chirildi", userId);
         }
+    }
+
+    private TelegramBotClient.SendResult sendWithMedia(
+            long chatId, String html, String imageMode, List<String> itemCodes) {
+        String mode = TelegramLink.normalizeImageMode(imageMode);
+        if (media == null || itemCodes == null || itemCodes.isEmpty() || TelegramLink.IMAGE_OFF.equals(mode)) {
+            return bot.sendMessage(chatId, html);
+        }
+        if (TelegramLink.IMAGE_PHOTO.equals(mode)
+                && TelegramItemMediaService.plainTextLength(html) <= MAX_PHOTO_CAPTION) {
+            byte[] png = media.renderPhotoStrip(itemCodes);
+            if (png != null) {
+                TelegramBotClient.SendResult res = bot.sendPhoto(chatId, png, "item.png", html);
+                if (res != TelegramBotClient.SendResult.FAILED) {
+                    return res;
+                }
+            }
+        }
+        String previewPath = media.previewPath(itemCodes);
+        String previewUrl = previewPath == null ? null : siteUrl(previewPath);
+        if (previewUrl != null && (TelegramLink.IMAGE_PREVIEW.equals(mode) || TelegramLink.IMAGE_PHOTO.equals(mode))) {
+            return bot.sendMessage(chatId, html, previewUrl);
+        }
+        return bot.sendMessage(chatId, html);
     }
 
     private String botUsername() {

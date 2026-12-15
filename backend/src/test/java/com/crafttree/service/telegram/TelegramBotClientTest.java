@@ -192,4 +192,41 @@ class TelegramBotClientTest {
         assertThat(bodies.get(0).has("language_code")).isFalse();
         assertThat(bodies.get(1).path("language_code").asText()).isEqualTo("en");
     }
+
+    @Test
+    @DisplayName("sendMessage(previewUrl) — prefer_small_media prevyu parametrlarini qo'shadi")
+    void sendsMessageWithSmallMediaPreview() {
+        String preview = "https://erz-online.uz/api/telegram/media/Borate.png";
+        assertThat(client.sendMessage(42L, "<b>Borate</b>", preview)).isEqualTo(TelegramBotClient.SendResult.OK);
+
+        JsonNode opts = bodies.get(0).path("link_preview_options");
+        assertThat(opts.path("is_disabled").asBoolean()).isFalse();
+        assertThat(opts.path("url").asText()).isEqualTo(preview);
+        assertThat(opts.path("prefer_small_media").asBoolean()).isTrue();
+        assertThat(opts.path("show_above_text").asBoolean()).isFalse();
+    }
+
+    @Test
+    @DisplayName("sendPhoto — multipart PNG, HTML caption, 429 retry va 403 BLOCKED")
+    void sendsPhoto() {
+        byte[] png = new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A};
+        assertThat(client.sendPhoto(55L, png, "borate.png", "<b>Borate</b>"))
+                .isEqualTo(TelegramBotClient.SendResult.OK);
+
+        assertThat(paths).containsExactly("/bot" + TOKEN + "/sendPhoto");
+        assertThat(contentTypes.get(0)).startsWith("multipart/form-data; boundary=");
+        assertThat(lengths.get(0)).isNotNull().matches("\\d+");
+        assertThat(rawBodies.get(0))
+                .contains("name=\"chat_id\"\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n55\r\n")
+                .contains("name=\"parse_mode\"\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\nHTML\r\n")
+                .contains("name=\"caption\"\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n<b>Borate</b>\r\n")
+                .contains("name=\"photo\"; filename=\"borate.png\"\r\nContent-Type: image/png");
+
+        replies.add(new Object[]{429, "{\"ok\":false,\"error_code\":429,\"parameters\":{\"retry_after\":1}}"});
+        assertThat(client.sendPhoto(55L, png, "a.png", null)).isEqualTo(TelegramBotClient.SendResult.OK);
+        assertThat(paths).hasSize(3);
+
+        replies.add(new Object[]{403, "{\"ok\":false,\"error_code\":403,\"description\":\"Forbidden: bot was blocked\"}"});
+        assertThat(client.sendPhoto(55L, png, "a.png", null)).isEqualTo(TelegramBotClient.SendResult.BLOCKED);
+    }
 }

@@ -1824,7 +1824,14 @@
       "contracts": "Kontrakt muddatlari",
       "mentions": "Chatda eslatishlar",
       "access": "Admin huquqi arizalari"
-    }
+    },
+    "imageModeTitle": "Botda material rasmi",
+    "imageMode_preview": "Prevyu",
+    "imageMode_photo": "Rasm",
+    "imageMode_off": "O'chiq",
+    "imageModeHint_preview": "Ixcham xabar va kichik rasm prevyusi.",
+    "imageModeHint_photo": "Matn tepasida aniq rasm kartochkasi.",
+    "imageModeHint_off": "Faqat matn, rasmsiz."
   },
   "botAlerts": {
     "title": "Botlar haqida bildirishnomalar",

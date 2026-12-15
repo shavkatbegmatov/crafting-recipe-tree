@@ -81,13 +81,20 @@ class TelegramCommandServiceTest {
     }
 
     private void stubLinked(String lang) {
-        when(links.findByChatId(CHAT)).thenReturn(Optional.of(TelegramLink.builder().userId(1L).chatId(CHAT).lang(lang).build()));
+        when(links.findByChatId(CHAT)).thenReturn(Optional.of(
+                TelegramLink.builder().userId(1L).chatId(CHAT).lang(lang).imageMode(TelegramLink.IMAGE_PREVIEW).build()));
         when(users.findById(1L)).thenReturn(Optional.of(user));
     }
 
     private String captureReply() {
         ArgumentCaptor<String> html = ArgumentCaptor.forClass(String.class);
         verify(telegram).reply(eq(CHAT), html.capture());
+        return html.getValue();
+    }
+
+    private String captureMediaReply(List<String> expectedCodes) {
+        ArgumentCaptor<String> html = ArgumentCaptor.forClass(String.class);
+        verify(telegram).reply(eq(CHAT), html.capture(), eq(TelegramLink.IMAGE_PREVIEW), eq(expectedCodes));
         return html.getValue();
     }
 
@@ -198,7 +205,7 @@ class TelegramCommandServiceTest {
 
         commands.handleUpdate(update("/orders", "private"), NOW);
 
-        String reply = captureReply();
+        String reply = captureMediaReply(List.of("Zircon", "Iron"));
         assertThat(reply)
                 .contains("Мои ордера</b> (Trader&lt;1&gt;)")
                 .contains("всего 2, перебито: <b>1</b>")
@@ -236,7 +243,7 @@ class TelegramCommandServiceTest {
         reset(telegram);
         lenient().when(telegram.siteUrl(anyString())).thenAnswer(inv -> "https://erz-online.uz" + inv.getArgument(0));
         commands.handleUpdate(update("/price железо", "private"), NOW);
-        String detail = captureReply();
+        String detail = captureMediaReply(List.of("Iron"));
         assertThat(detail)
                 .contains("💎 <b>Железо</b>")
                 .contains("Купить дешевле: <b>18,00 ₣</b> — Марекс")
@@ -269,7 +276,7 @@ class TelegramCommandServiceTest {
                 "zircon", CraftItem.builder().gameCode("Zircon").name("Циркон").nameUz("Sirkon").build()));
 
         commands.handleUpdate(update("/routes all", "private"), NOW);
-        assertThat(captureReply())
+        assertThat(captureMediaReply(List.of("Zircon")))
                 .contains("Eng foydali yo'llar (barcha hablar)")
                 .contains("Sirkon: Dia → Old — <b>+750,00 ₣</b> (50,00 kg)")
                 .contains("https://erz-online.uz/trade");
@@ -289,10 +296,12 @@ class TelegramCommandServiceTest {
                 NOW.minusSeconds(3600), null, false, LocalDateTime.now(), LocalDateTime.now(),
                 List.of(new ContractDto.ContractRequirementDto(6L, new BigDecimal("2"), BigDecimal.ZERO)));
         when(contractService.list(user, null)).thenReturn(List.of(done, active, expired));
+        when(marketService.catalogByCode()).thenReturn(Map.of(
+                "steel", CraftItem.builder().id(5L).gameCode("SteelPlate").build()));
 
         commands.handleUpdate(update("/contracts", "private"), NOW);
 
-        String reply = captureReply();
+        String reply = captureMediaReply(List.of("SteelPlate"));
         assertThat(reply)
                 .contains("Контракты (2)")
                 .doesNotContain("Готовый")

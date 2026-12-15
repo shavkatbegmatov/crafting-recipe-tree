@@ -1824,7 +1824,14 @@
       "contracts": "Contract deadlines",
       "mentions": "Chat mentions",
       "access": "Admin access requests"
-    }
+    },
+    "imageModeTitle": "Item images in bot",
+    "imageMode_preview": "Preview",
+    "imageMode_photo": "Photo",
+    "imageMode_off": "Off",
+    "imageModeHint_preview": "Compact message with a small item thumbnail.",
+    "imageModeHint_photo": "Card with crisp item artwork above text.",
+    "imageModeHint_off": "Text only, no images."
   },
   "botAlerts": {
     "title": "Bot alerts",

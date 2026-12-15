@@ -55,6 +55,8 @@ class TelegramServiceTest {
     UserRepository users;
     @Mock
     TelegramMutedTypeRepository mutes;
+    @Mock
+    TelegramItemMediaService media;
     @InjectMocks
     TelegramService service;
 
@@ -436,5 +438,78 @@ class TelegramServiceTest {
         } finally {
             Files.deleteIfExists(file);
         }
+    }
+
+    @Test
+    @DisplayName("setImageMode — preview/photo/off saqlanadi; noma'lum rejim 400, ulanmagan 404")
+    void setImageModeValidationAndSave() {
+        when(bot.isEnabled()).thenReturn(true);
+        TelegramLink link = TelegramLink.builder().userId(1L).chatId(CHAT).lang("ru").imageMode("preview").build();
+        when(links.findById(1L)).thenReturn(Optional.of(link));
+        when(mutes.findByUserId(1L)).thenReturn(List.of());
+
+        TelegramStatusDto updated = service.setImageMode(user, "photo");
+        assertThat(link.getImageMode()).isEqualTo("photo");
+        assertThat(updated.imageMode()).isEqualTo("photo");
+
+        assertThatThrownBy(() -> service.setImageMode(user, "gif"))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+
+        when(links.findById(1L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.setImageMode(user, "off"))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+    }
+
+    @Test
+    @DisplayName("onNotification — preview/photo/off rejimlari va sendPhoto xatosida matn fallback")
+    void notificationImageModes() {
+        service.setPublicUrl("https://erz-online.uz");
+        when(bot.isEnabled()).thenReturn(true);
+        when(mutes.existsByUserIdAndType(1L, NotificationType.PRICE_ALERT)).thenReturn(false);
+
+        Notification n = Notification.builder()
+                .recipient(user)
+                .type(NotificationType.PRICE_ALERT)
+                .params("{\"code\":\"Borate\",\"side\":\"ask\",\"direction\":\"below\",\"threshold\":2000,\"price\":1900,\"hub\":\"Dia\"}")
+                .link("/market?item=Borate")
+                .build();
+
+        // preview rejimi: link_preview_options bilan sendMessage
+        when(links.findById(1L)).thenReturn(Optional.of(
+                TelegramLink.builder().userId(1L).chatId(CHAT).lang("ru").imageMode("preview").build()));
+        when(media.previewPath(List.of("Borate"))).thenReturn("/api/telegram/media/Borate.png");
+        when(bot.sendMessage(eq(CHAT), anyString(), eq("https://erz-online.uz/api/telegram/media/Borate.png")))
+                .thenReturn(TelegramBotClient.SendResult.OK);
+
+        service.onNotification(user, n);
+        verify(bot).sendMessage(eq(CHAT), contains("Borate"), eq("https://erz-online.uz/api/telegram/media/Borate.png"));
+
+        // photo rejimi: sendPhoto; agar FAILED qaytsa -> prevyu bilan sendMessage fallback
+        byte[] png = new byte[]{1, 2, 3};
+        when(links.findById(1L)).thenReturn(Optional.of(
+                TelegramLink.builder().userId(1L).chatId(CHAT).lang("ru").imageMode("photo").build()));
+        when(media.renderPhotoStrip(List.of("Borate"))).thenReturn(png);
+        when(bot.sendPhoto(eq(CHAT), eq(png), eq("item.png"), anyString()))
+                .thenReturn(TelegramBotClient.SendResult.OK, TelegramBotClient.SendResult.FAILED);
+
+        service.onNotification(user, n);
+        verify(bot).sendPhoto(eq(CHAT), eq(png), eq("item.png"), contains("Borate"));
+
+        service.onNotification(user, n);
+        verify(bot, times(2)).sendMessage(eq(CHAT), contains("Borate"),
+                eq("https://erz-online.uz/api/telegram/media/Borate.png"));
+
+        // off rejimi: media chaqirilmaydi, oddiy sendMessage
+        reset(bot, media);
+        when(bot.isEnabled()).thenReturn(true);
+        when(links.findById(1L)).thenReturn(Optional.of(
+                TelegramLink.builder().userId(1L).chatId(CHAT).lang("ru").imageMode("off").build()));
+        when(bot.sendMessage(eq(CHAT), anyString())).thenReturn(TelegramBotClient.SendResult.OK);
+
+        service.onNotification(user, n);
+        verifyNoInteractions(media);
+        verify(bot).sendMessage(eq(CHAT), contains("Borate"));
     }
 }
