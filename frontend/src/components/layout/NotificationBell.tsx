@@ -18,7 +18,7 @@ import { parseContractDeadlineParams } from '../../api/contracts'
 import { parseMapDepositAlertParams } from '../../api/map'
 import { parsePriceAlertParams } from '../../api/priceAlerts'
 import { parseRouteAlertParams } from '../../api/routeAlerts'
-import { parseOrderFilledParams, parseOrderUndercutParams } from '../../api/orderWatch'
+import { parseOrderFilledParams, parseOrderUndercutParams, parseWalletIncomeParams } from '../../api/orderWatch'
 import { useLocalizedField } from '../../hooks/useLanguage'
 import { formatCoord } from '../../utils/mapBots'
 import { SATELLITES, satelliteName } from '../../utils/mapSatellites'
@@ -33,6 +33,7 @@ const ICONS: Record<NotificationType, { Icon: typeof Bell; cls: string }> = {
   ROUTE_ALERT: { Icon: TrendingUp, cls: 'text-green-400' },
   ORDER_UNDERCUT: { Icon: TrendingDown, cls: 'text-amber-400' },
   ORDER_FILLED: { Icon: CircleDollarSign, cls: 'text-emerald-400' },
+  WALLET_INCOME: { Icon: CircleDollarSign, cls: 'text-emerald-400' },
   BOT_ALERT: { Icon: Bot, cls: 'text-amber-400' },
   MAP_DEPOSIT_ALERT: { Icon: Gem, cls: 'text-cyan-400' },
   CONTRACT_DEADLINE: { Icon: AlarmClock, cls: 'text-amber-400' },
@@ -99,6 +100,23 @@ export function notificationText(
       hub: p.hub || `#${p.baseId.slice(-6)}`,
     })
     return p.count > 1 ? `${text} ${t('notification.orderFilledMore', { n: p.count - 1 })}` : text
+  }
+  if (n.type === 'WALLET_INCOME') {
+    const p = parseWalletIncomeParams(n.params)
+    if (!p) return t('notification.walletIncomeGeneric')
+    const base = t('notification.type.WALLET_INCOME', {
+      delta: formatPrice(p.delta, locale),
+      balance: formatPrice(p.balance, locale),
+    })
+    if (p.matches.length === 0) return base
+    const items = p.matches
+      .map((m) => {
+        const name = getField(m, 'name') || humanizeCode(m.code)
+        const hub = m.hub || (m.baseId ? `#${m.baseId.slice(-6)}` : '')
+        return hub ? `${name} (${hub})` : name
+      })
+      .join(', ')
+    return `${base} · ${t('notification.type.WALLET_INCOME_MATCH', { items })}`
   }
   if (n.type === 'BOT_ALERT') {
     const p = parseBotAlertParams(n.params)

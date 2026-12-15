@@ -5,6 +5,7 @@ import com.crafttree.entity.User;
 import com.crafttree.service.GameStorageService;
 import com.crafttree.service.MarketService;
 import com.crafttree.service.MarketTokenService;
+import com.crafttree.service.WalletAlertService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -24,6 +25,7 @@ import java.util.List;
  *   <li>{@code POST /storage} — recorder o'yindagi baza omborining holatini yuboradi (xuddi shu token).</li>
  *   <li>{@code POST /bases/names} — recorder bilgan hab nomlari (xuddi shu token).</li>
  *   <li>{@code POST /bases/seen} — recorder: market ochiq, narxlar o'zgarmagan (xuddi shu token).</li>
+ *   <li>{@code POST /wallet} — recorder: o'yinchining joriy ₣ balansi (xuddi shu token).</li>
  *   <li>Qolgan GET'lar — saytga kirgan foydalanuvchilar uchun.</li>
  * </ul>
  */
@@ -38,6 +40,7 @@ public class MarketController {
     private final MarketService marketService;
     private final MarketTokenService tokenService;
     private final GameStorageService gameStorageService;
+    private final WalletAlertService walletAlertService;
 
     @PostMapping("/snapshots")
     @Operation(summary = "Recorder'dan market snapshoti qabul qilish (X-Market-Token)")
@@ -75,6 +78,15 @@ public class MarketController {
             @Valid @RequestBody MarketSeenRequest request) {
         User uploader = tokenService.authenticate(token);
         return marketService.confirmSeen(uploader, request);
+    }
+
+    @PostMapping("/wallet")
+    @Operation(summary = "Recorder: o'yinchining joriy ₣ balansi (X-Market-Token) — oshganda sayt va Telegram xabari")
+    public WalletUpdateResultDto wallet(
+            @RequestHeader(value = TOKEN_HEADER, required = false) String token,
+            @Valid @RequestBody WalletUpdateRequest request) {
+        User owner = tokenService.authenticate(token);
+        return walletAlertService.ingest(owner, request);
     }
 
     @GetMapping("/bases")

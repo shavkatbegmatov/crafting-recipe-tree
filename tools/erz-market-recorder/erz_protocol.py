@@ -381,6 +381,20 @@ def message_starts(frame: bytes) -> list[int]:
     return starts
 
 
+def parse_user_inventory(frame: bytes) -> dict | None:
+    """SCUserInventory (21): o'yinchining joriy valyutalari (Fed = ₣, Cred, Erzc).
+
+    O'yin balansni freym boshida 25 baytli xabarda yuboradi (`u8 21 | 3 × f64`);
+    `fed` 1/100 ₣ birligida keladi. Noto'g'ri yoki manfiy bo'lsa None.
+    """
+    if len(frame) < USER_INVENTORY_LEN or frame[0] != TYPE_USER_INVENTORY:
+        return None
+    vals = struct.unpack_from('<3d', frame, 1)
+    if not all(math.isfinite(v) and 0.0 <= v <= _MAX_AMOUNT for v in vals):
+        return None
+    return {'fed': round(vals[0] / 100.0, 2), 'cred': round(vals[1], 2), 'erzc': round(vals[2], 2)}
+
+
 def find_base_inventories(frame: bytes, known_base_ids: set[str] | frozenset = frozenset()) -> list[dict]:
     """Freymdagi SCUserBaseInventory xabarlarini topadi (freym bo'ylab, qat'iy tekshiruv bilan).
 

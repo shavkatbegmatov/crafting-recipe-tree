@@ -448,6 +448,8 @@ class Pusher(threading.Thread):
 # --- botlar joyi real vaqtda ------------------------------------------------
 
 LIVE_PATH = '/api/market/map/bots/live'
+WALLET_PATH = '/api/market/wallet'
+WALLET_SETTLE = 2.0       # bir nechta ketma-ket sotish/tushum jamlanishi uchun kutish (s)
 LIVE_INTERVAL = 1.0       # joy o'zgargan bo'lsa — shuncha soniyada bir yuboriladi
 LIVE_KEEPALIVE = 20.0     # turgan bot ham shuncha soniyada bir (sayt uni "jonli" deb bilsin)
 LIVE_TELEMETRY_INTERVAL = 5.0
@@ -510,6 +512,9 @@ class LivePusher(threading.Thread):
         self._pending: dict[str, list[list[int]]] = {}                     # bot -> [[unix_ms, x, y, seg], ...]
         self._sending: dict[str, int] = {}                                 # bot -> yuborilayotgan _pending max t_ms
         self._failing = False
+        self._wallet: tuple[float, float] | None = None                    # (unix, fed)
+        self._wallet_sent: float | None = None
+        self._wallet_failing = False
 
     def add_points(self, points: list[tuple[str, float, int, int, int]]) -> None:
         if not points:
@@ -598,12 +603,60 @@ class LivePusher(threading.Thread):
                     else:
                         del self._pending[bid]
 
+    def update_wallet(self, ts: float, fed: float) -> None:
+        with self._lock:
+            if self._wallet is None or ts >= self._wallet[0]:
+                self._wallet = (ts, round(fed, 2))
+
+    def due_wallet(self, now: float) -> dict | None:
+        with self._lock:
+            wallet = self._wallet
+            sent = self._wallet_sent
+        if wallet is None:
+            return None
+        ts, fed = wallet
+        if now - ts > LIVE_MAX_AGE:
+            return None
+        if sent is not None and abs(fed - sent) < 0.005:
+            return None
+        if sent is not None and now - ts < WALLET_SETTLE:
+            return None
+        return {'fed': fed, 't': int(round(ts * 1000))}
+
+    def mark_wallet_sent(self, fed: float) -> None:
+        with self._lock:
+            self._wallet_sent = fed
+
+    def _flush_wallet(self, now: float) -> None:
+        w = self.due_wallet(now)
+        if not w:
+            return
+        try:
+            push(self.cfg, w, WALLET_PATH, timeout=_LIVE_TIMEOUT)
+        except AuthError:
+            raise
+        except Rejected as e:
+            if not self._wallet_failing:
+                print(f'    [sayt] balans rad etildi: {e}')
+                self._wallet_failing = True
+            self.mark_wallet_sent(w['fed'])
+            return
+        except (RetryLater, Exception) as e:
+            if not self._wallet_failing:
+                print(f'    [sayt] balansni yuborib bo\'lmadi ({type(e).__name__}: {e}) — keyinroq qayta uriniladi')
+                self._wallet_failing = True
+            return
+        if self._wallet_failing:
+            self._wallet_failing = False
+        self.mark_wallet_sent(w['fed'])
+
     def run(self):
         delay = LIVE_INTERVAL
         while not self.stopped:
             time.sleep(delay)
             now = time.time()
             try:
+                self._flush_wallet(now)
                 bots = self.due(now)
                 if not bots:
                     continue
