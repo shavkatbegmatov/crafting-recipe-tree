@@ -11,6 +11,7 @@ import { formatKg, formatPrice, formatSigned, humanizeCode } from '../../utils/m
 import { hubLabel, type HubBook } from '../../utils/trade'
 import { toast } from '../../utils/toast'
 import Chip from '../ui/Chip'
+import GameCombobox from '../ui/GameCombobox'
 import ItemImageIcon from '../ui/ItemImageIcon'
 import Spinner from '../ui/Spinner'
 
@@ -198,6 +199,16 @@ export default function TradeHistory({ hubs, nameOf, matches, locale }: {
       label: getField(it, 'name') || humanizeCode(it.gameCode!),
     }))
   }, [catalogItems, getField])
+
+  const itemOptions = useMemo(
+    () =>
+      itemChoices.map((c) => ({
+        value: c.label,
+        label: c.label,
+        sublabel: c.code !== c.label ? c.code : undefined,
+      })),
+    [itemChoices],
+  )
 
   const resolvedManualCode = useMemo(() => {
     const raw = mItemInput.trim()
@@ -391,22 +402,20 @@ export default function TradeHistory({ hubs, nameOf, matches, locale }: {
                 <option value="bid">{t('tradeHistory.bought')}</option>
               </select>
             </label>
-            <label className="text-[11px] text-skin-muted space-y-1 lg:col-span-2">
-              <span>{t('tradeHistory.colItem')}</span>
-              <input
+            <div className="text-[11px] text-skin-muted space-y-1 lg:col-span-2">
+              <label htmlFor="trade-history-item" className="block">{t('tradeHistory.colItem')}</label>
+              <GameCombobox
+                id="trade-history-item"
                 value={mItemInput}
-                onChange={(e) => setMItemInput(e.target.value)}
-                list="trade-history-items"
+                onChange={setMItemInput}
+                options={itemOptions}
                 placeholder={t('tradeHistory.itemPlaceholder')}
                 required
-                className="w-full bg-dark-bg border border-dark-border rounded px-2 py-1.5 text-xs text-skin-base"
+                inputClassName="py-1.5"
+                emptyText={t('market.noMatch')}
+                clearLabel={t('command.clear')}
               />
-              <datalist id="trade-history-items">
-                {itemChoices.map((c) => (
-                  <option key={c.code} value={c.label}>{c.code}</option>
-                ))}
-              </datalist>
-            </label>
+            </div>
             <label className="text-[11px] text-skin-muted space-y-1">
               <span>{t('tradeHistory.colQty')}</span>
               <input

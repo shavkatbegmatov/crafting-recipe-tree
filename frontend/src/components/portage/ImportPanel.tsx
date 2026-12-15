@@ -240,7 +240,7 @@ export default function ImportPanel() {
         )}
       </div>
 
-      <aside className="bg-dark-card border border-dark-border rounded-xl p-5 flex flex-col gap-3 h-fit xl:sticky xl:top-2">
+      <aside className="bg-dark-card border border-dark-border rounded-xl p-5 flex flex-col gap-3 h-fit xl:sticky xl:top-[4.5rem]">
         <h3 className="text-base font-semibold text-skin-base">{t('portage.import.actionsTitle')}</h3>
         <p className="text-xs text-skin-muted">{t('portage.import.actionsHint')}</p>
 

@@ -19,8 +19,10 @@ export default function Layout() {
     return <Navigate to="/" replace />
   }
 
+  const singleScroll = !isLoading && !!user
+
   return (
-    <div className="flex h-[100dvh] flex-col overflow-hidden bg-dark-bg">
+    <div className={`flex flex-col bg-dark-bg ${singleScroll ? 'min-h-[100dvh]' : 'h-[100dvh] overflow-hidden'}`}>
       <Header
         onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
         onOpenSearch={() => setPaletteOpen(true)}
@@ -31,10 +33,10 @@ export default function Layout() {
         </div>
       ) : user ? (
         <>
-          <div className="flex flex-1 overflow-hidden">
+          <div className="flex flex-1 min-w-0">
             <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
             <main
-              className={`flex-1 overflow-y-auto p-6 transition-[margin] duration-300 ease-out ${
+              className={`flex-1 min-w-0 p-6 transition-[margin] duration-300 ease-out ${
                 chatOpen ? 'lg:mr-96' : ''
               }`}
             >
