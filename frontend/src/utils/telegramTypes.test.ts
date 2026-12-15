@@ -4,12 +4,12 @@ import { TELEGRAM_TYPE_GROUPS, isGroupOn, toggleGroup } from './telegramTypes'
 const group = (key: string) => TELEGRAM_TYPE_GROUPS.find((g) => g.key === key)!
 
 describe('telegramTypes', () => {
-  it('guruhlar Telegram\'ga ketadigan 10 turni bir martadan qamraydi', () => {
+  it('guruhlar Telegram\'ga ketadigan 11 turni bir martadan qamraydi', () => {
     const all = TELEGRAM_TYPE_GROUPS.flatMap((g) => [...g.types])
     expect(new Set(all).size).toBe(all.length)
     expect([...all].sort()).toEqual([
       'ACCESS_REQUEST_APPROVED', 'ACCESS_REQUEST_REJECTED', 'ACCESS_REQUEST_SUBMITTED',
-      'BOT_ALERT', 'CHAT_MENTION', 'CONTRACT_DEADLINE', 'ORDER_FILLED', 'ORDER_UNDERCUT', 'PRICE_ALERT', 'ROUTE_ALERT',
+      'BOT_ALERT', 'CHAT_MENTION', 'CONTRACT_DEADLINE', 'MAP_DEPOSIT_ALERT', 'ORDER_FILLED', 'ORDER_UNDERCUT', 'PRICE_ALERT', 'ROUTE_ALERT',
     ])
   })
 

@@ -10,6 +10,7 @@ export type NotificationType =
   | 'ORDER_UNDERCUT'
   | 'ORDER_FILLED'
   | 'BOT_ALERT'
+  | 'MAP_DEPOSIT_ALERT'
   | 'CONTRACT_DEADLINE'
 
 export interface AppNotification {

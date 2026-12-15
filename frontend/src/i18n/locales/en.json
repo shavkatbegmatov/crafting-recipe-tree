@@ -886,6 +886,8 @@
       "BOT_ALERT_IDLE": "{{bot}} idle for {{minutes}} min ({{coords}})",
       "BOT_ALERT_CARGO": "{{bot}}: cargo {{cargo}} kg (limit {{threshold}} kg, {{coords}})",
       "BOT_ALERT_ENERGY": "{{bot}}: out of energy ({{coords}})",
+      "MAP_DEPOSIT_BOT": "{{bot}} near deposit: {{rock}} ({{place}}, {{coords}})",
+      "MAP_DEPOSIT_CHUNK": "Rich deposit found: {{rock}} ({{place}}, {{coords}})",
       "CONTRACT_DEADLINE": "Contract “{{title}}” deadline — {{timeLeft}} left ({{progress}}% done)"
     },
     "priceAlertGeneric": "A price alert fired",
@@ -896,6 +898,7 @@
     "orderFilledGeneric": "Your order was filled",
     "orderFilledMore": "· {{n}} more",
     "botAlertGeneric": "Bot alert triggered",
+    "mapDepositGeneric": "Rich deposit found on map",
     "contractDeadlineGeneric": "Contract deadline approaching"
   },
   "chatAdmin": {
@@ -1266,7 +1269,38 @@
       "copyCoords": "Copy coordinates",
       "copiedCoords": "Copied: {{coords}}",
       "clearTarget": "Clear target",
-      "focusHint": "Locate deposit on map"
+      "focusHint": "Locate deposit on map",
+      "oresLine": "Ores: {{ores}}"
+    },
+    "formation": {
+      "alumiteVein": "Alumite Vein",
+      "alumiteBlock": "Alumite Block",
+      "alumiteMonolith": "Alumite Monolith",
+      "alumiteBed": "Rare Alumite Bed",
+      "denseOreVein": "Dense Ore Vein",
+      "denseOreBlock": "Dense Ore Block",
+      "denseOreMonolith": "Dense Ore Monolith",
+      "denseOreCore": "Rare Ore Core",
+      "metallicVein": "Metallic Vein",
+      "metallicBlock": "Metallic Block",
+      "metallicMonolith": "Metallic Monolith",
+      "metallicMassif": "Metallic Massif",
+      "sulfideVein": "Sulfide Vein",
+      "sulfideLens": "Sulfide Lens",
+      "sulfideMonolith": "Sulfide Monolith",
+      "sulfidePocket": "Sulfide Pocket",
+      "phosphateVein": "Phosphate Vein",
+      "phosphateLens": "Phosphate Lens",
+      "phosphateMonolith": "Phosphate Monolith",
+      "phosphateBed": "Phosphate Bed",
+      "carbonBed": "Carbon Bed",
+      "carbonMassif": "Carbon Massif",
+      "iceLens": "Ice Lens",
+      "iceMassif": "Ice Massif",
+      "cryoIceVein": "Cryo-Ice Vein",
+      "cryoIceBlock": "Cryo-Ice Block",
+      "cryoIceLens": "Volatile Ice Lens",
+      "cryoIceVault": "Cryo-Ice Vault"
     }
   },
   "mining": {
@@ -1776,6 +1810,7 @@
       "orders": "Outbid orders",
       "orderFills": "Filled orders (sold/bought)",
       "bots": "Bots (idle, cargo, energy)",
+      "deposits": "Rich map deposits",
       "contracts": "Contract deadlines",
       "mentions": "Chat mentions",
       "access": "Admin access requests"

@@ -124,3 +124,37 @@ export async function fetchMapBots(hours: number): Promise<MapBots> {
   const { data } = await client.get('/market/map/bots', { params: { hours } })
   return data
 }
+
+/** MAP_DEPOSIT_ALERT bildirishnomasi parametrlari. */
+export interface MapDepositAlertParams {
+  trigger: 'bot' | 'chunk'
+  botId?: string
+  botName?: string | null
+  rockKey: string
+  rockCode?: number
+  x: number
+  y: number
+  satellite?: string | null
+  cells?: number
+}
+
+export function parseMapDepositAlertParams(raw: string | null | undefined): MapDepositAlertParams | null {
+  if (!raw) return null
+  try {
+    const p = JSON.parse(raw)
+    if (!p || typeof p.rockKey !== 'string' || typeof p.x !== 'number' || typeof p.y !== 'number') return null
+    return {
+      trigger: p.trigger === 'bot' ? 'bot' : 'chunk',
+      botId: typeof p.botId === 'string' ? p.botId : undefined,
+      botName: typeof p.botName === 'string' ? p.botName : null,
+      rockKey: p.rockKey,
+      rockCode: typeof p.rockCode === 'number' ? p.rockCode : undefined,
+      x: p.x,
+      y: p.y,
+      satellite: typeof p.satellite === 'string' && p.satellite ? p.satellite : null,
+      cells: typeof p.cells === 'number' ? p.cells : undefined,
+    }
+  } catch {
+    return null
+  }
+}

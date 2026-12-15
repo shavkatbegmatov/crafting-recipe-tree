@@ -8,6 +8,7 @@ import com.crafttree.dto.MapOverviewDto;
 import com.crafttree.entity.User;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.stereotype.Service;
@@ -76,6 +77,7 @@ public class GameMapService {
     static final Instant HISTORY_SEED = Instant.parse("2000-01-01T00:00:00Z");
 
     private final JdbcTemplate jdbc;
+    private final ApplicationEventPublisher events;
     private final AtomicReference<Instant> lastThin = new AtomicReference<>(Instant.EPOCH);
 
     @Transactional
@@ -94,13 +96,16 @@ public class GameMapService {
         Map<Long, Stored> stored = lockStored(req.chunks());
         List<Object[]> rows = new ArrayList<>(req.chunks().size());
         List<Object[]> versions = new ArrayList<>(req.chunks().size());
+        List<MapDepositAlertService.ChunkSummary> discovered = new ArrayList<>();
         for (MapChunksIngestRequest.Chunk c : req.chunks()) {
             Stored old = stored.get(key(c.x(), c.y()));
             byte[] terrain = c.terrain();
             byte[] visible = c.visible();
             Instant at = req.capturedAt();
             Long by = uploader.getId();
-            if (old != null) {
+            if (old == null) {
+                discovered.add(new MapDepositAlertService.ChunkSummary(c.x(), c.y(), terrain, visible));
+            } else {
                 // Xaritani bir nechta o'yinchi yuboradi, har birining "visible" qatlami o'z tumani bilan:
                 // yangisi asos bo'ladi, lekin u ko'rmagan hujayraga boshqasi ko'rgani qoladi —
                 // ochilgan joy "ochilmagan"ga qaytmaydi. Eskirgan holat faqat yangi hujayra qo'shsa yoziladi.
@@ -147,6 +152,9 @@ public class GameMapService {
         Instant last = lastThin.get();
         if (last.plus(THIN_EVERY).isBefore(now) && lastThin.compareAndSet(last, now)) {
             thinHistory(now);
+        }
+        if (!discovered.isEmpty() && events != null) {
+            events.publishEvent(new MapChunksDiscovered(uploader, discovered));
         }
         int saved = rows.size();
         int skipped = req.chunks().size() - saved;

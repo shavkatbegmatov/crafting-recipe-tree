@@ -886,6 +886,8 @@
       "BOT_ALERT_IDLE": "{{bot}} {{minutes}} daqiqadan beri harakatsiz ({{coords}})",
       "BOT_ALERT_CARGO": "{{bot}}: trum {{cargo}} kg (chegara {{threshold}} kg, {{coords}})",
       "BOT_ALERT_ENERGY": "{{bot}}: energiya tugadi ({{coords}})",
+      "MAP_DEPOSIT_BOT": "{{bot}} boy kon yonida: {{rock}} ({{place}}, {{coords}})",
+      "MAP_DEPOSIT_CHUNK": "Yangi boy kon topildi: {{rock}} ({{place}}, {{coords}})",
       "CONTRACT_DEADLINE": "«{{title}}» kontrakti muddati — {{timeLeft}} qoldi (bajarildi {{progress}}%)"
     },
     "priceAlertGeneric": "Narx bildirishnomasi ishladi",
@@ -896,6 +898,7 @@
     "orderFilledGeneric": "Orderingiz bajarildi",
     "orderFilledMore": "· yana {{n}} ta bitim",
     "botAlertGeneric": "Bot holati haqida bildirishnoma",
+    "mapDepositGeneric": "Xaritada boy kon topildi",
     "contractDeadlineGeneric": "Kontrakt muddati tugayapti"
   },
   "chatAdmin": {
@@ -1266,7 +1269,38 @@
       "copyCoords": "Koordinatani nusxalash",
       "copiedCoords": "Nusxalandi: {{coords}}",
       "clearTarget": "Nishonni yopish",
-      "focusHint": "Konni xaritada ko'rsatish"
+      "focusHint": "Konni xaritada ko'rsatish",
+      "oresLine": "Rudalar: {{ores}}"
+    },
+    "formation": {
+      "alumiteVein": "Alyumit tomiri",
+      "alumiteBlock": "Alyumit bloki",
+      "alumiteMonolith": "Alyumit monoliti",
+      "alumiteBed": "Noyob alyumit qatlami",
+      "denseOreVein": "Zich ruda tomiri",
+      "denseOreBlock": "Zich ruda bloki",
+      "denseOreMonolith": "Og'ir monolit",
+      "denseOreCore": "Noyob ruda o'zagi",
+      "metallicVein": "Metall tomiri",
+      "metallicBlock": "Metall bloki",
+      "metallicMonolith": "Metall monoliti",
+      "metallicMassif": "Metall massivi",
+      "sulfideVein": "Sulfid tomiri",
+      "sulfideLens": "Sulfid linzasi",
+      "sulfideMonolith": "Sulfid monoliti",
+      "sulfidePocket": "Sulfid cho'ntagi",
+      "phosphateVein": "Fosfat tomiri",
+      "phosphateLens": "Fosfat linzasi",
+      "phosphateMonolith": "Fosfat monoliti",
+      "phosphateBed": "Fosfat qatlami",
+      "carbonBed": "Uglerod qatlami",
+      "carbonMassif": "Uglerod massivi",
+      "iceLens": "Muz linzasi",
+      "iceMassif": "Muz massivi",
+      "cryoIceVein": "Kriomuz tomiri",
+      "cryoIceBlock": "Kriomuz bloki",
+      "cryoIceLens": "Uchuvchan muz linzasi",
+      "cryoIceVault": "Kriomuz rezervuari"
     }
   },
   "mining": {
@@ -1776,6 +1810,7 @@
       "orders": "O'zib ketilgan orderlar",
       "orderFills": "Orderlar bajarilishi (sotildi/olindi)",
       "bots": "Botlar (to'xtash, trum, energiya)",
+      "deposits": "Xaritadagi boy konlar",
       "contracts": "Kontrakt muddatlari",
       "mentions": "Chatda eslatishlar",
       "access": "Admin huquqi arizalari"
