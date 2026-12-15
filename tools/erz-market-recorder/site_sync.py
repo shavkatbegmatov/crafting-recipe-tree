@@ -14,8 +14,10 @@ token egasining inventariga yoziladi.
 from __future__ import annotations
 
 import base64
+import http.client
 import json
 import os
+import sqlite3
 import threading
 import time
 import urllib.error
@@ -142,16 +144,22 @@ def push(cfg: dict, payload: dict, path: str = '/api/market/snapshots', timeout:
         method='POST')
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
-            return json.load(r)
+            data = json.load(r)
+        if not isinstance(data, dict):
+            raise RetryLater('invalid JSON response')
+        return data
     except urllib.error.HTTPError as e:
-        detail = e.read()[:300].decode('utf-8', 'replace')
+        try:
+            detail = e.read()[:300].decode('utf-8', 'replace')
+        except Exception:
+            detail = ''
         if e.code in (401, 403):
             raise AuthError(f'HTTP {e.code}: {detail}') from None
         # 404 — saytning eski versiyasida endpoint hali yo'q: keyin qayta urinamiz
         if 400 <= e.code < 500 and e.code not in (404, 429):
             raise Rejected(f'HTTP {e.code}: {detail}') from None
         raise RetryLater(f'HTTP {e.code}') from None
-    except (urllib.error.URLError, TimeoutError, OSError) as e:
+    except (urllib.error.URLError, http.client.HTTPException, ValueError, UnicodeDecodeError, TimeoutError, OSError) as e:
         raise RetryLater(str(getattr(e, 'reason', e))) from None
 
 
@@ -421,6 +429,20 @@ class Pusher(threading.Thread):
             except RetryLater as e:
                 delay = min(delay * 2, 600.0)
                 print(f'    [sayt] hozircha yuborib bo\'lmadi ({e}), {int(delay)} s dan keyin qayta uriniladi')
+            except sqlite3.Error as e:
+                try:
+                    db.rollback()
+                except Exception:
+                    pass
+                delay = min(delay * 2, 600.0)
+                print(f'    [sayt] baza xatosi ({type(e).__name__}: {e}), {int(delay)} s dan keyin qayta uriniladi')
+            except Exception as e:
+                try:
+                    db.rollback()
+                except Exception:
+                    pass
+                delay = min(delay * 2, 600.0)
+                print(f'    [sayt] kutilmagan xato ({type(e).__name__}: {e}), {int(delay)} s dan keyin qayta uriniladi')
 
 
 # --- botlar joyi real vaqtda ------------------------------------------------
@@ -581,10 +603,10 @@ class LivePusher(threading.Thread):
         while not self.stopped:
             time.sleep(delay)
             now = time.time()
-            bots = self.due(now)
-            if not bots:
-                continue
             try:
+                bots = self.due(now)
+                if not bots:
+                    continue
                 push(self.cfg, {'bots': bots}, LIVE_PATH, timeout=_LIVE_TIMEOUT)
             except AuthError as e:
                 print(f'    [sayt] botlar joyi: token qabul qilinmadi ({e}) — jonli yuborish to\'xtatildi')
@@ -597,6 +619,12 @@ class LivePusher(threading.Thread):
             except RetryLater as e:
                 if not self._failing:
                     print(f'    [sayt] botlar joyini yuborib bo\'lmadi ({e}) — keyinroq qayta uriniladi')
+                    self._failing = True
+                delay = min(max(delay * 2, 5.0), _LIVE_MAX_DELAY)
+                continue
+            except Exception as e:
+                if not self._failing:
+                    print(f'    [sayt] botlar joyi xatosi ({type(e).__name__}: {e}) — keyinroq qayta uriniladi')
                     self._failing = True
                 delay = min(max(delay * 2, 5.0), _LIVE_MAX_DELAY)
                 continue
