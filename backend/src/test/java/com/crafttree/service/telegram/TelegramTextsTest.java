@@ -173,6 +173,35 @@ class TelegramTextsTest {
     }
 
     @Test
+    @DisplayName("aniq order bitimi: = belgisi, (осталось 0) yo'q, keshbek va balans 4 tilda")
+    void orderFilledExact() {
+        String exactParams = """
+                {"baseId":"dia","hub":"Хаб «Диа»","count":1,"cashback":12.5,"balance":114693.29,"fills":[
+                 {"code":"Water","name":"Вода","nameUz":"Suv","nameEn":"Water","nameUzCyr":"Сув","side":"ask","filledQty":500,"price":15.99,"total":7995,"pieces":false,"exact":true}]}""";
+        String ru = TelegramTexts.orderFilled("ru", exactParams, "https://erz-online.uz/trade?mode=orders");
+        assertThat(ru)
+                .contains("Продано Вода:")
+                .contains("= <b>" + TelegramTexts.formatPrice(7995.0, "ru") + " ₣</b>")
+                .doesNotContain("≈")
+                .doesNotContain("осталось")
+                .contains("Кэшбэк комиссии: +<b>" + TelegramTexts.formatPrice(12.5, "ru") + " ₣</b>")
+                .contains("Баланс: <b>" + TelegramTexts.formatPrice(114693.29, "ru") + " ₣</b>");
+        assertThat(TelegramTexts.orderFilled("uz", exactParams, null))
+                .contains("Sotildi — Suv:")
+                .contains("Komissiya keshbeki:")
+                .contains("Balans:")
+                .doesNotContain("qoldi");
+        assertThat(TelegramTexts.orderFilled("uz-cyr", exactParams, null))
+                .contains("Сотилди — Сув:")
+                .contains("Комиссия кешбеки:")
+                .contains("Баланс:");
+        assertThat(TelegramTexts.orderFilled("en", exactParams, null))
+                .contains("Sold Water:")
+                .contains("Commission cashback:")
+                .contains("Balance:");
+    }
+
+    @Test
     @DisplayName("balans to'ldirilishi: 4 til, ehtimoliy orderlar, HTML ekranlash, buzilgan params")
     void walletIncome() {
         String ru = TelegramTexts.notification("ru", NotificationType.WALLET_INCOME, null, WALLET_INCOME_PARAMS,

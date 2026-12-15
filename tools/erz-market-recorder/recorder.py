@@ -35,8 +35,9 @@ import market_db
 import site_sync
 from erz_protocol import (BOT_NAME_FRAME_TYPES, ITEM_ID, TYPE_INIT_GAMEPLAY, TYPE_USER_BASE_INVENTORY,
                           find_base_inventories, find_bot_inventories, find_bot_moves, find_bot_names,
-                          find_bot_states, find_map_chunks, find_market_messages, find_user_info,
-                          has_message_type, is_piece, message_starts, own_bot_ids, parse_user_inventory)
+                          find_bot_states, find_map_chunks, find_market_deals_events, find_market_messages,
+                          find_user_info, has_message_type, is_piece, message_starts, own_bot_ids,
+                          parse_user_inventory)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DB = os.path.join(HERE, 'data', 'market.sqlite3')
@@ -82,6 +83,100 @@ def storage_total(items: dict[str, float]) -> str:
     return f'{_num(kg)} kg' + (f' + {_num(pcs, 0)} dona' if pcs else '')
 
 
+class MarketDealsTracker:
+    """NotificationMarketDeals holatini saqlab, yangi/qo'shilgan bitimlar farqini chiqaradi."""
+
+    def __init__(self, state: dict | None = None):
+        self.state = state
+
+    def apply(
+        self,
+        event: dict,
+        base_names: dict[str, str] | None = None,
+        recent_fed_delta: float | None = None,
+    ) -> tuple[list[dict], float, bool]:
+        kind = event.get('kind')
+        if kind == 'init_empty':
+            if self.state is None:
+                self.state = {'id': None, 'deals': {}, 'cashback': 0.0}
+                return [], 0.0, True
+            return [], 0.0, False
+        if kind == 'full_empty':
+            if self.state is None or self.state.get('id') is not None or self.state.get('deals'):
+                self.state = {'id': None, 'deals': {}, 'cashback': 0.0}
+                return [], 0.0, True
+            return [], 0.0, False
+        if kind == 'remove':
+            if self.state is not None and self.state.get('id') == event.get('id'):
+                self.state = {'id': None, 'deals': {}, 'cashback': 0.0}
+                return [], 0.0, True
+            return [], 0.0, False
+        if kind not in ('full', 'upsert'):
+            return [], 0.0, False
+
+        flat: list[dict] = []
+        for b in event.get('bases') or ():
+            bid = b.get('base_id')
+            bname = b.get('name_ru') or b.get('name_en') or ((base_names or {}).get(bid) if bid else None)
+            for d in b.get('deals') or ():
+                flat.append({
+                    'orderId': d['order_id'],
+                    'baseId': bid,
+                    'baseName': bname,
+                    'code': d['code'],
+                    'side': d['side'],
+                    'qty': round(float(d['qty']), 2),
+                    'price': round(float(d['price']), 2),
+                    'total': round(float(d['fed']), 2),
+                })
+
+        cur_id = event['id']
+        cur_cb = round(float(event.get('cashback') or 0.0), 2)
+        cur_map = {d['orderId']: {'qty': d['qty'], 'fed': d['total']} for d in flat}
+        new_state = {'id': cur_id, 'deals': cur_map, 'cashback': cur_cb}
+
+        if self.state is None:
+            self.state = new_state
+            if (kind == 'upsert' and len(flat) == 1 and recent_fed_delta is not None
+                    and flat[0]['side'] == 'ask'
+                    and abs(recent_fed_delta - flat[0]['total']) <= max(5.0, flat[0]['total'] * 0.05 + cur_cb)):
+                return [flat[0]], cur_cb, True
+            return [], 0.0, True
+
+        if self.state.get('id') == cur_id:
+            prev_deals = self.state.get('deals') or {}
+            prev_cb = float(self.state.get('cashback') or 0.0)
+            out: list[dict] = []
+            for d in flat:
+                prev = prev_deals.get(d['orderId'])
+                if prev is None:
+                    out.append(d)
+                    continue
+                dq = round(d['qty'] - float(prev.get('qty') or 0.0), 2)
+                df = round(d['total'] - float(prev.get('fed') or 0.0), 2)
+                if dq >= 0.005 or df >= 0.01:
+                    out.append({**d, 'qty': max(0.0, dq), 'total': max(0.0, df)})
+            cb_delta = round(max(0.0, cur_cb - prev_cb), 2) if out else 0.0
+            self.state = new_state
+            return out, cb_delta, (self.state != {'id': cur_id, 'deals': prev_deals, 'cashback': round(prev_cb, 2)})
+
+        self.state = new_state
+        return flat, cur_cb, True
+
+
+def _load_deals_state(db) -> dict | None:
+    raw = market_db.get_meta(db, 'market_deals_state')
+    if not raw:
+        return None
+    try:
+        st = json.loads(raw)
+        if isinstance(st, dict) and isinstance(st.get('deals'), dict):
+            return st
+    except (ValueError, TypeError):
+        pass
+    return None
+
+
 class Recorder:
     def __init__(self, db, verbose=True, pusher=None, raw_dir: str | None = RAW_DIR, live=None):
         self.db = db
@@ -109,6 +204,8 @@ class Recorder:
         self.home_base_id = market_db.get_meta(db, 'home_base_id')
         self.warned_no_home = False
         self._last_fed: float | None = None
+        self._last_fed_change: tuple[float, float] | None = None
+        self.deals = MarketDealsTracker(_load_deals_state(db))
 
     def on_binary(self, frame: bytes, ts: float):
         if self.raw_dir and has_message_type(frame, RAW_TYPES):
@@ -118,10 +215,13 @@ class Recorder:
             fed = wallet['fed']
             if self.live:
                 self.live.update_wallet(ts, fed)
-            if self.verbose and self._last_fed is not None and abs(fed - self._last_fed) >= 1.0:
-                delta = fed - self._last_fed
-                sign = '+' if delta > 0 else ''
-                print(f'[{_stamp(ts)}] Balans: {_num(fed)} ₣ ({sign}{_num(delta)} ₣)')
+            if self._last_fed is not None:
+                delta = round(fed - self._last_fed, 2)
+                if abs(delta) >= 0.01:
+                    self._last_fed_change = (ts, delta)
+                if self.verbose and abs(delta) >= 1.0:
+                    sign = '+' if delta > 0 else ''
+                    print(f'[{_stamp(ts)}] Balans: {_num(fed)} ₣ ({sign}{_num(delta)} ₣)')
             self._last_fed = fed
         info = find_user_info(frame)
         if info:
@@ -129,6 +229,7 @@ class Recorder:
                 self.on_known_bases(info['bases'], ts)
             if info['home_base_id']:
                 self.on_home_base(info['home_base_id'], ts)
+        self.on_market_deals(frame, ts)
         known = set(self.bases)
         if self.home_base_id:
             known.add(self.home_base_id)
@@ -141,6 +242,32 @@ class Recorder:
         if chunks:
             self.on_map_chunks(chunks, ts)
         self.on_bot_frame(frame, ts)
+
+    def on_market_deals(self, frame: bytes, ts: float):
+        events = find_market_deals_events(frame)
+        if not events:
+            return
+        recent_delta = None
+        if self._last_fed_change and abs(ts - self._last_fed_change[0]) <= 5.0:
+            recent_delta = self._last_fed_change[1]
+        for ev in events:
+            new_deals, cb_delta, changed = self.deals.apply(ev, self.bases, recent_delta)
+            if changed:
+                try:
+                    market_db.set_meta(self.db, 'market_deals_state', json.dumps(self.deals.state, ensure_ascii=False))
+                except sqlite3.OperationalError:
+                    self.db.rollback()
+            if new_deals:
+                if self.verbose:
+                    for d in new_deals:
+                        hub = d.get('baseName') or (d.get('baseId') or '')[:8] or '—'
+                        verb = 'Sotildi' if d['side'] == 'ask' else 'Sotib olindi'
+                        unit = 'dona' if is_piece(d['code']) else 'kg'
+                        qty_str = _num(d['qty'], 0) if is_piece(d['code']) and abs(d['qty'] - round(d['qty'])) < 1e-6 else _num(d['qty'])
+                        sign = '+' if d['side'] == 'ask' else '-'
+                        print(f'[{_stamp(ts)}] Bitim ({hub}): {verb} {d["code"]} {qty_str} {unit} × {_num(d["price"])} ₣ = {sign}{_num(d["total"])} ₣')
+                if self.live:
+                    self.live.add_deals(ts, new_deals, cb_delta)
 
     def on_bot_frame(self, frame: bytes, ts: float):
         """Botlar: o'zinikilarini aniqlash, nomlari va yo'li (qadamlardan burilish nuqtalari)."""

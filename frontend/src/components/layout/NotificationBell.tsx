@@ -91,15 +91,23 @@ export function notificationText(
     const p = parseOrderFilledParams(n.params)
     if (!p) return t('notification.orderFilledGeneric')
     const f = p.fills[0]
-    const key = f.side === 'bid' ? 'notification.type.ORDER_FILLED_BID' : 'notification.type.ORDER_FILLED_ASK'
-    const text = t(key, {
+    const key = f.side === 'bid'
+      ? (f.exact ? 'notification.type.ORDER_FILLED_BID_EXACT' : 'notification.type.ORDER_FILLED_BID')
+      : (f.exact ? 'notification.type.ORDER_FILLED_ASK_EXACT' : 'notification.type.ORDER_FILLED_ASK')
+    let text = t(key, {
       item: getField(f, 'name') || humanizeCode(f.code),
       qty: f.pieces ? Math.round(f.filledQty).toLocaleString(locale) : formatKg(f.filledQty, locale),
       unit: f.pieces ? t('market.pcs') : t('market.kg'),
       total: formatPrice(f.total, locale),
-      hub: p.hub || `#${p.baseId.slice(-6)}`,
+      hub: p.hub || (p.baseId ? `#${p.baseId.slice(-6)}` : '—'),
     })
-    return p.count > 1 ? `${text} ${t('notification.orderFilledMore', { n: p.count - 1 })}` : text
+    if (p.count > 1) {
+      text = `${text} ${t('notification.orderFilledMore', { n: p.count - 1 })}`
+    }
+    if (typeof p.balance === 'number') {
+      text = `${text} ${t('notification.orderFilledBalance', { balance: formatPrice(p.balance, locale) })}`
+    }
+    return text
   }
   if (n.type === 'WALLET_INCOME') {
     const p = parseWalletIncomeParams(n.params)

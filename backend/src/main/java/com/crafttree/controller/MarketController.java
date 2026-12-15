@@ -3,6 +3,7 @@ package com.crafttree.controller;
 import com.crafttree.dto.*;
 import com.crafttree.entity.User;
 import com.crafttree.service.GameStorageService;
+import com.crafttree.service.MarketDealService;
 import com.crafttree.service.MarketService;
 import com.crafttree.service.MarketTokenService;
 import com.crafttree.service.WalletAlertService;
@@ -26,6 +27,7 @@ import java.util.List;
  *   <li>{@code POST /bases/names} — recorder bilgan hab nomlari (xuddi shu token).</li>
  *   <li>{@code POST /bases/seen} — recorder: market ochiq, narxlar o'zgarmagan (xuddi shu token).</li>
  *   <li>{@code POST /wallet} — recorder: o'yinchining joriy ₣ balansi (xuddi shu token).</li>
+ *   <li>{@code POST /deals} — recorder: o'yinchining aniq market bitimlari (xuddi shu token).</li>
  *   <li>Qolgan GET'lar — saytga kirgan foydalanuvchilar uchun.</li>
  * </ul>
  */
@@ -41,6 +43,7 @@ public class MarketController {
     private final MarketTokenService tokenService;
     private final GameStorageService gameStorageService;
     private final WalletAlertService walletAlertService;
+    private final MarketDealService marketDealService;
 
     @PostMapping("/snapshots")
     @Operation(summary = "Recorder'dan market snapshoti qabul qilish (X-Market-Token)")
@@ -87,6 +90,15 @@ public class MarketController {
             @Valid @RequestBody WalletUpdateRequest request) {
         User owner = tokenService.authenticate(token);
         return walletAlertService.ingest(owner, request);
+    }
+
+    @PostMapping("/deals")
+    @Operation(summary = "Recorder: o'yinchining aniq market bitimlari (NotificationMarketDeals, X-Market-Token)")
+    public MarketDealsResultDto deals(
+            @RequestHeader(value = TOKEN_HEADER, required = false) String token,
+            @Valid @RequestBody MarketDealsRequest request) {
+        User owner = tokenService.authenticate(token);
+        return marketDealService.ingest(owner, request);
     }
 
     @GetMapping("/bases")

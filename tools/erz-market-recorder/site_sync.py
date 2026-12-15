@@ -449,7 +449,11 @@ class Pusher(threading.Thread):
 
 LIVE_PATH = '/api/market/map/bots/live'
 WALLET_PATH = '/api/market/wallet'
+DEALS_PATH = '/api/market/deals'
+DEALS_SETTLE = 1.0        # bitimlar bir nechta ketma-ket bo'lsa jamlanishi uchun kutish (s)
 WALLET_SETTLE = 2.0       # bir nechta ketma-ket sotish/tushum jamlanishi uchun kutish (s)
+_MAX_DEALS_BATCH = 64
+_MAX_DEALS_PENDING = 200
 LIVE_INTERVAL = 1.0       # joy o'zgargan bo'lsa — shuncha soniyada bir yuboriladi
 LIVE_KEEPALIVE = 20.0     # turgan bot ham shuncha soniyada bir (sayt uni "jonli" deb bilsin)
 LIVE_TELEMETRY_INTERVAL = 5.0
@@ -515,6 +519,10 @@ class LivePusher(threading.Thread):
         self._wallet: tuple[float, float] | None = None                    # (unix, fed)
         self._wallet_sent: float | None = None
         self._wallet_failing = False
+        self._pending_deals: list[dict] = []
+        self._deals_cashback = 0.0
+        self._deals_last_ts = 0.0
+        self._deals_failing = False
 
     def add_points(self, points: list[tuple[str, float, int, int, int]]) -> None:
         if not points:
@@ -608,11 +616,73 @@ class LivePusher(threading.Thread):
             if self._wallet is None or ts >= self._wallet[0]:
                 self._wallet = (ts, round(fed, 2))
 
+    def add_deals(self, ts: float, deals: list[dict], cashback: float = 0.0) -> None:
+        if not deals:
+            return
+        with self._lock:
+            for d in deals:
+                key = (d.get('orderId'), d.get('baseId'), d.get('code'), d.get('side'), d.get('price'))
+                merged = False
+                for existing in self._pending_deals:
+                    ekey = (existing.get('orderId'), existing.get('baseId'), existing.get('code'),
+                            existing.get('side'), existing.get('price'))
+                    if ekey == key:
+                        existing['qty'] = round(float(existing['qty']) + float(d['qty']), 2)
+                        existing['total'] = round(float(existing['total']) + float(d['total']), 2)
+                        merged = True
+                        break
+                if not merged:
+                    self._pending_deals.append(dict(d))
+            if len(self._pending_deals) > _MAX_DEALS_PENDING:
+                del self._pending_deals[:-_MAX_DEALS_PENDING]
+            if cashback > 0:
+                self._deals_cashback = round(self._deals_cashback + float(cashback), 2)
+            self._deals_last_ts = max(self._deals_last_ts, ts)
+
+    def due_deals(self, now: float) -> dict | None:
+        with self._lock:
+            if not self._pending_deals or now - self._deals_last_ts < DEALS_SETTLE:
+                return None
+            bal = self._wallet[1] if (self._wallet and now - self._wallet[0] <= LIVE_MAX_AGE) else None
+            batch = [dict(d) for d in self._pending_deals[:_MAX_DEALS_BATCH]]
+            cashback = round(self._deals_cashback, 2)
+            t_ms = int(round(self._deals_last_ts * 1000))
+        return {'t': t_ms, 'balance': bal, 'cashback': cashback, 'deals': batch}
+
+    def mark_deals_sent(self, count: int, cashback: float) -> None:
+        with self._lock:
+            del self._pending_deals[:count]
+            self._deals_cashback = round(max(0.0, self._deals_cashback - cashback), 2)
+
+    def _flush_deals(self, now: float) -> None:
+        payload = self.due_deals(now)
+        if not payload:
+            return
+        try:
+            push(self.cfg, payload, DEALS_PATH, timeout=_LIVE_TIMEOUT)
+        except AuthError:
+            raise
+        except Rejected as e:
+            if not self._deals_failing:
+                print(f'    [sayt] bitimlar rad etildi: {e}')
+                self._deals_failing = True
+            self.mark_deals_sent(len(payload['deals']), payload['cashback'])
+            return
+        except (RetryLater, Exception) as e:
+            if not self._deals_failing:
+                print(f'    [sayt] bitimlarni yuborib bo\'lmadi ({type(e).__name__}: {e}) — keyinroq qayta uriniladi')
+                self._deals_failing = True
+            return
+        if self._deals_failing:
+            self._deals_failing = False
+        self.mark_deals_sent(len(payload['deals']), payload['cashback'])
+
     def due_wallet(self, now: float) -> dict | None:
         with self._lock:
             wallet = self._wallet
             sent = self._wallet_sent
-        if wallet is None:
+            has_pending_deals = bool(self._pending_deals) and (now - self._deals_last_ts < 15.0)
+        if wallet is None or has_pending_deals:
             return None
         ts, fed = wallet
         if now - ts > LIVE_MAX_AGE:
@@ -656,6 +726,7 @@ class LivePusher(threading.Thread):
             time.sleep(delay)
             now = time.time()
             try:
+                self._flush_deals(now)
                 self._flush_wallet(now)
                 bots = self.due(now)
                 if not bots:

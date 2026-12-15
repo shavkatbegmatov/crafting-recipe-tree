@@ -221,4 +221,28 @@ class OrderWatchServiceTest {
         assertThat(first.get("total").asDouble()).isEqualTo(700.0);
         assertThat(first.get("complete").asBoolean()).isFalse();
     }
+
+    @Test
+    @DisplayName("check — NotificationMarketDeals bilan allaqachon xabar qilingan miqdor takrorlanmaydi")
+    void suppressesAlreadyReportedLiveFills() throws Exception {
+        watch("Pilot");
+        Map<String, OrderStanding.Book> prev = Map.of("alumite",
+                new OrderStanding.Book("Alumite", List.of(o(2.0, 500, "Pilot")), List.of()));
+        when(marketService.previousOwnedBook(DIA)).thenReturn(prev);
+        book.put("alumite", new OrderStanding.Book("Alumite", List.of(o(2.0, 150, "Pilot")), List.of()));
+
+        // To'liq qoplanganda -> 0 ta bildirishnoma
+        service.recordLiveFills(user.getId(), DIA, List.of(new OrderWatchService.LiveFill("alumite", "ask", 350.0)), NOW);
+        assertThat(service.check(snapshot("Хаб «Диа»"), NOW.plusSeconds(5))).isZero();
+        verifyNoInteractions(notificationService);
+
+        // Qisman qoplanganda (200 qoplangan, 350 kamaygan) -> faqat qolgan 150 haqida xabar
+        service.recordLiveFills(user.getId(), DIA, List.of(new OrderWatchService.LiveFill("alumite", "ask", 200.0)), NOW.plusSeconds(10));
+        assertThat(service.check(snapshot("Хаб «Диа»"), NOW.plusSeconds(15))).isEqualTo(1);
+        ArgumentCaptor<String> params = ArgumentCaptor.forClass(String.class);
+        verify(notificationService).notifyUser(eq(user), eq(NotificationType.ORDER_FILLED), isNull(),
+                eq("/trade?mode=orders"), params.capture());
+        assertThat(new ObjectMapper().readTree(params.getValue()).get("fills").get(0).get("filledQty").asDouble())
+                .isEqualTo(150.0);
+    }
 }

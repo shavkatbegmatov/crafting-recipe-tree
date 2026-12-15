@@ -122,6 +122,33 @@ class WalletAlertServiceTest {
     }
 
     @Test
+    @DisplayName("NotificationMarketDeals bilan qoplangan daromadda takroriy WALLET_INCOME chiqmaydi")
+    void suppressesCoveredMarketIncomeAndAllowsExcess() throws Exception {
+        long t0 = NOW.toEpochMilli();
+        service.ingest(user, new WalletUpdateRequest(10_000.0, t0), NOW);
+        service.recordMarketIncome(user.getId(), 1_500.0, NOW);
+
+        // Qoplangan summaning yaqinida (+keshbek) -> "covered", xabarsiz
+        assertThat(service.ingest(user, new WalletUpdateRequest(11_520.0, t0 + 3000), NOW))
+                .isEqualTo(new WalletUpdateResultDto("covered", 1520.0));
+        verify(notificationService, never()).notifyUser(any(), any(), any(), any(), any());
+
+        // Bozor sotuvi (1000) + boshqa kirim (4000) birga kelsa -> faqat 4000 haqida xabar
+        service.recordMarketIncome(user.getId(), 1_000.0, NOW.plusSeconds(5));
+        assertThat(service.ingest(user, new WalletUpdateRequest(16_520.0, t0 + 6000), NOW.plusSeconds(6)))
+                .isEqualTo(new WalletUpdateResultDto("notified", 5000.0));
+        ArgumentCaptor<String> paramsCap = ArgumentCaptor.forClass(String.class);
+        verify(notificationService).notifyUser(eq(user), eq(NotificationType.WALLET_INCOME), isNull(),
+                eq(WalletAlertService.LINK), paramsCap.capture());
+        assertThat(JSON.readTree(paramsCap.getValue()).path("delta").asDouble()).isEqualTo(4000.0);
+
+        // 30 soniyadan keyin TTL tugaydi — to'liq delta xabar qilinadi
+        service.recordMarketIncome(user.getId(), 500.0, NOW.plusSeconds(10));
+        assertThat(service.ingest(user, new WalletUpdateRequest(17_020.0, t0 + 45_000), NOW.plusSeconds(45)))
+                .isEqualTo(new WalletUpdateResultDto("notified", 500.0));
+    }
+
+    @Test
     @DisplayName("noto'g'ri vaqt yoki manfiy balans rad etiladi")
     void rejectsInvalidInput() {
         assertThatThrownBy(() -> service.ingest(user, new WalletUpdateRequest(100.0, NOW.plusSeconds(3600).toEpochMilli()), NOW))
