@@ -53,6 +53,10 @@ public final class TelegramTexts {
                     Map.entry("orderFilledTitle", "Сделки по вашим ордерам"),
                     Map.entry("orderFilledAsk", "Продано {item}: {qty} {unit} × {price} ₣ ≈ <b>{total} ₣</b>"),
                     Map.entry("orderFilledBid", "Куплено {item}: {qty} {unit} × {price} ₣ ≈ <b>{total} ₣</b>"),
+                    Map.entry("orderFilledAskExact", "Продано {item}: {qty} {unit} × {price} ₣ = <b>{total} ₣</b>"),
+                    Map.entry("orderFilledBidExact", "Куплено {item}: {qty} {unit} × {price} ₣ = <b>{total} ₣</b>"),
+                    Map.entry("orderFilledCashback", "Кэшбэк комиссии: +<b>{cashback} ₣</b>"),
+                    Map.entry("orderFilledBalance", "Баланс: <b>{balance} ₣</b>"),
                     Map.entry("orderFilledLeft", " (осталось {rem} {unit})"),
                     Map.entry("orderFilledFull", " (полностью)"),
                     Map.entry("walletIncomeTitle", "Пополнение баланса"),
@@ -164,6 +168,10 @@ public final class TelegramTexts {
                     Map.entry("orderFilledTitle", "Orderlaringiz bajarildi"),
                     Map.entry("orderFilledAsk", "Sotildi — {item}: {qty} {unit} × {price} ₣ ≈ <b>{total} ₣</b>"),
                     Map.entry("orderFilledBid", "Sotib olindi — {item}: {qty} {unit} × {price} ₣ ≈ <b>{total} ₣</b>"),
+                    Map.entry("orderFilledAskExact", "Sotildi — {item}: {qty} {unit} × {price} ₣ = <b>{total} ₣</b>"),
+                    Map.entry("orderFilledBidExact", "Sotib olindi — {item}: {qty} {unit} × {price} ₣ = <b>{total} ₣</b>"),
+                    Map.entry("orderFilledCashback", "Komissiya keshbeki: +<b>{cashback} ₣</b>"),
+                    Map.entry("orderFilledBalance", "Balans: <b>{balance} ₣</b>"),
                     Map.entry("orderFilledLeft", " (qoldi {rem} {unit})"),
                     Map.entry("orderFilledFull", " (to'liq)"),
                     Map.entry("walletIncomeTitle", "Balans to'ldirildi"),
@@ -275,6 +283,10 @@ public final class TelegramTexts {
                     Map.entry("orderFilledTitle", "Ордерларингиз бажарилди"),
                     Map.entry("orderFilledAsk", "Сотилди — {item}: {qty} {unit} × {price} ₣ ≈ <b>{total} ₣</b>"),
                     Map.entry("orderFilledBid", "Сотиб олинди — {item}: {qty} {unit} × {price} ₣ ≈ <b>{total} ₣</b>"),
+                    Map.entry("orderFilledAskExact", "Сотилди — {item}: {qty} {unit} × {price} ₣ = <b>{total} ₣</b>"),
+                    Map.entry("orderFilledBidExact", "Сотиб олинди — {item}: {qty} {unit} × {price} ₣ = <b>{total} ₣</b>"),
+                    Map.entry("orderFilledCashback", "Комиссия кешбеки: +<b>{cashback} ₣</b>"),
+                    Map.entry("orderFilledBalance", "Баланс: <b>{balance} ₣</b>"),
                     Map.entry("orderFilledLeft", " (қолди {rem} {unit})"),
                     Map.entry("orderFilledFull", " (тўлиқ)"),
                     Map.entry("walletIncomeTitle", "Баланс тўлдирилди"),
@@ -386,6 +398,10 @@ public final class TelegramTexts {
                     Map.entry("orderFilledTitle", "Your orders filled"),
                     Map.entry("orderFilledAsk", "Sold {item}: {qty} {unit} × {price} ₣ ≈ <b>{total} ₣</b>"),
                     Map.entry("orderFilledBid", "Bought {item}: {qty} {unit} × {price} ₣ ≈ <b>{total} ₣</b>"),
+                    Map.entry("orderFilledAskExact", "Sold {item}: {qty} {unit} × {price} ₣ = <b>{total} ₣</b>"),
+                    Map.entry("orderFilledBidExact", "Bought {item}: {qty} {unit} × {price} ₣ = <b>{total} ₣</b>"),
+                    Map.entry("orderFilledCashback", "Commission cashback: +<b>{cashback} ₣</b>"),
+                    Map.entry("orderFilledBalance", "Balance: <b>{balance} ₣</b>"),
                     Map.entry("orderFilledLeft", " ({rem} {unit} left)"),
                     Map.entry("orderFilledFull", " (filled)"),
                     Map.entry("walletIncomeTitle", "Balance increased"),
@@ -740,7 +756,11 @@ public final class TelegramTexts {
             String qtyStr = pieces && Math.abs(qty - Math.rint(qty)) < 1e-6
                     ? formatInt(Math.round(qty))
                     : formatPrice(qty, l);
-            String lineKey = "bid".equals(f.path("side").asText()) ? "orderFilledBid" : "orderFilledAsk";
+            boolean bid = "bid".equals(f.path("side").asText());
+            boolean exact = f.path("exact").asBoolean(false);
+            String lineKey = bid
+                    ? (exact ? "orderFilledBidExact" : "orderFilledBid")
+                    : (exact ? "orderFilledAskExact" : "orderFilledAsk");
             String line = text(l, lineKey,
                     "item", esc(itemName(f, l)),
                     "qty", qtyStr,
@@ -750,12 +770,14 @@ public final class TelegramTexts {
             String tail;
             if (f.path("complete").asBoolean(false)) {
                 tail = text(l, "orderFilledFull");
-            } else {
+            } else if (f.path("remainingQty").isNumber()) {
                 double rem = f.path("remainingQty").asDouble(0);
                 String remStr = pieces && Math.abs(rem - Math.rint(rem)) < 1e-6
                         ? formatInt(Math.round(rem))
                         : formatPrice(rem, l);
                 tail = text(l, "orderFilledLeft", "rem", remStr, "unit", unit);
+            } else {
+                tail = "";
             }
             html.append("\n• ").append(line).append(tail);
             listed++;
@@ -766,6 +788,14 @@ public final class TelegramTexts {
         int more = p.path("count").asInt(listed) - listed;
         if (more > 0) {
             html.append("\n").append(text(l, "routeMore", "n", more));
+        }
+        if (p.path("cashback").isNumber() && p.path("cashback").asDouble() > 0.005) {
+            html.append("\n").append(text(l, "orderFilledCashback",
+                    "cashback", formatPrice(p.path("cashback").asDouble(), l)));
+        }
+        if (p.path("balance").isNumber()) {
+            html.append("\n").append(text(l, "orderFilledBalance",
+                    "balance", formatPrice(p.path("balance").asDouble(), l)));
         }
         return withLink(html.toString(), url, text(l, "openOrders"));
     }

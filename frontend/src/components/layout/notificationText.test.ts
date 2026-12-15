@@ -93,6 +93,13 @@ describe('notificationText', () => {
     expect(notificationText({ ...n, params: bidParams }, i18n.t, 'ru-RU', getField).replace(/\s/g, ' '))
       .toBe('Куплено — Drill: 2 шт ≈ 3 000 ₣ (#456789)')
 
+    const exactParams = JSON.stringify({
+      baseId: 'dia', hub: 'Хаб «Диа»', count: 1, balance: 114693.29,
+      fills: [{ code: 'Water', name: 'Вода', side: 'ask', filledQty: 500, price: 15.99, total: 7995, pieces: false, exact: true }],
+    })
+    expect(notificationText({ ...n, params: exactParams }, i18n.t, 'ru-RU', getField).replace(/\s/g, ' '))
+      .toBe('Продано — Вода: 500 кг = 7 995 ₣ (Хаб «Диа») · баланс 114 693 ₣')
+
     expect(notificationText({ ...n, params: '{"fills":[]}' }, i18n.t, 'ru-RU', getField)).toBe('Сделка по вашему ордеру')
     expect(notificationText({ ...n, params: null }, i18n.t, 'ru-RU', getField)).toBe('Сделка по вашему ордеру')
   })

@@ -14,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -35,6 +36,7 @@ public class WalletAlertService {
     static final double MIN_DELTA = 1.0;
     static final int MAX_MATCHES = 3;
     static final String LINK = "/trade?mode=orders";
+    private static final Duration MARKET_INCOME_TTL = Duration.ofSeconds(30);
     private static final double FULL_RATIO_MIN = 0.90;
     private static final double FULL_RATIO_MAX = 1.01;
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -46,10 +48,37 @@ public class WalletAlertService {
     private record WalletState(double fed, long t) {
     }
 
+    private record CoveredIncome(double amount, Instant expiresAt) {
+    }
+
     private record MatchCandidate(int priority, double score, String code, String key, String baseId, String hub) {
     }
 
     private final ConcurrentHashMap<Long, WalletState> states = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<Long, List<CoveredIncome>> coveredIncomes = new ConcurrentHashMap<>();
+
+    public void recordMarketIncome(Long userId, double amount) {
+        recordMarketIncome(userId, amount, Instant.now());
+    }
+
+    void recordMarketIncome(Long userId, double amount, Instant now) {
+        if (userId == null || !Double.isFinite(amount) || amount <= 0) {
+            return;
+        }
+        double rounded = round2(amount);
+        coveredIncomes.compute(userId, (id, list) -> {
+            List<CoveredIncome> next = new ArrayList<>();
+            if (list != null) {
+                for (CoveredIncome c : list) {
+                    if (!c.expiresAt().isBefore(now)) {
+                        next.add(c);
+                    }
+                }
+            }
+            next.add(new CoveredIncome(rounded, now.plus(MARKET_INCOME_TTL)));
+            return next;
+        });
+    }
 
     public WalletUpdateResultDto ingest(User owner, WalletUpdateRequest req) {
         return ingest(owner, req, Instant.now());
@@ -94,16 +123,61 @@ public class WalletAlertService {
             return new WalletUpdateResultDto(delta <= -0.01 ? "decreased" : "unchanged", delta);
         }
 
+        double notifyDelta = applyCoveredIncome(owner.getId(), delta, now);
+        if (notifyDelta < MIN_DELTA) {
+            return new WalletUpdateResultDto("covered", delta);
+        }
+
         List<MatchCandidate> matches = List.of();
         try {
-            matches = findMatches(owner, delta);
+            matches = findMatches(owner, notifyDelta);
         } catch (RuntimeException e) {
             log.warn("Wallet order match failed for user {}: {}", owner.getUsername(), e.toString());
         }
         Map<String, CraftItem> catalog = matches.isEmpty() ? Map.of() : marketService.catalogByCode();
         notificationService.notifyUser(owner, NotificationType.WALLET_INCOME, null, LINK,
-                buildParams(delta, cur, prev.fed(), matches, catalog));
+                buildParams(notifyDelta, cur, prev.fed(), matches, catalog));
         return new WalletUpdateResultDto("notified", delta);
+    }
+
+    private double applyCoveredIncome(Long userId, double delta, Instant now) {
+        if (userId == null) {
+            return delta;
+        }
+        double[] notifyHolder = {delta};
+        coveredIncomes.computeIfPresent(userId, (id, list) -> {
+            List<CoveredIncome> active = new ArrayList<>();
+            double covered = 0.0;
+            for (CoveredIncome c : list) {
+                if (!c.expiresAt().isBefore(now) && c.amount() > 0) {
+                    active.add(c);
+                    covered += c.amount();
+                }
+            }
+            if (active.isEmpty() || covered <= 0) {
+                return null;
+            }
+            double tolerance = Math.max(5.0, covered * 0.05);
+            if (delta <= covered + tolerance) {
+                notifyHolder[0] = 0.0;
+                double leftToConsume = delta;
+                List<CoveredIncome> rem = new ArrayList<>();
+                for (CoveredIncome c : active) {
+                    if (leftToConsume <= 0) {
+                        rem.add(c);
+                    } else if (c.amount() <= leftToConsume) {
+                        leftToConsume = round2(leftToConsume - c.amount());
+                    } else {
+                        rem.add(new CoveredIncome(round2(c.amount() - leftToConsume), c.expiresAt()));
+                        leftToConsume = 0.0;
+                    }
+                }
+                return rem.isEmpty() ? null : rem;
+            }
+            notifyHolder[0] = round2(delta - covered);
+            return null;
+        });
+        return notifyHolder[0];
     }
 
     private List<MatchCandidate> findMatches(User owner, double delta) {

@@ -67,11 +67,12 @@ export interface OrderFill {
   code: string
   side: 'ask' | 'bid'
   filledQty: number
-  remainingQty: number
+  remainingQty?: number
   price: number
   total: number
   pieces?: boolean
   complete?: boolean
+  exact?: boolean
   itemId?: number
   name?: string | null
   nameUz?: string | null
@@ -81,10 +82,12 @@ export interface OrderFill {
 
 /** ORDER_FILLED params JSON'i: hab va bajarilgan orderlar ro'yxati. */
 export interface OrderFilledParams {
-  baseId: string
+  baseId?: string
   hub: string | null
   count: number
   fills: OrderFill[]
+  cashback?: number
+  balance?: number
 }
 
 export function parseOrderFilledParams(raw: string | null | undefined): OrderFilledParams | null {

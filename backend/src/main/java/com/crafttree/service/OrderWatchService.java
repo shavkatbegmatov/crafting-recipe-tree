@@ -21,10 +21,12 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * O'yindagi orderlarim raqobati: foydalanuvchi o'yindagi nikini kiritadi, recorder yangi snapshot
@@ -44,13 +46,94 @@ public class OrderWatchService {
     /** Bildirishnomada shuncha order sanab o'tiladi; qolgani — soni bilan. */
     static final int MAX_LISTED = 5;
     static final String LINK = "/trade?mode=orders";
+    private static final Duration LIVE_FILL_TTL = Duration.ofSeconds(120);
     private static final double EPS = 1e-9;
     private static final ObjectMapper JSON = new ObjectMapper();
+
+    public record LiveFill(String key, String side, double qty) {
+    }
+
+    private record LiveFillEntry(String key, String side, double qty, Instant expiresAt) {
+    }
 
     private final OrderWatchRepository repository;
     private final OrderWatchHitRepository hitRepository;
     private final NotificationService notificationService;
     private final MarketService marketService;
+    private final ConcurrentHashMap<String, List<LiveFillEntry>> liveFills = new ConcurrentHashMap<>();
+
+    /** Aniq {@code NotificationMarketDeals} orqali allaqachon xabar qilingan bitimlarni yozib qo'yadi. */
+    public void recordLiveFills(Long userId, String baseId, List<LiveFill> fills) {
+        recordLiveFills(userId, baseId, fills, Instant.now());
+    }
+
+    void recordLiveFills(Long userId, String baseId, List<LiveFill> fills, Instant now) {
+        if (userId == null || baseId == null || baseId.isBlank() || fills == null || fills.isEmpty()) {
+            return;
+        }
+        String mapKey = userId + "|" + baseId;
+        Instant exp = now.plus(LIVE_FILL_TTL);
+        liveFills.compute(mapKey, (k, list) -> {
+            List<LiveFillEntry> next = new ArrayList<>();
+            if (list != null) {
+                for (LiveFillEntry e : list) {
+                    if (!e.expiresAt().isBefore(now) && e.qty() >= 0.01) {
+                        next.add(e);
+                    }
+                }
+            }
+            for (LiveFill f : fills) {
+                if (f != null && f.key() != null && f.side() != null && f.qty() >= 0.01) {
+                    next.add(new LiveFillEntry(f.key(), f.side(), Math.round(f.qty() * 100.0) / 100.0, exp));
+                }
+            }
+            return next.isEmpty() ? null : next;
+        });
+    }
+
+    private List<OrderFillDetector.Fill> subtractLiveFills(
+            Long userId, String baseId, List<OrderFillDetector.Fill> fills, Instant now) {
+        if (userId == null || baseId == null || fills.isEmpty()) {
+            return fills;
+        }
+        String mapKey = userId + "|" + baseId;
+        boolean[] checked = {false};
+        List<OrderFillDetector.Fill> remaining = new ArrayList<>(fills.size());
+        liveFills.computeIfPresent(mapKey, (k, list) -> {
+            checked[0] = true;
+            List<LiveFillEntry> active = new ArrayList<>();
+            for (LiveFillEntry e : list) {
+                if (!e.expiresAt().isBefore(now) && e.qty() >= 0.01) {
+                    active.add(e);
+                }
+            }
+            for (OrderFillDetector.Fill f : fills) {
+                double need = f.filledQty();
+                double used = 0.0;
+                for (int i = 0; i < active.size() && need >= 0.01; i++) {
+                    LiveFillEntry e = active.get(i);
+                    if (e.qty() < 0.01 || !f.key().equals(e.key()) || !f.side().equals(e.side())) {
+                        continue;
+                    }
+                    double take = Math.min(need, e.qty());
+                    used += take;
+                    need = Math.round((need - take) * 100.0) / 100.0;
+                    active.set(i, new LiveFillEntry(e.key(), e.side(),
+                            Math.round((e.qty() - take) * 100.0) / 100.0, e.expiresAt()));
+                }
+                double leftQty = Math.round((f.filledQty() - used) * 100.0) / 100.0;
+                if (leftQty >= 0.01) {
+                    remaining.add(used > 0
+                            ? new OrderFillDetector.Fill(f.code(), f.key(), f.side(), leftQty,
+                            f.remainingQty(), f.price(), f.complete())
+                            : f);
+                }
+            }
+            active.removeIf(e -> e.qty() < 0.01);
+            return active.isEmpty() ? null : active;
+        });
+        return checked[0] ? remaining : fills;
+    }
 
     // ------------------------------------------------------------------ sozlama
 
@@ -162,7 +245,8 @@ public class OrderWatchService {
                 sent++;
             }
             if (prevBook != null && !prevBook.isEmpty()) {
-                List<OrderFillDetector.Fill> fills = OrderFillDetector.detect(prevBook, book, watch.getNick());
+                List<OrderFillDetector.Fill> fills = subtractLiveFills(
+                        userId, base, OrderFillDetector.detect(prevBook, book, watch.getNick()), now);
                 if (!fills.isEmpty()) {
                     if (catalog == null) {
                         catalog = marketService.catalogByCode();

@@ -102,12 +102,18 @@ TYPE_USER_INVENTORY = 21          # u8 type + f64 fed + f64 cred + f64 erzc = 25
 TYPE_USER_BASE_INVENTORY = 22
 TYPE_BOT_INVENTORY = 54
 TYPE_MARKET_BEST_ORDERS = 71
+TYPE_NOTIFICATIONS_FULL = 76
+TYPE_NOTIFICATION_UPSERT = 77
+TYPE_NOTIFICATION_REMOVE = 78
+NOTIF_MARKET_DEALS = 3
 USER_INVENTORY_LEN = 25
 
 _MAX_KNOWN_BASES = 64
 _MAX_NAME_LEN = 64
 _MAX_BASES = 32
 _MAX_ORDERS_PER_SIDE = 64
+_MAX_DEAL_BASES = 32
+_MAX_DEALS_PER_BASE = 256
 
 
 class ParseError(ValueError):
@@ -153,6 +159,17 @@ class _Reader:
             return raw.decode('utf-8')
         except UnicodeDecodeError as e:
             raise ParseError('nom UTF-8 emas') from e
+
+    def uvarint(self) -> int:
+        val = 0
+        shift = 0
+        for _ in range(5):
+            b = self.u8()
+            val |= (b & 0x7F) << shift
+            if not (b & 0x80):
+                return val
+            shift += 7
+        raise ParseError('uvarint juda uzun')
 
 
 def _order(r: _Reader, item_id: int) -> dict:
@@ -449,6 +466,151 @@ def find_market_messages(frame: bytes) -> list[list[dict]]:
             found.append(bases)
             end = end_i
     return found
+
+
+def parse_market_deals_notification(b: bytes, start: int = 0) -> tuple[dict, int]:
+    """`b[start]` dagi NotificationMarketDeals (tur 3) ni o'qiydi.
+
+    Format: u8 subtype(3) | uuid4 id | u8 removable | u8 attention | uvarint n_bases
+    -> har baza: u8 has_id(+uuid4) | u8 has_en(+str) | u8 has_ru(+str) | uvarint n_deals
+    -> har bitim: uuid4 order_id | u8 item_id | f64 price_raw | f64 qty_raw | f64 fed_raw
+    -> oxirida f64 cashback_raw.
+    """
+    r = _Reader(b, start)
+    if r.u8() != NOTIF_MARKET_DEALS:
+        raise ParseError('bildirishnoma turi 3 emas')
+    if not _is_uuid4(b, r.p):
+        raise ParseError('bildirishnoma id UUID v4 emas')
+    notif_id = r.uid()
+    _flag(r)  # removable
+    _flag(r)  # attention
+    n_bases = r.uvarint()
+    if not 1 <= n_bases <= _MAX_DEAL_BASES:
+        raise ParseError('bitim bazalari soni g\'alati')
+    bases = []
+    total_deals = 0
+    for _ in range(n_bases):
+        has_id = _flag(r)
+        if has_id:
+            if not _is_uuid4(b, r.p):
+                raise ParseError('baza id UUID v4 emas')
+            base_id = r.uid()
+        else:
+            base_id = None
+        name_en = _name(r) if _flag(r) else None
+        name_ru = _name(r) if _flag(r) else None
+        if base_id is None and name_en is None and name_ru is None:
+            raise ParseError('baza ma\'lumoti bo\'sh')
+        n_deals = r.uvarint()
+        if n_deals > _MAX_DEALS_PER_BASE:
+            raise ParseError('bitimlar soni g\'alati')
+        deals = []
+        for _ in range(n_deals):
+            if not _is_uuid4(b, r.p):
+                raise ParseError('order id UUID v4 emas')
+            order_id = r.uid()
+            iid = r.u8()
+            if iid >= len(ITEMS):
+                raise ParseError('noma\'lum item')
+            price_raw = r.f64()
+            qty_raw = r.f64()
+            fed_raw = r.f64()
+            if not (0.0 < price_raw <= _MAX_AMOUNT):
+                raise ParseError('bitim narxi noto\'g\'ri')
+            if qty_raw == 0.0 or abs(qty_raw) > _MAX_AMOUNT or abs(fed_raw) > _MAX_AMOUNT:
+                raise ParseError('bitim miqdori/summasi noto\'g\'ri')
+            if (qty_raw < 0 and fed_raw < 0) or (qty_raw > 0 and fed_raw > 0):
+                raise ParseError('bitim ishorasi mos emas')
+            deals.append({
+                'order_id': order_id,
+                'item_id': iid,
+                'code': ITEMS[iid],
+                'side': 'ask' if qty_raw < 0 else 'bid',
+                'price': round(price_raw / 100.0, 2),
+                'qty': game_amount(iid, abs(qty_raw)),
+                'fed': round(abs(fed_raw) / 100.0, 2),
+            })
+        total_deals += len(deals)
+        bases.append({'base_id': base_id, 'name_en': name_en, 'name_ru': name_ru, 'deals': deals})
+    if total_deals == 0:
+        raise ParseError('bitimlar bo\'sh')
+    cashback_raw = r.f64()
+    if not (0.0 <= cashback_raw <= _MAX_AMOUNT):
+        raise ParseError('cashback noto\'g\'ri')
+    return {
+        'id': notif_id,
+        'bases': bases,
+        'cashback': round(cashback_raw / 100.0, 2),
+    }, r.p
+
+
+def find_market_deals_events(frame: bytes) -> list[dict]:
+    """Freymdan NotificationMarketDeals (upsert/full/empty/remove) hodisalarini topadi."""
+    if not frame:
+        return []
+    events: list[dict] = []
+    consumed: list[tuple[int, int]] = []
+
+    # 1. Jonli SCNotificationUpsert (0x4d 0x03) + beforeId (u8 0 yoki u8 1 + uuid4)
+    marker_upsert = bytes([TYPE_NOTIFICATION_UPSERT, NOTIF_MARKET_DEALS])
+    pos = frame.find(marker_upsert)
+    while pos != -1:
+        if any(a <= pos < b for a, b in consumed):
+            pos = frame.find(marker_upsert, pos + 1)
+            continue
+        try:
+            notif, end = parse_market_deals_notification(frame, pos + 1)
+            if end >= len(frame):
+                raise ParseError('beforeId yo\'q')
+            has_before = frame[end]
+            if has_before == 0:
+                end_full = end + 1
+            elif has_before == 1 and end + 17 <= len(frame) and _is_uuid4(frame, end + 1):
+                end_full = end + 17
+            else:
+                raise ParseError('beforeId noto\'g\'ri')
+        except (ParseError, IndexError, struct.error):
+            pos = frame.find(marker_upsert, pos + 1)
+            continue
+        consumed.append((pos, end_full))
+        events.append({'kind': 'upsert', **notif})
+        pos = frame.find(marker_upsert, end_full)
+
+    # 2. SCNotificationsFull (76) yoki SCInitGameplay (8) ichidagi NotificationMarketDeals
+    starts = message_starts(frame)
+    has_full_or_init = any(p < len(frame) and frame[p] in (TYPE_INIT_GAMEPLAY, TYPE_NOTIFICATIONS_FULL)
+                           for p in starts)
+    if has_full_or_init:
+        found_full = False
+        i = frame.find(NOTIF_MARKET_DEALS)
+        while i != -1:
+            if any(a <= i < b for a, b in consumed):
+                i = frame.find(NOTIF_MARKET_DEALS, i + 1)
+                continue
+            if i + 19 < len(frame) and _is_uuid4(frame, i + 1) and frame[i + 17] <= 1 and frame[i + 18] <= 1:
+                try:
+                    notif, end = parse_market_deals_notification(frame, i)
+                except (ParseError, IndexError, struct.error):
+                    notif = None
+                if notif is not None:
+                    consumed.append((i, end))
+                    events.append({'kind': 'full', **notif})
+                    found_full = True
+                    i = frame.find(NOTIF_MARKET_DEALS, end)
+                    continue
+            i = frame.find(NOTIF_MARKET_DEALS, i + 1)
+        if not found_full:
+            if any(p < len(frame) and frame[p] == TYPE_NOTIFICATIONS_FULL for p in starts):
+                events.append({'kind': 'full_empty'})
+            elif frame[:1] == bytes([TYPE_INIT_GAMEPLAY]):
+                events.append({'kind': 'init_empty'})
+
+    # 3. SCNotificationRemove (78): 0x4e | uuid4 (17 bayt)
+    for p in starts:
+        if p + 17 == len(frame) and frame[p] == TYPE_NOTIFICATION_REMOVE and _is_uuid4(frame, p + 1):
+            events.append({'kind': 'remove', 'id': str(uuid.UUID(bytes=bytes(frame[p + 1:p + 17])))})
+
+    return events
 
 
 # --- xarita (SCFieldChunkFullData, 46) ----------------------------------------------------
