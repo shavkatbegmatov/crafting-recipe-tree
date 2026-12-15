@@ -4,10 +4,12 @@ import { ChevronDown, ChevronRight, Compass, Copy, Crosshair, X } from 'lucide-r
 import type { MapOverview } from '../../api/map'
 import { isBotLive, formatCoord } from '../../utils/mapBots'
 import { codesMask, rgbCss, type CellGroup } from '../../utils/mapCells'
+import { rockDepositInfoByKey } from '../../utils/mapDepositInfo'
 import {
   COMPASS_ARROW, ROCK_GROUPS, findDeposits, type DepositCluster, type DepositSort,
 } from '../../utils/mapDeposits'
 import { SATELLITES, satelliteAt, satelliteAtCell, satelliteName, type Satellite } from '../../utils/mapSatellites'
+import { humanizeCode } from '../../utils/market'
 import { toast } from '../../utils/toast'
 import type { CanvasBot } from './GameMapCanvas'
 
@@ -167,6 +169,7 @@ export default function DepositFinderPanel({
 
   const visible = showAll ? result.deposits : result.deposits.slice(0, INITIAL_VISIBLE)
   const satLabel = (s: Satellite) => satelliteName(s, lang)
+  const rockInfo = rockDepositInfoByKey(rockGroup.key)
 
   return (
     <section className="panel p-4 space-y-3" aria-labelledby="map-deposits-title" data-testid="deposit-finder">
@@ -311,6 +314,22 @@ export default function DepositFinderPanel({
               </div>
             )}
           </div>
+
+          {rockInfo && (
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px] rounded-lg border border-dark-border/60 bg-dark-bg/50 px-2.5 py-1.5">
+              <span className="text-skin-muted">{t('map.deposits.oresLine', { ores: humanizeCode(rockInfo.mainOre) })}</span>
+              {rockInfo.formations.map((f) => (
+                <span
+                  key={f.shape}
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-dark-card border border-dark-border text-skin-base/90"
+                >
+                  <span className="text-dark-gold font-mono text-[10px]">{f.shape.replace('x', '×')}</span>
+                  <span>{t(`map.formation.${f.kindKey}`)}</span>
+                  <span className="text-amber-300/90">({humanizeCode(f.oreCode)})</span>
+                </span>
+              ))}
+            </div>
+          )}
 
           {!result.dominantMode && result.deposits.length > 0 && (
             <p className="text-[11px] text-amber-400/90">{t('map.deposits.rareFallback')}</p>

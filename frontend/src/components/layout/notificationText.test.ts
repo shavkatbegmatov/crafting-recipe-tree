@@ -123,6 +123,23 @@ describe('notificationText', () => {
       .toBe('Сработало уведомление о боте')
   })
 
+  it('MAP_DEPOSIT_ALERT: bot va yangi hudud holatlari hamda buzuq params', () => {
+    const n = { ...base, type: 'MAP_DEPOSIT_ALERT' as const, link: '/map?x=5201&y=21968&z=6' }
+    const botParams = JSON.stringify({
+      trigger: 'bot', botId: '3f09f548', botName: 'Bot 1', rockKey: 'silicateRock', x: 5201, y: 21968, satellite: 'elara',
+    })
+    expect(notificationText({ ...n, params: botParams }, i18n.t, 'ru-RU', getField).replace(/\s/g, ' '))
+      .toBe('Bot 1 у жилы: Силикатная порода (Гималия, 5 201 : 21 968)')
+
+    const chunkParams = JSON.stringify({
+      trigger: 'chunk', rockKey: 'denseOre', x: 1040, y: 1040, satellite: 'corda',
+    })
+    expect(notificationText({ ...n, params: chunkParams }, i18n.t, 'ru-RU', getField).replace(/\s/g, ' '))
+      .toBe('Найдена богатая жила: Плотная руда (Корда, 1 040 : 1 040)')
+
+    expect(notificationText({ ...n, params: null }, i18n.t, 'ru-RU', getField)).toBe('Найдена богатая жила на карте')
+  })
+
   it('CONTRACT_DEADLINE: nom, qolgan vaqt, bajarilish foizi va buzuq params holati', () => {
     const n = { ...base, type: 'CONTRACT_DEADLINE' as const, link: '/contracts' }
     const params = JSON.stringify({

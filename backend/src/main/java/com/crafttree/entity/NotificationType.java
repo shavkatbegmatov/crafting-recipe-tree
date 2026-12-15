@@ -35,6 +35,9 @@ public final class NotificationType {
     /** Foydalanuvchiga: bot to'xtab qoldi, trumi to'ldi yoki energiyasi tugadi (params — JSON). */
     public static final String BOT_ALERT = "BOT_ALERT";
 
+    /** Foydalanuvchiga: xaritada noyob/boy kon topildi yoki bot shunday kon yonida (params — JSON). */
+    public static final String MAP_DEPOSIT_ALERT = "MAP_DEPOSIT_ALERT";
+
     /** Foydalanuvchiga: tugallanmagan kontrakt muddati yaqinlashdi (params — JSON). */
     public static final String CONTRACT_DEADLINE = "CONTRACT_DEADLINE";
 

@@ -33,6 +33,7 @@ public final class TelegramTexts {
             NotificationType.ORDER_UNDERCUT,
             NotificationType.ORDER_FILLED,
             NotificationType.BOT_ALERT,
+            NotificationType.MAP_DEPOSIT_ALERT,
             NotificationType.CONTRACT_DEADLINE,
             NotificationType.CHAT_MENTION,
             NotificationType.ACCESS_REQUEST_SUBMITTED,
@@ -60,6 +61,10 @@ public final class TelegramTexts {
                     Map.entry("botCargoLine", "<b>{bot}</b>: в трюме <b>{cargo} кг</b> (порог {threshold} кг, {coords})"),
                     Map.entry("botEnergyTitle", "Закончилась энергия бота"),
                     Map.entry("botEnergyLine", "<b>{bot}</b>: энергия <b>0</b> ({coords})"),
+                    Map.entry("depositBotTitle", "Бот у богатой жилы"),
+                    Map.entry("depositBotLine", "<b>{bot}</b>: <b>{rock}</b> ({place}, {coords})"),
+                    Map.entry("depositChunkTitle", "Найдена богатая жила"),
+                    Map.entry("depositChunkLine", "<b>{rock}</b> ({place}, {coords})"),
                     Map.entry("openMap", "Открыть на карте"),
                     Map.entry("routeTitle", "Выгодные маршруты"),
                     Map.entry("routeLine", "{item}: {from} → {to} — <b>+{profit} ₣</b>"),
@@ -164,6 +169,10 @@ public final class TelegramTexts {
                     Map.entry("botCargoLine", "<b>{bot}</b>: trumda <b>{cargo} kg</b> (chegara {threshold} kg, {coords})"),
                     Map.entry("botEnergyTitle", "Bot energiyasi tugadi"),
                     Map.entry("botEnergyLine", "<b>{bot}</b>: energiya <b>0</b> ({coords})"),
+                    Map.entry("depositBotTitle", "Bot boy kon yonida"),
+                    Map.entry("depositBotLine", "<b>{bot}</b>: <b>{rock}</b> ({place}, {coords})"),
+                    Map.entry("depositChunkTitle", "Yangi boy kon topildi"),
+                    Map.entry("depositChunkLine", "<b>{rock}</b> ({place}, {coords})"),
                     Map.entry("openMap", "Xaritada ochish"),
                     Map.entry("routeTitle", "Foydali yo'llar"),
                     Map.entry("routeLine", "{item}: {from} → {to} — <b>+{profit} ₣</b>"),
@@ -268,6 +277,10 @@ public final class TelegramTexts {
                     Map.entry("botCargoLine", "<b>{bot}</b>: трюмда <b>{cargo} кг</b> (чегара {threshold} кг, {coords})"),
                     Map.entry("botEnergyTitle", "Бот энергияси тугади"),
                     Map.entry("botEnergyLine", "<b>{bot}</b>: энергия <b>0</b> ({coords})"),
+                    Map.entry("depositBotTitle", "Бот бой кон ёнида"),
+                    Map.entry("depositBotLine", "<b>{bot}</b>: <b>{rock}</b> ({place}, {coords})"),
+                    Map.entry("depositChunkTitle", "Янги бой кон топилди"),
+                    Map.entry("depositChunkLine", "<b>{rock}</b> ({place}, {coords})"),
                     Map.entry("openMap", "Харитада очиш"),
                     Map.entry("routeTitle", "Фойдали йўллар"),
                     Map.entry("routeLine", "{item}: {from} → {to} — <b>+{profit} ₣</b>"),
@@ -372,6 +385,10 @@ public final class TelegramTexts {
                     Map.entry("botCargoLine", "<b>{bot}</b>: cargo <b>{cargo} kg</b> (limit {threshold} kg, {coords})"),
                     Map.entry("botEnergyTitle", "Bot out of energy"),
                     Map.entry("botEnergyLine", "<b>{bot}</b>: energy <b>0</b> ({coords})"),
+                    Map.entry("depositBotTitle", "Bot near rich vein"),
+                    Map.entry("depositBotLine", "<b>{bot}</b>: <b>{rock}</b> ({place}, {coords})"),
+                    Map.entry("depositChunkTitle", "Rich deposit discovered"),
+                    Map.entry("depositChunkLine", "<b>{rock}</b> ({place}, {coords})"),
                     Map.entry("openMap", "Open on map"),
                     Map.entry("routeTitle", "Profitable routes"),
                     Map.entry("routeLine", "{item}: {from} → {to} — <b>+{profit} ₣</b>"),
@@ -554,6 +571,7 @@ public final class TelegramTexts {
             case NotificationType.ORDER_UNDERCUT -> orderUndercut(l, params, url);
             case NotificationType.ORDER_FILLED -> orderFilled(l, params, url);
             case NotificationType.BOT_ALERT -> botAlert(l, params, url);
+            case NotificationType.MAP_DEPOSIT_ALERT -> mapDepositAlert(l, params, url);
             case NotificationType.CONTRACT_DEADLINE -> contractDeadline(l, params, url);
             case NotificationType.CHAT_MENTION ->
                     withLink(text(l, "chatMention", "actor", who) + quote(paramText(params, "text")), url, text(l, "openSite"));
@@ -786,6 +804,107 @@ public final class TelegramTexts {
             default -> null;
         };
         return body == null ? null : withLink(body, url, text(l, "openMap"));
+    }
+
+    /**
+     * Xaritadagi boy/noyob kon haqida xabar ({@code MapDepositAlertService} params JSON'idan).
+     *
+     * @param url xarita sahifasi (to'liq manzil) yoki null
+     */
+    public static String mapDepositAlert(String lang, String paramsJson, String url) {
+        JsonNode p;
+        try {
+            p = paramsJson == null ? null : JSON.readTree(paramsJson);
+        } catch (Exception e) {
+            return null;
+        }
+        if (p == null || !p.path("rockKey").isTextual() || !p.path("x").isNumber() || !p.path("y").isNumber()) {
+            return null;
+        }
+        String l = normalizeLang(lang);
+        String rock = depositRockLabel(p.path("rockKey").asText(), l);
+        String coords = formatCoord(p.path("x").asLong(), p.path("y").asLong());
+        String sat = satelliteLabel(p.path("satellite").asText(null), l);
+        String place = sat != null ? sat : "—";
+        String body;
+        if ("bot".equals(p.path("trigger").asText())) {
+            String botName = firstNonBlank(p.path("botName").asText(null), shortId(p.path("botId").asText(null)), "Bot");
+            body = "💎 <b>" + text(l, "depositBotTitle") + "</b>\n" + text(l, "depositBotLine",
+                    "bot", esc(botName),
+                    "rock", esc(rock),
+                    "place", esc(place),
+                    "coords", esc(coords));
+        } else {
+            body = "💎 <b>" + text(l, "depositChunkTitle") + "</b>\n" + text(l, "depositChunkLine",
+                    "rock", esc(rock),
+                    "place", esc(place),
+                    "coords", esc(coords));
+        }
+        return withLink(body, url, text(l, "openMap"));
+    }
+
+    private static String depositRockLabel(String key, String lang) {
+        boolean cyr = "ru".equals(lang) || "uz-cyr".equals(lang);
+        return switch (key) {
+            case "protofluid" -> switch (lang) {
+                case "uz" -> "Protoflyuid (Inert gazlar)";
+                case "uz-cyr" -> "Протофлюид (Инерт газлар)";
+                case "en" -> "Protofluid (Noble Gases)";
+                default -> "Протофлюид (Инертные газы)";
+            };
+            case "reactiveSulfide" -> switch (lang) {
+                case "uz" -> "Reaktiv sulfid (Mis · Kobaltit, Vismut)";
+                case "uz-cyr" -> "Реактив сульфид (Мис · Кобальтит, Висмут)";
+                case "en" -> "Reactive Sulfide (Chalcopyrite · Cobaltite, Bismuth)";
+                default -> "Реактивный сульфид (Медь · Кобальтит, Висмут)";
+            };
+            case "denseOre" -> switch (lang) {
+                case "uz" -> "Zich ruda (Magnit massa · Koltan, Volframit, Uraninit)";
+                case "uz-cyr" -> "Зич руда (Магнит масса · Колтан, Вольфрамит, Уранинит)";
+                case "en" -> "Dense Ore (Magnetic Mass · Coltan, Wolframite, Uraninite)";
+                default -> "Плотная руда (Магнитная масса · Колтан, Вольфрамит, Уранинит)";
+            };
+            case "silicateRock" -> switch (lang) {
+                case "uz" -> "Silikat jins (Alyumit · Kvars, Berill, Sirkon)";
+                case "uz-cyr" -> "Силикат жинс (Алюмит · Кварц, Берилл, Циркон)";
+                case "en" -> "Silicate Rock (Alumite · Quartz, Beryl, Zircon)";
+                default -> "Силикатная порода (Алюмит · Кварц, Берилл, Циркон)";
+            };
+            case "cryoIce" -> switch (lang) {
+                case "uz" -> "Kriomuz (CO₂ · Ammiak, Metan, Inert gazlar)";
+                case "uz-cyr" -> "Криомуз (CO₂ · Аммиак, Метан, Инерт газлар)";
+                case "en" -> "Cryo-Ice (CO₂ · Ammonia, Methane, Noble Gases)";
+                default -> "Криолёд (CO₂ · Аммиак, Метан, Инертные газы)";
+            };
+            case "pressurizedIce" -> switch (lang) {
+                case "uz" -> "Siqilgan muz (Suv · Tuz, Metan)";
+                case "uz-cyr" -> "Сиқилган муз (Сув · Туз, Метан)";
+                case "en" -> "Pressurized Ice (Water · Salt, Methane)";
+                default -> "Сжатый лёд (Вода · Соль, Метан)";
+            };
+            default -> cyr ? key : humanizeCode(key);
+        };
+    }
+
+    private static String satelliteLabel(String id, String lang) {
+        if (id == null || id.isBlank()) {
+            return null;
+        }
+        boolean cyr = "ru".equals(lang) || "uz-cyr".equals(lang);
+        return switch (id) {
+            case "corda" -> cyr ? "Корда" : "Korda";
+            case "valetudo" -> cyr ? "Валетудо" : "Valetudo";
+            case "karpo" -> cyr ? "Карпо" : "Carpo";
+            case "dia" -> cyr ? "Диа" : "Dia";
+            case "harpalyke" -> cyr ? "Гарпалика" : "Harpalyke";
+            case "euporie" -> cyr ? "Эупорие" : "Euporie";
+            case "elara" -> cyr ? "Гималия" : "Himalia";
+            case "callirrhoe" -> cyr ? "Каллирроя" : "Callirrhoe";
+            case "helike" -> cyr ? "Гелике" : "Helike";
+            case "thyone" -> cyr ? "Тиона" : "Thyone";
+            case "nz2" -> cyr ? "Учебная зона" : "Noob zone";
+            default -> id;
+        };
     }
 
     /**

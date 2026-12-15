@@ -886,6 +886,8 @@
       "BOT_ALERT_IDLE": "{{bot}} простаивает {{minutes}} мин ({{coords}})",
       "BOT_ALERT_CARGO": "{{bot}}: трюм {{cargo}} кг (порог {{threshold}} кг, {{coords}})",
       "BOT_ALERT_ENERGY": "{{bot}}: закончилась энергия ({{coords}})",
+      "MAP_DEPOSIT_BOT": "{{bot}} у жилы: {{rock}} ({{place}}, {{coords}})",
+      "MAP_DEPOSIT_CHUNK": "Найдена богатая жила: {{rock}} ({{place}}, {{coords}})",
       "CONTRACT_DEADLINE": "Срок контракта «{{title}}» — осталось {{timeLeft}} (выполнено {{progress}}%)"
     },
     "priceAlertGeneric": "Сработало уведомление о цене",
@@ -896,6 +898,7 @@
     "orderFilledGeneric": "Сделка по вашему ордеру",
     "orderFilledMore": "· ещё сделок: {{n}}",
     "botAlertGeneric": "Сработало уведомление о боте",
+    "mapDepositGeneric": "Найдена богатая жила на карте",
     "contractDeadlineGeneric": "Истекает срок контракта"
   },
   "chatAdmin": {
@@ -1266,7 +1269,38 @@
       "copyCoords": "Копировать координаты",
       "copiedCoords": "Скопировано: {{coords}}",
       "clearTarget": "Снять цель",
-      "focusHint": "Показать жилу на карте"
+      "focusHint": "Показать жилу на карте",
+      "oresLine": "Руды: {{ores}}"
+    },
+    "formation": {
+      "alumiteVein": "Алюмитная жила",
+      "alumiteBlock": "Алюмитный блок",
+      "alumiteMonolith": "Алюмитный монолит",
+      "alumiteBed": "Редкий алюмитный пласт",
+      "denseOreVein": "Плотнорудная жила",
+      "denseOreBlock": "Плотнорудный блок",
+      "denseOreMonolith": "Тяжёлый монолит",
+      "denseOreCore": "Редкое рудное ядро",
+      "metallicVein": "Металлическая жила",
+      "metallicBlock": "Металлический блок",
+      "metallicMonolith": "Металлический монолит",
+      "metallicMassif": "Металлический массив",
+      "sulfideVein": "Сульфидная жила",
+      "sulfideLens": "Сульфидная линза",
+      "sulfideMonolith": "Сульфидный монолит",
+      "sulfidePocket": "Сульфидный карман",
+      "phosphateVein": "Фосфатная жила",
+      "phosphateLens": "Фосфатная линза",
+      "phosphateMonolith": "Фосфатный монолит",
+      "phosphateBed": "Фосфатный пласт",
+      "carbonBed": "Углеродистый пласт",
+      "carbonMassif": "Углеродистый массив",
+      "iceLens": "Ледяная линза",
+      "iceMassif": "Ледяной массив",
+      "cryoIceVein": "Криоледяная жила",
+      "cryoIceBlock": "Криоледяной блок",
+      "cryoIceLens": "Линза летучего льда",
+      "cryoIceVault": "Криоледяной резервуар"
     }
   },
   "mining": {
@@ -1776,6 +1810,7 @@
       "orders": "Перебитые ордера",
       "orderFills": "Сделки по ордерам (продано/куплено)",
       "bots": "Боты (простой, трюм, энергия)",
+      "deposits": "Богатые жилы на карте",
       "contracts": "Сроки контрактов",
       "mentions": "Упоминания в чате",
       "access": "Заявки на права админа"

@@ -44,6 +44,9 @@ class GameBotLiveServiceTest {
     @Mock
     BotWatchService botWatchService;
 
+    @Mock
+    MapDepositAlertService mapDepositAlertService;
+
     @InjectMocks
     GameBotLiveService service;
 

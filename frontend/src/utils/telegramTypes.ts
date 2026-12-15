@@ -11,6 +11,7 @@ export const TELEGRAM_TYPE_GROUPS = [
   { key: 'orders', types: ['ORDER_UNDERCUT'] },
   { key: 'orderFills', types: ['ORDER_FILLED'] },
   { key: 'bots', types: ['BOT_ALERT'] },
+  { key: 'deposits', types: ['MAP_DEPOSIT_ALERT'] },
   { key: 'contracts', types: ['CONTRACT_DEADLINE'] },
   { key: 'mentions', types: ['CHAT_MENTION'] },
   { key: 'access', types: ['ACCESS_REQUEST_SUBMITTED', 'ACCESS_REQUEST_APPROVED', 'ACCESS_REQUEST_REJECTED'] },

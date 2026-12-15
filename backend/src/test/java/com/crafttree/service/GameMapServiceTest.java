@@ -14,6 +14,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.RowMapper;
@@ -39,6 +40,9 @@ class GameMapServiceTest {
 
     @Mock
     JdbcTemplate jdbc;
+
+    @Mock
+    ApplicationEventPublisher events;
 
     @InjectMocks
     GameMapService service;

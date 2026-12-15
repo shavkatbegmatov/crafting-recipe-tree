@@ -52,6 +52,7 @@ public class GameBotLiveService {
     private final JdbcTemplate jdbc;
     private final SimpMessagingTemplate messaging;
     private final BotWatchService botWatchService;
+    private final MapDepositAlertService mapDepositAlertService;
 
     /** bot id → egasi (bazadagi {@code game_bots.owner_id}); egalik o'zgarmaydi. */
     private final Map<UUID, Long> owners = new ConcurrentHashMap<>();
@@ -141,6 +142,13 @@ public class GameBotLiveService {
                     botWatchService.checkLive(uploader, new ArrayList<>(mine.values()), now);
                 } catch (RuntimeException e) {
                     log.warn("Bot watch check failed ({}): {}", uploader.getUsername(), e.getMessage());
+                }
+                if (mapDepositAlertService != null) {
+                    try {
+                        mapDepositAlertService.checkLiveBots(uploader, new ArrayList<>(mine.values()), now);
+                    } catch (RuntimeException e) {
+                        log.warn("Map deposit live check failed ({}): {}", uploader.getUsername(), e.getMessage());
+                    }
                 }
             }
         }

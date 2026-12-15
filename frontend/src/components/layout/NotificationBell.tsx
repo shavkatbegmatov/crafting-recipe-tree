@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { motion } from 'framer-motion'
-import { AlarmClock, Bell, BellRing, Bot, CircleDollarSign, ShieldQuestion, ShieldCheck, XCircle, Check, AtSign, TrendingUp, TrendingDown } from 'lucide-react'
+import { AlarmClock, Bell, BellRing, Bot, CircleDollarSign, Gem, ShieldQuestion, ShieldCheck, XCircle, Check, AtSign, TrendingUp, TrendingDown } from 'lucide-react'
 import type { TFunction } from 'i18next'
 import {
   useNotifications,
@@ -15,11 +15,13 @@ import {
 import type { AppNotification, NotificationType } from '../../api/notifications'
 import { parseBotAlertParams } from '../../api/botWatch'
 import { parseContractDeadlineParams } from '../../api/contracts'
+import { parseMapDepositAlertParams } from '../../api/map'
 import { parsePriceAlertParams } from '../../api/priceAlerts'
 import { parseRouteAlertParams } from '../../api/routeAlerts'
 import { parseOrderFilledParams, parseOrderUndercutParams } from '../../api/orderWatch'
 import { useLocalizedField } from '../../hooks/useLanguage'
 import { formatCoord } from '../../utils/mapBots'
+import { SATELLITES, satelliteName } from '../../utils/mapSatellites'
 import { formatKg, formatPrice, formatSigned, humanizeCode, intlLocale } from '../../utils/market'
 
 const ICONS: Record<NotificationType, { Icon: typeof Bell; cls: string }> = {
@@ -32,6 +34,7 @@ const ICONS: Record<NotificationType, { Icon: typeof Bell; cls: string }> = {
   ORDER_UNDERCUT: { Icon: TrendingDown, cls: 'text-amber-400' },
   ORDER_FILLED: { Icon: CircleDollarSign, cls: 'text-emerald-400' },
   BOT_ALERT: { Icon: Bot, cls: 'text-amber-400' },
+  MAP_DEPOSIT_ALERT: { Icon: Gem, cls: 'text-cyan-400' },
   CONTRACT_DEADLINE: { Icon: AlarmClock, cls: 'text-amber-400' },
 }
 
@@ -114,6 +117,22 @@ export function notificationText(
       })
     }
     return t('notification.type.BOT_ALERT_ENERGY', { bot, coords })
+  }
+  if (n.type === 'MAP_DEPOSIT_ALERT') {
+    const p = parseMapDepositAlertParams(n.params)
+    if (!p) return t('notification.mapDepositGeneric')
+    const rock = t(`map.cell.${p.rockKey}`, { defaultValue: humanizeCode(p.rockKey) })
+    const sat = p.satellite ? SATELLITES.find((s) => s.id === p.satellite) : null
+    const lang = locale.toLowerCase().includes('cyrl')
+      ? 'uz-cyr'
+      : locale.startsWith('uz') ? 'uz' : locale.startsWith('en') ? 'en' : 'ru'
+    const place = sat ? satelliteName(sat, lang) : '—'
+    const coords = formatCoord(p.x, p.y)
+    if (p.trigger === 'bot') {
+      const bot = p.botName || (p.botId ? `Bot ${p.botId.slice(0, 8)}` : 'Bot')
+      return t('notification.type.MAP_DEPOSIT_BOT', { bot, rock, place, coords })
+    }
+    return t('notification.type.MAP_DEPOSIT_CHUNK', { rock, place, coords })
   }
   if (n.type === 'CONTRACT_DEADLINE') {
     const p = parseContractDeadlineParams(n.params)

@@ -9,11 +9,12 @@ import {
   BACKGROUND, CHUNK, cellKey, codesMask, isExplored, knownCell, overviewColor, paintChunk, rgbCss,
 } from '../../utils/mapCells'
 import type { MapMode } from '../../utils/mapCells'
+import { detectPatchFormation, rockDepositInfo } from '../../utils/mapDepositInfo'
 import {
   botHeading, botIdleMinutes, buildAnimPath, formatBotCargo, formatCoord, isBotLive, polylineAt, trackAlpha,
   trackSegments,
 } from '../../utils/mapBots'
-import { intlLocale, relativeTime } from '../../utils/market'
+import { humanizeCode, intlLocale, relativeTime } from '../../utils/market'
 import {
   DETAIL_SCALE, TILE, fitBounds, fitView, occupiedTiles, scaleBar, screenToWorld, visibleTiles, zoomAt,
 } from '../../utils/mapView'
@@ -634,7 +635,7 @@ export default function GameMapCanvas({
   }
 
   // Hover ma'lumoti: bot belgisi ustida — bot, aks holda hujayra
-  let info: { title: string; sub: string | null } | null = null
+  let info: { title: string; formation?: string | null; ores?: string | null; sub: string | null } | null = null
   const nearBot = hover && view
     ? bots.find((b) => b.pos && Math.max(Math.abs(b.pos[0] - hover[0]), Math.abs(b.pos[1] - hover[1]))
       <= Math.max(0, (BOT_RADIUS + 3) / view.s))
@@ -667,16 +668,35 @@ export default function GameMapCanvas({
     } else {
       const cells = detail ? chunkIndex.get(`${cx},${cy}`) : undefined
       const chunkLine = t('map.chunkInfo', { x: cx, y: cy, pct: ov[3] })
+      const formatOres = (dep: ReturnType<typeof rockDepositInfo>) => {
+        if (!dep) return null
+        const rare = [...new Set(dep.formations.map((f) => f.oreCode).filter((o) => o !== dep.mainOre))]
+        const list = [humanizeCode(dep.mainOre), ...rare.map(humanizeCode)].join(', ')
+        return t('map.deposits.oresLine', { ores: list })
+      }
       if (cells) {
-        const i = (hy - cy * CHUNK) * CHUNK + (hx - cx * CHUNK)
+        const lx = hx - cx * CHUNK
+        const ly = hy - cy * CHUNK
+        const i = ly * CHUNK + lx
         const code = knownCell(cells.terrain[i], cells.visible[i])
         const name = t(`map.cell.${cellKey(code)}`)
+        const dep = rockDepositInfo(code)
+        const f = detectPatchFormation(cells.terrain, cells.visible, lx, ly)
         info = {
           title: isExplored(cells.visible[i]) ? name : `${name} · ${t('map.unexplored')}`,
+          formation: f
+            ? `${t(`map.formation.${f.kindKey}`)} (${f.shape.replace('x', '×')}) · ${humanizeCode(f.oreCode)}`
+            : null,
+          ores: formatOres(dep),
           sub: chunkLine,
         }
       } else {
-        info = { title: `${t(`map.cell.${cellKey(ov[2])}`)} · ${t('map.mainRock')}`, sub: chunkLine }
+        const dep = rockDepositInfo(ov[2])
+        info = {
+          title: `${t(`map.cell.${cellKey(ov[2])}`)} · ${t('map.mainRock')}`,
+          ores: formatOres(dep),
+          sub: chunkLine,
+        }
       }
     }
   }
@@ -749,6 +769,8 @@ export default function GameMapCanvas({
           bg-dark-card/90 border border-dark-border pointer-events-none space-y-0.5 shadow-panel">
           <div className="font-mono text-[11px] text-dark-gold/90 tabular-nums">{formatCoord(hover[0], hover[1])}</div>
           <div className="text-skin-base">{info.title}</div>
+          {info.formation && <div className="text-[11px] text-amber-300 font-medium">{info.formation}</div>}
+          {info.ores && <div className="text-[11px] text-skin-muted">{info.ores}</div>}
           {info.sub && <div className="text-[11px] text-skin-dark">{info.sub}</div>}
         </div>
       )}

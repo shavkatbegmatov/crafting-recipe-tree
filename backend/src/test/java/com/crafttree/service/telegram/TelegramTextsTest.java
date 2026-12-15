@@ -174,6 +174,10 @@ class TelegramTextsTest {
             {"kind":"cargo","botId":"3f09f548-7377-4210-8211-8f1b1ac15c80","botName":"Bot 2","x":4903,"y":21578,"cargoKg":6143.4,"thresholdKg":5000}""";
     private static final String BOT_ENERGY_PARAMS = """
             {"kind":"energy","botId":"3f09f548-7377-4210-8211-8f1b1ac15c80","botName":"Bot 2","x":4903,"y":21578,"energy":0}""";
+    private static final String MAP_DEPOSIT_BOT_PARAMS = """
+            {"trigger":"bot","botId":"3f09f548-7377-4210-8211-8f1b1ac15c80","botName":"Bot 1","rockKey":"silicateRock","rockCode":24,"x":5201,"y":21968,"satellite":"elara","cells":9}""";
+    private static final String MAP_DEPOSIT_CHUNK_PARAMS = """
+            {"trigger":"chunk","rockKey":"denseOre","rockCode":23,"x":1040,"y":1040,"satellite":"corda","cells":210}""";
     private static final String CONTRACT_DEADLINE_PARAMS = """
             {"key":"7|3h|1797268800","contractId":7,"corporation":"<MAREX>","title":"Тормозная секция","stage":"3h","minutesLeft":165,"progressPct":40,"remainingItems":2}""";
 
@@ -194,6 +198,26 @@ class TelegramTextsTest {
         assertThat(TelegramTexts.supports(NotificationType.BOT_ALERT)).isTrue();
     }
 
+    @Test
+    @DisplayName("xaritadagi kon xabari: bot va yangi hudud holatlari 4 tilda")
+    void mapDepositAlert() {
+        String botHtml = TelegramTexts.notification("ru", NotificationType.MAP_DEPOSIT_ALERT, null, MAP_DEPOSIT_BOT_PARAMS,
+                "https://erz-online.uz/map?x=5201&y=21968&z=6");
+        assertThat(botHtml)
+                .contains("💎 <b>Бот у богатой жилы</b>")
+                .contains("Bot 1")
+                .contains("Силикатная порода (Алюмит · Кварц, Берилл, Циркон)")
+                .contains("Гималия")
+                .contains("5\u202F201 : 21\u202F968")
+                .contains("Открыть на карте");
+        assertThat(TelegramTexts.mapDepositAlert("uz", MAP_DEPOSIT_CHUNK_PARAMS, null))
+                .contains("Yangi boy kon topildi")
+                .contains("Zich ruda (Magnit massa · Koltan, Volframit, Uraninit)")
+                .contains("Korda");
+        assertThat(TelegramTexts.mapDepositAlert("ru", "not json", null)).isNull();
+        assertThat(TelegramTexts.supports(NotificationType.MAP_DEPOSIT_ALERT)).isTrue();
+    }
+
     // ------------------------------------------------------------------ boshqa turlar
 
     @Test
@@ -206,6 +230,7 @@ class TelegramTextsTest {
                         : NotificationType.ORDER_UNDERCUT.equals(type) ? ORDER_PARAMS
                         : NotificationType.ORDER_FILLED.equals(type) ? ORDER_FILLED_PARAMS
                         : NotificationType.BOT_ALERT.equals(type) ? BOT_IDLE_PARAMS
+                        : NotificationType.MAP_DEPOSIT_ALERT.equals(type) ? MAP_DEPOSIT_BOT_PARAMS
                         : NotificationType.CONTRACT_DEADLINE.equals(type) ? CONTRACT_DEADLINE_PARAMS : null;
                 assertThat(TelegramTexts.notification(lang, type, "pilot", params, null))
                         .as("%s / %s", lang, type).isNotBlank();
