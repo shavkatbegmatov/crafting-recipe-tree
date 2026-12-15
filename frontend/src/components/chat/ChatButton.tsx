@@ -23,7 +23,7 @@ export default function ChatButton({ open, onOpen, onClose }: ChatButtonProps) {
             exit={{ scale: 0, opacity: 0 }}
             transition={{ type: 'spring', damping: 20, stiffness: 300 }}
             onClick={onOpen}
-            className="fixed bottom-4 right-4 sm:right-6 z-50
+            className="fixed bottom-4 right-4 sm:right-6 z-[41]
                        w-12 h-12 rounded-full
                        bg-dark-gold/20 border border-dark-gold/30
                        text-dark-gold shadow-lg shadow-black/30

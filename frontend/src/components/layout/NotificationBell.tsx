@@ -319,7 +319,7 @@ export default function NotificationBell() {
         <div
           aria-hidden
           onClick={() => setOpen(false)}
-          className={`fixed inset-x-0 bottom-0 top-14 z-[80] bg-black/40
+          className={`fixed inset-x-0 bottom-0 top-14 z-[42] bg-black/40
             transition-opacity duration-150
             ${open ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
         />,
