@@ -1824,7 +1824,14 @@
       "contracts": "Контракт муддатлари",
       "mentions": "Чатда эслатишлар",
       "access": "Админ ҳуқуқи аризалари"
-    }
+    },
+    "imageModeTitle": "Ботда материал расми",
+    "imageMode_preview": "Превью",
+    "imageMode_photo": "Расм",
+    "imageMode_off": "Ўчиқ",
+    "imageModeHint_preview": "Ихчам хабар ва кичик расм превьюси.",
+    "imageModeHint_photo": "Матн тепасида аниқ расм карточкаси.",
+    "imageModeHint_off": "Фақат матн, расмсиз."
   },
   "botAlerts": {
     "title": "Ботлар ҳақида билдиришномалар",

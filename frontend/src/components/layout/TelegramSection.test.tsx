@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
   status: null as unknown,
   fetches: 0,
   setMuted: vi.fn(),
+  setImageMode: vi.fn(),
   toastErr: vi.fn(),
 }))
 
@@ -26,6 +27,7 @@ vi.mock('../../api/telegram', () => ({
   createTelegramLink: vi.fn(),
   setTelegramLang: vi.fn(() => new Promise(() => {})),
   setTelegramMuted: (types: string[]) => state.setMuted(types),
+  setTelegramImageMode: (mode: string) => state.setImageMode(mode),
   unlinkTelegram: vi.fn(),
   sendTelegramTest: vi.fn(),
 }))
@@ -44,6 +46,7 @@ beforeEach(async () => {
   state.user = { id: 1, username: 'pilot' }
   state.fetches = 0
   state.setMuted.mockReset()
+  state.setImageMode.mockReset()
   state.toastErr.mockReset()
   qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   host = document.createElement('div')
@@ -171,6 +174,37 @@ describe('TelegramSection (profil menyusi)', () => {
 
       expect(toggle().textContent).toContain('0 of 9')
       expect(host.textContent).toContain('Nothing is sent to Telegram right now.')
+    })
+  })
+
+  describe('«Item images in bot» — rasm rejimi tanlovi', () => {
+    const modeBtn = (m: string) =>
+      host.querySelector(`[data-testid="telegram-image-mode"] button[data-mode="${m}"]`) as HTMLButtonElement
+
+    async function click(el: HTMLElement) {
+      await act(async () => { el.click() })
+      await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    }
+
+    it('rejimni almashtiradi (preview -> photo -> off) va xatoda eski holatga qaytaradi', async () => {
+      state.status = status({ linked: true, lang: 'en', imageMode: 'preview' })
+      state.setImageMode.mockImplementation((mode: 'preview' | 'photo' | 'off') =>
+        Promise.resolve(status({ linked: true, lang: 'en', imageMode: mode })))
+      await render()
+
+      expect(modeBtn('preview').getAttribute('aria-pressed')).toBe('true')
+      expect(host.textContent).toContain('Compact message with a small item thumbnail.')
+
+      await click(modeBtn('photo'))
+      expect(state.setImageMode).toHaveBeenLastCalledWith('photo')
+      expect(modeBtn('photo').getAttribute('aria-pressed')).toBe('true')
+      expect(host.textContent).toContain('Card with crisp item artwork above text.')
+
+      state.setImageMode.mockRejectedValueOnce(new Error('500'))
+      await click(modeBtn('off'))
+      expect(state.setImageMode).toHaveBeenLastCalledWith('off')
+      expect(modeBtn('photo').getAttribute('aria-pressed')).toBe('true')
+      expect(state.toastErr).toHaveBeenCalledWith(i18n.t('telegram.error'))
     })
   })
 })

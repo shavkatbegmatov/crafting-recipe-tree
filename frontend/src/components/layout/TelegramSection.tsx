@@ -3,6 +3,7 @@ import { Send } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
 import { useTelegramStatus } from '../../hooks/useTelegram'
 import TelegramConnect from '../market/TelegramConnect'
+import TelegramImageMode from './TelegramImageMode'
 import TelegramTypes from './TelegramTypes'
 
 /**
@@ -30,6 +31,7 @@ export default function TelegramSection() {
           {t('telegram.sectionTitle')}
         </span>
         <TelegramConnect />
+        {status.linked && <TelegramImageMode status={status} />}
         {status.linked && <TelegramTypes status={status} />}
       </div>
       <div className="h-px bg-dark-border mx-3 my-1.5" />

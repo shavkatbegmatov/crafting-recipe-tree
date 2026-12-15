@@ -1,5 +1,8 @@
 import client from './client'
 
+/** Bot xabarlarida material rasmlarini ko'rsatish rejimi. */
+export type TelegramImageMode = 'preview' | 'photo' | 'off'
+
 /** Akkauntning Telegram holati. enabled=false — serverda bot sozlanmagan (blok ko'rsatilmaydi). */
 export interface TelegramStatus {
   enabled: boolean
@@ -11,6 +14,8 @@ export interface TelegramStatus {
   linkedAt: string | null
   /** Telegram'ga yuborilmaydigan bildirishnoma turlari (saytda baribir ko'rinadi) */
   mutedTypes?: string[]
+  /** Bot xabarlarida material rasmlari rejimi */
+  imageMode?: TelegramImageMode | null
 }
 
 /** Bir martalik havola: t.me/<bot>?start=<token>, 15 daqiqa amal qiladi. */
@@ -37,6 +42,12 @@ export async function setTelegramLang(lang: string): Promise<TelegramStatus> {
 /** O'chirilgan turlarning to'liq ro'yxati (oldingisi almashtiriladi); javob — yangi holat. */
 export async function setTelegramMuted(types: string[]): Promise<TelegramStatus> {
   const { data } = await client.put('/telegram/muted', { types })
+  return data
+}
+
+/** Bot xabarlarida material rasmlarini ko'rsatish rejimi (preview / photo / off). */
+export async function setTelegramImageMode(mode: TelegramImageMode): Promise<TelegramStatus> {
+  const { data } = await client.put('/telegram/image-mode', { mode })
   return data
 }
 

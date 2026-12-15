@@ -16,9 +16,12 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Tugallanmagan kontraktlarning muddati yaqinlashganda (≤24 soat va ≤3 soat) sayt va
@@ -68,6 +71,7 @@ public class ContractDeadlineService {
             }
             double sum = 0.0;
             int remainingItems = 0;
+            Set<String> codes = new LinkedHashSet<>();
             for (ContractRequirement r : c.getRequirements()) {
                 BigDecimal req = r.getRequiredQuantity();
                 BigDecimal del = r.getDeliveredQuantity();
@@ -77,6 +81,10 @@ public class ContractDeadlineService {
                 }
                 if (del == null || del.compareTo(req) < 0) {
                     remainingItems++;
+                    if (r.getItem() != null && r.getItem().getGameCode() != null && !r.getItem().getGameCode().isBlank()
+                            && codes.size() < 4) {
+                        codes.add(r.getItem().getGameCode().strip());
+                    }
                 }
                 if (del != null && del.signum() > 0) {
                     sum += Math.min(1.0, del.doubleValue() / req.doubleValue());
@@ -96,7 +104,7 @@ public class ContractDeadlineService {
 
             long progressPct = Math.round((sum / c.getRequirements().size()) * 100.0);
             long minutesLeft = Math.max(1L, left.toMinutes());
-            String paramsJson = buildParams(key, c, stage, minutesLeft, progressPct, remainingItems);
+            String paramsJson = buildParams(key, c, stage, minutesLeft, progressPct, remainingItems, new ArrayList<>(codes));
             notificationService.notifyUser(c.getUser(), NotificationType.CONTRACT_DEADLINE, null,
                     "/contracts", paramsJson);
             sent++;
@@ -105,7 +113,7 @@ public class ContractDeadlineService {
     }
 
     private static String buildParams(String key, Contract c, String stage, long minutesLeft,
-                                      long progressPct, int remainingItems) {
+                                      long progressPct, int remainingItems, List<String> codes) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("key", key);
         m.put("contractId", c.getId());
@@ -117,6 +125,9 @@ public class ContractDeadlineService {
         m.put("minutesLeft", minutesLeft);
         m.put("progressPct", progressPct);
         m.put("remainingItems", remainingItems);
+        if (codes != null && !codes.isEmpty()) {
+            m.put("codes", codes);
+        }
         try {
             return JSON.writeValueAsString(m);
         } catch (JsonProcessingException e) {

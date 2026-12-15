@@ -1824,7 +1824,14 @@
       "contracts": "Сроки контрактов",
       "mentions": "Упоминания в чате",
       "access": "Заявки на права админа"
-    }
+    },
+    "imageModeTitle": "Иконки предметов в боте",
+    "imageMode_preview": "Превью",
+    "imageMode_photo": "Фото",
+    "imageMode_off": "Выкл",
+    "imageModeHint_preview": "Компактное сообщение с мини-превью материала.",
+    "imageModeHint_photo": "Карточка с чётким изображением над текстом.",
+    "imageModeHint_off": "Только текст, без изображений."
   },
   "botAlerts": {
     "title": "Уведомления о ботах",

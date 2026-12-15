@@ -26,11 +26,14 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static com.crafttree.service.telegram.TelegramTexts.esc;
 import static com.crafttree.service.telegram.TelegramTexts.formatAge;
@@ -116,12 +119,13 @@ public class TelegramCommandService {
             return;
         }
 
+        String imageMode = current.map(TelegramLink::getImageMode).orElse(TelegramLink.IMAGE_OFF);
         switch (cmd) {
             case "/bots" -> handleBots(chatId, user, lang, now);
-            case "/orders" -> handleOrders(chatId, user, lang);
-            case "/price" -> handlePrice(chatId, arg, lang, now);
-            case "/routes" -> handleRoutes(chatId, arg, lang, now);
-            case "/contracts" -> handleContracts(chatId, user, lang, now);
+            case "/orders" -> handleOrders(chatId, user, lang, imageMode);
+            case "/price" -> handlePrice(chatId, arg, lang, imageMode, now);
+            case "/routes" -> handleRoutes(chatId, arg, lang, imageMode, now);
+            case "/contracts" -> handleContracts(chatId, user, lang, imageMode, now);
             default -> telegram.reply(chatId, text(lang, "help"));
         }
     }
@@ -213,7 +217,7 @@ public class TelegramCommandService {
     private record HubOrder(String hub, String itemName, OrderStanding.Standing s) {
     }
 
-    private void handleOrders(long chatId, User user, String lang) {
+    private void handleOrders(long chatId, User user, String lang, String imageMode) {
         String link = telegram.siteUrl("/trade?mode=orders");
         String linkLabel = text(lang, "openOrders");
         Optional<OrderWatch> watch = orderWatches.findByUser(user);
@@ -260,6 +264,7 @@ public class TelegramCommandService {
                 : text(lang, "ordersSummary", "total", total, "undercut", undercut.size()));
 
         int shown = 0;
+        Set<String> codes = new LinkedHashSet<>();
         for (int i = 0; i < undercut.size() && i < MAX_UNDERCUT_ORDERS; i++) {
             HubOrder o = undercut.get(i);
             String side = text(lang, "bid".equals(o.s().side()) ? "sideBid" : "sideAsk");
@@ -273,6 +278,7 @@ public class TelegramCommandService {
                 break;
             }
             html.append(line);
+            addCode(codes, o.s().code());
             shown++;
         }
         for (int i = 0; i < best.size() && i < MAX_BEST_ORDERS; i++) {
@@ -287,12 +293,13 @@ public class TelegramCommandService {
                 break;
             }
             html.append(line);
+            addCode(codes, o.s().code());
             shown++;
         }
         if (shown < total) {
             html.append("\n").append(text(lang, "routeMore", "n", total - shown));
         }
-        telegram.reply(chatId, withLink(html.toString(), link, linkLabel));
+        telegram.reply(chatId, withLink(html.toString(), link, linkLabel), imageMode, List.copyOf(codes));
     }
 
     // ------------------------------------------------------------------ /price
@@ -301,7 +308,7 @@ public class TelegramCommandService {
                              List<MarketService.LatestHubPrice> prices) {
     }
 
-    private void handlePrice(long chatId, String query, String lang, Instant now) {
+    private void handlePrice(long chatId, String query, String lang, String imageMode, Instant now) {
         String qNorm = searchNorm(query);
         if (qNorm.isEmpty()) {
             telegram.reply(chatId, text(lang, "priceUsage"));
@@ -419,7 +426,8 @@ public class TelegramCommandService {
         String refBase = bestAsk != null ? bestAsk.baseId()
                 : (bestBid != null ? bestBid.baseId() : hubRows.get(0).baseId());
         String path = "/market?base=" + urlEnc(refBase) + "&item=" + urlEnc(item.sampleCode());
-        telegram.reply(chatId, withLink(html.toString(), telegram.siteUrl(path), text(lang, "open")));
+        telegram.reply(chatId, withLink(html.toString(), telegram.siteUrl(path), text(lang, "open")),
+                imageMode, List.of(item.sampleCode()));
     }
 
     private static int matchTier(ItemGroup g, String qNorm) {
@@ -474,7 +482,7 @@ public class TelegramCommandService {
 
     // ------------------------------------------------------------------ /routes
 
-    private void handleRoutes(long chatId, String arg, String lang, Instant now) {
+    private void handleRoutes(long chatId, String arg, String lang, String imageMode, Instant now) {
         boolean all = "all".equalsIgnoreCase(arg) || "все".equalsIgnoreCase(arg) || "hammasi".equalsIgnoreCase(arg);
         String link = telegram.siteUrl(all ? "/trade" : "/trade?fresh=1");
         String linkLabel = text(lang, "openTrade");
@@ -509,6 +517,7 @@ public class TelegramCommandService {
         Map<String, CraftItem> catalog = marketService.catalogByCode();
         StringBuilder html = new StringBuilder(text(lang, all ? "routesTitleAll" : "routesTitleFresh"));
         int shown = 0;
+        Set<String> codes = new LinkedHashSet<>();
         for (int i = 0; i < routes.size() && i < MAX_ROUTES; i++) {
             RouteFinder.Route r = routes.get(i);
             String item = itemName(catalog.get(r.key()), r.code(), lang);
@@ -529,17 +538,18 @@ public class TelegramCommandService {
                 break;
             }
             html.append(line);
+            addCode(codes, r.code());
             shown++;
         }
         if (shown < routes.size()) {
             html.append("\n").append(text(lang, "routeMore", "n", routes.size() - shown));
         }
-        telegram.reply(chatId, withLink(html.toString(), link, linkLabel));
+        telegram.reply(chatId, withLink(html.toString(), link, linkLabel), imageMode, List.copyOf(codes));
     }
 
     // ------------------------------------------------------------------ /contracts
 
-    private void handleContracts(long chatId, User user, String lang, Instant now) {
+    private void handleContracts(long chatId, User user, String lang, String imageMode, Instant now) {
         String link = telegram.siteUrl("/contracts");
         String linkLabel = text(lang, "openContracts");
         List<ContractDto> open = contractService.list(user, null).stream()
@@ -562,6 +572,17 @@ public class TelegramCommandService {
         ordered.addAll(active);
         ordered.addAll(expired);
 
+        Map<Long, String> codeById = new HashMap<>();
+        Map<String, CraftItem> catalog = marketService.catalogByCode();
+        if (catalog != null) {
+            for (CraftItem ci : catalog.values()) {
+                if (ci.getId() != null && ci.getGameCode() != null && !ci.getGameCode().isBlank()) {
+                    codeById.putIfAbsent(ci.getId(), ci.getGameCode().strip());
+                }
+            }
+        }
+        Set<String> codes = new LinkedHashSet<>();
+
         StringBuilder html = new StringBuilder(text(lang, "contractsTitle", "n", ordered.size()));
         int shown = 0;
         for (ContractDto c : ordered) {
@@ -570,12 +591,23 @@ public class TelegramCommandService {
                 break;
             }
             html.append(line);
+            for (ContractDto.ContractRequirementDto req : c.requirements()) {
+                if (req.deliveredQuantity().compareTo(req.requiredQuantity()) < 0) {
+                    addCode(codes, codeById.get(req.itemId()));
+                }
+            }
             shown++;
         }
         if (shown < ordered.size()) {
             html.append("\n").append(text(lang, "routeMore", "n", ordered.size() - shown));
         }
-        telegram.reply(chatId, withLink(html.toString(), link, linkLabel));
+        telegram.reply(chatId, withLink(html.toString(), link, linkLabel), imageMode, List.copyOf(codes));
+    }
+
+    private static void addCode(Set<String> codes, String code) {
+        if (code != null && !code.isBlank() && codes.size() < TelegramItemMediaService.MAX_ITEMS) {
+            codes.add(code.strip());
+        }
     }
 
     private static String formatContractLine(ContractDto c, String lang, Instant now) {

@@ -13,6 +13,7 @@ import org.springframework.web.client.RestClient;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -137,11 +138,27 @@ public class TelegramBotClient {
 
     /** HTML formatdagi xabar. 429 bo'lsa Telegram aytgan vaqtni kutib bir marta qayta uradi. */
     public SendResult sendMessage(long chatId, String html) {
+        return sendMessage(chatId, html, null);
+    }
+
+    /**
+     * HTML xabar ixtiyoriy ixcham media prevyu bilan ({@code link_preview_options.prefer_small_media}).
+     */
+    public SendResult sendMessage(long chatId, String html, String previewUrl) {
         ObjectNode body = json.createObjectNode();
         body.put("chat_id", chatId);
         body.put("text", html);
         body.put("parse_mode", "HTML");
-        body.set("link_preview_options", json.createObjectNode().put("is_disabled", true));
+        ObjectNode preview = json.createObjectNode();
+        if (previewUrl != null && !previewUrl.isBlank()) {
+            preview.put("is_disabled", false);
+            preview.put("url", previewUrl);
+            preview.put("prefer_small_media", true);
+            preview.put("show_above_text", false);
+        } else {
+            preview.put("is_disabled", true);
+        }
+        body.set("link_preview_options", preview);
 
         Response r = call("sendMessage", body);
         if (r.status() == 429) {
@@ -151,15 +168,26 @@ public class TelegramBotClient {
                 r = call("sendMessage", body);
             }
         }
-        if (r.ok()) {
-            return SendResult.OK;
+        return classifyResult("sendMessage", r);
+    }
+
+    /**
+     * PNG rasmni HTML caption bilan yuboradi ({@code sendPhoto}).
+     * 429 bo'lsa {@link #MAX_RETRY_AFTER_SECONDS} gacha kutib bir marta qayta uradi.
+     */
+    public SendResult sendPhoto(long chatId, byte[] pngBytes, String filename, String captionHtml) {
+        if (!isEnabled() || pngBytes == null || pngBytes.length == 0) {
+            return SendResult.FAILED;
         }
-        // 403: bot bloklangan / foydalanuvchi o'chirilgan; 400 "chat not found" — chat endi yo'q
-        if (r.status() == 403 || (r.status() == 400 && r.describe().contains("chat not found"))) {
-            return SendResult.BLOCKED;
+        Response r = uploadPhoto(chatId, pngBytes, filename, captionHtml);
+        if (r.status() == 429) {
+            int wait = r.body().path("parameters").path("retry_after").asInt(1);
+            if (wait <= MAX_RETRY_AFTER_SECONDS) {
+                sleep(Duration.ofSeconds(Math.max(wait, 1)));
+                r = uploadPhoto(chatId, pngBytes, filename, captionHtml);
+            }
         }
-        log.warn("Telegram sendMessage muvaffaqiyatsiz: {}", r.describe());
-        return SendResult.FAILED;
+        return classifyResult("sendPhoto", r);
     }
 
     /**
@@ -178,47 +206,77 @@ public class TelegramBotClient {
                 r = uploadDocument(chatId, file, filename, caption);
             }
         }
+        return classifyResult("sendDocument", r);
+    }
+
+    private SendResult classifyResult(String method, Response r) {
         if (r.ok()) {
             return SendResult.OK;
         }
+        // 403: bot bloklangan / foydalanuvchi o'chirilgan; 400 "chat not found" — chat endi yo'q
         if (r.status() == 403 || (r.status() == 400 && r.describe().contains("chat not found"))) {
             return SendResult.BLOCKED;
         }
-        log.warn("Telegram sendDocument muvaffaqiyatsiz: {}", r.describe());
+        log.warn("Telegram {} muvaffaqiyatsiz: {}", method, r.describe());
         return SendResult.FAILED;
     }
 
+    private Response uploadPhoto(long chatId, byte[] pngBytes, String filename, String captionHtml) {
+        String safeName = sanitizeFilename(filename, null, "item.png");
+        String boundary = newBoundary();
+        StringBuilder prefix = new StringBuilder();
+        appendFormField(prefix, boundary, "chat_id", String.valueOf(chatId));
+        appendFormField(prefix, boundary, "parse_mode", "HTML");
+        if (captionHtml != null && !captionHtml.isBlank()) {
+            appendFormField(prefix, boundary, "caption", captionHtml);
+        }
+        appendFileHeader(prefix, boundary, "photo", safeName, "image/png");
+        try (InputStream in = new ByteArrayInputStream(pngBytes)) {
+            return postMultipart("/sendPhoto", boundary, prefix.toString(), in, pngBytes.length, 20_000);
+        } catch (IOException | RuntimeException e) {
+            log.warn("Telegram sendPhoto so'rovi yiqildi: {}", redact(e.toString()));
+            return new Response(0, json.createObjectNode());
+        }
+    }
+
     private Response uploadDocument(long chatId, Path file, String filename, String caption) {
-        String boundary = "----crafttree-" + UUID.randomUUID().toString().replace("-", "");
-        String safeName = sanitizeFilename(filename, file);
+        String boundary = newBoundary();
+        String safeName = sanitizeFilename(filename, file, "backup.dump");
         StringBuilder prefix = new StringBuilder();
         appendFormField(prefix, boundary, "chat_id", String.valueOf(chatId));
         if (caption != null && !caption.isBlank()) {
             appendFormField(prefix, boundary, "caption", caption);
         }
-        String fileHeader = "--" + boundary + "\r\n"
-                + "Content-Disposition: form-data; name=\"document\"; filename=\"" + safeName + "\"\r\n"
-                + "Content-Type: application/octet-stream\r\n\r\n";
-        byte[] prefixBytes = (prefix + fileHeader).getBytes(StandardCharsets.UTF_8);
+        appendFileHeader(prefix, boundary, "document", safeName, "application/octet-stream");
+        try (InputStream in = Files.newInputStream(file)) {
+            return postMultipart("/sendDocument", boundary, prefix.toString(), in, Files.size(file), UPLOAD_READ_TIMEOUT_MS);
+        } catch (IOException | RuntimeException e) {
+            log.warn("Telegram sendDocument so'rovi yiqildi: {}", redact(e.toString()));
+            return new Response(0, json.createObjectNode());
+        }
+    }
+
+    private Response postMultipart(String endpoint, String boundary, String prefix,
+                                   InputStream data, long dataSize, int readTimeoutMs) throws IOException {
+        byte[] prefixBytes = prefix.getBytes(StandardCharsets.UTF_8);
         byte[] trailerBytes = ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8);
+        long totalLength = prefixBytes.length + dataSize + trailerBytes.length;
 
         HttpURLConnection conn = null;
         try {
-            long fileSize = Files.size(file);
-            long totalLength = prefixBytes.length + fileSize + trailerBytes.length;
-            conn = (HttpURLConnection) URI.create(baseUrl + "/sendDocument").toURL().openConnection();
+            conn = (HttpURLConnection) URI.create(baseUrl + endpoint).toURL().openConnection();
             conn.setRequestMethod("POST");
             conn.setDoOutput(true);
             conn.setConnectTimeout(UPLOAD_CONNECT_TIMEOUT_MS);
-            conn.setReadTimeout(UPLOAD_READ_TIMEOUT_MS);
+            conn.setReadTimeout(readTimeoutMs);
             conn.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary);
             conn.setFixedLengthStreamingMode(totalLength);
 
-            try (OutputStream out = conn.getOutputStream(); InputStream in = Files.newInputStream(file)) {
+            try (OutputStream out = conn.getOutputStream()) {
                 out.write(prefixBytes);
                 byte[] buf = new byte[64 * 1024];
                 int n;
-                while ((n = in.read(buf)) != -1) {
+                while ((n = data.read(buf)) != -1) {
                     out.write(buf, 0, n);
                 }
                 out.write(trailerBytes);
@@ -235,14 +293,22 @@ public class TelegramBotClient {
                 }
             }
             return new Response(status, parsed == null ? json.createObjectNode() : parsed);
-        } catch (IOException | RuntimeException e) {
-            log.warn("Telegram sendDocument so'rovi yiqildi: {}", redact(e.toString()));
-            return new Response(0, json.createObjectNode());
         } finally {
             if (conn != null) {
                 conn.disconnect();
             }
         }
+    }
+
+    private static String newBoundary() {
+        return "----crafttree-" + UUID.randomUUID().toString().replace("-", "");
+    }
+
+    private static void appendFileHeader(StringBuilder sb, String boundary, String field, String filename, String mime) {
+        sb.append("--").append(boundary).append("\r\n")
+                .append("Content-Disposition: form-data; name=\"").append(field)
+                .append("\"; filename=\"").append(filename).append("\"\r\n")
+                .append("Content-Type: ").append(mime).append("\r\n\r\n");
     }
 
     private static void appendFormField(StringBuilder sb, String boundary, String name, String value) {
@@ -252,10 +318,12 @@ public class TelegramBotClient {
                 .append(value).append("\r\n");
     }
 
-    private static String sanitizeFilename(String filename, Path file) {
-        String raw = filename != null && !filename.isBlank() ? filename : file.getFileName().toString();
+    private static String sanitizeFilename(String filename, Path file, String fallback) {
+        String raw = filename != null && !filename.isBlank()
+                ? filename
+                : (file != null ? file.getFileName().toString() : fallback);
         String clean = raw.replaceAll("[\"\r\n\\\\/]+", "_").strip();
-        return clean.isEmpty() ? "backup.dump" : clean;
+        return clean.isEmpty() ? fallback : clean;
     }
 
     // ------------------------------------------------------------------ ichki

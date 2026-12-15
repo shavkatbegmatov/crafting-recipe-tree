@@ -59,8 +59,10 @@ public class SecurityConfig {
                 .requestMatchers("/api/order-watch/**").authenticated()
                 .requestMatchers("/api/bot-watch/**").authenticated()
                 // Telegram webhook'i: Telegram JWT'siz chaqiradi — maxfiy sarlavha TelegramController'da
-                // tekshiriladi. Qolgan /api/telegram/** — foydalanuvchining o'zi (GET ham).
+                // tekshiriladi. Material prevyu rasmlari ham ochiq (Telegram kesh/preview uchun).
+                // Qolgan /api/telegram/** — foydalanuvchining o'zi (GET ham).
                 .requestMatchers(HttpMethod.POST, "/api/telegram/webhook").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/telegram/media/**").permitAll()
                 .requestMatchers("/api/telegram/**").authenticated()
                 // Foydalanuvchining inventari — autentifikatsiya shart (GET ham).
                 .requestMatchers("/api/inventory/**").authenticated()
