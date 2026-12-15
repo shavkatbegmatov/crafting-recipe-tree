@@ -8,6 +8,7 @@ export type NotificationType =
   | 'PRICE_ALERT'
   | 'ROUTE_ALERT'
   | 'ORDER_UNDERCUT'
+  | 'ORDER_FILLED'
   | 'BOT_ALERT'
   | 'CONTRACT_DEADLINE'
 

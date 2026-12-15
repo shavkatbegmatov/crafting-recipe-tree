@@ -31,6 +31,7 @@ public final class TelegramTexts {
             NotificationType.PRICE_ALERT,
             NotificationType.ROUTE_ALERT,
             NotificationType.ORDER_UNDERCUT,
+            NotificationType.ORDER_FILLED,
             NotificationType.BOT_ALERT,
             NotificationType.CONTRACT_DEADLINE,
             NotificationType.CHAT_MENTION,
@@ -47,6 +48,11 @@ public final class TelegramTexts {
             "ru", Map.ofEntries(
                     Map.entry("orderTitle", "Ваши ордера перебили"),
                     Map.entry("orderLine", "{side} {item}: ваша {mine} ₣ → <b>{rival} ₣</b>"),
+                    Map.entry("orderFilledTitle", "Сделки по вашим ордерам"),
+                    Map.entry("orderFilledAsk", "Продано {item}: {qty} {unit} × {price} ₣ ≈ <b>{total} ₣</b>"),
+                    Map.entry("orderFilledBid", "Куплено {item}: {qty} {unit} × {price} ₣ ≈ <b>{total} ₣</b>"),
+                    Map.entry("orderFilledLeft", " (осталось {rem} {unit})"),
+                    Map.entry("orderFilledFull", " (полностью)"),
                     Map.entry("openOrders", "Открыть мои ордера"),
                     Map.entry("botIdleTitle", "Бот простаивает"),
                     Map.entry("botIdleLine", "<b>{bot}</b> стоит без дела <b>{minutes} мин</b> ({coords})"),
@@ -146,6 +152,11 @@ public final class TelegramTexts {
             "uz", Map.ofEntries(
                     Map.entry("orderTitle", "Orderlaringizdan yaxshiroq narx qo'yishdi"),
                     Map.entry("orderLine", "{side} {item}: sizniki {mine} ₣ → <b>{rival} ₣</b>"),
+                    Map.entry("orderFilledTitle", "Orderlaringiz bajarildi"),
+                    Map.entry("orderFilledAsk", "Sotildi — {item}: {qty} {unit} × {price} ₣ ≈ <b>{total} ₣</b>"),
+                    Map.entry("orderFilledBid", "Sotib olindi — {item}: {qty} {unit} × {price} ₣ ≈ <b>{total} ₣</b>"),
+                    Map.entry("orderFilledLeft", " (qoldi {rem} {unit})"),
+                    Map.entry("orderFilledFull", " (to'liq)"),
                     Map.entry("openOrders", "Orderlarimni ochish"),
                     Map.entry("botIdleTitle", "Bot to'xtab qoldi"),
                     Map.entry("botIdleLine", "<b>{bot}</b> <b>{minutes} daq</b> dan beri harakatsiz ({coords})"),
@@ -245,6 +256,11 @@ public final class TelegramTexts {
             "uz-cyr", Map.ofEntries(
                     Map.entry("orderTitle", "Ордерларингиздан яхшироқ нарх қўйишди"),
                     Map.entry("orderLine", "{side} {item}: сизники {mine} ₣ → <b>{rival} ₣</b>"),
+                    Map.entry("orderFilledTitle", "Ордерларингиз бажарилди"),
+                    Map.entry("orderFilledAsk", "Сотилди — {item}: {qty} {unit} × {price} ₣ ≈ <b>{total} ₣</b>"),
+                    Map.entry("orderFilledBid", "Сотиб олинди — {item}: {qty} {unit} × {price} ₣ ≈ <b>{total} ₣</b>"),
+                    Map.entry("orderFilledLeft", " (қолди {rem} {unit})"),
+                    Map.entry("orderFilledFull", " (тўлиқ)"),
                     Map.entry("openOrders", "Ордерларимни очиш"),
                     Map.entry("botIdleTitle", "Бот тўхтаб қолди"),
                     Map.entry("botIdleLine", "<b>{bot}</b> <b>{minutes} дақ</b> дан бери ҳаракатсиз ({coords})"),
@@ -344,6 +360,11 @@ public final class TelegramTexts {
             "en", Map.ofEntries(
                     Map.entry("orderTitle", "Your orders were beaten"),
                     Map.entry("orderLine", "{side} {item}: yours {mine} ₣ → <b>{rival} ₣</b>"),
+                    Map.entry("orderFilledTitle", "Your orders filled"),
+                    Map.entry("orderFilledAsk", "Sold {item}: {qty} {unit} × {price} ₣ ≈ <b>{total} ₣</b>"),
+                    Map.entry("orderFilledBid", "Bought {item}: {qty} {unit} × {price} ₣ ≈ <b>{total} ₣</b>"),
+                    Map.entry("orderFilledLeft", " ({rem} {unit} left)"),
+                    Map.entry("orderFilledFull", " (filled)"),
                     Map.entry("openOrders", "Open my orders"),
                     Map.entry("botIdleTitle", "Bot is idle"),
                     Map.entry("botIdleLine", "<b>{bot}</b> idle for <b>{minutes} min</b> ({coords})"),
@@ -531,6 +552,7 @@ public final class TelegramTexts {
             case NotificationType.PRICE_ALERT -> priceAlert(l, params, url);
             case NotificationType.ROUTE_ALERT -> routeAlert(l, params, url);
             case NotificationType.ORDER_UNDERCUT -> orderUndercut(l, params, url);
+            case NotificationType.ORDER_FILLED -> orderFilled(l, params, url);
             case NotificationType.BOT_ALERT -> botAlert(l, params, url);
             case NotificationType.CONTRACT_DEADLINE -> contractDeadline(l, params, url);
             case NotificationType.CHAT_MENTION ->
@@ -643,6 +665,67 @@ public final class TelegramTexts {
                     "item", esc(itemName(o, l)),
                     "mine", formatPrice(o.path("myPrice").asDouble(), l),
                     "rival", formatPrice(o.path("rivalPrice").asDouble(), l)));
+            listed++;
+        }
+        if (listed == 0) {
+            return null;
+        }
+        int more = p.path("count").asInt(listed) - listed;
+        if (more > 0) {
+            html.append("\n").append(text(l, "routeMore", "n", more));
+        }
+        return withLink(html.toString(), url, text(l, "openOrders"));
+    }
+
+    /**
+     * Bajarilgan (qisman/to'liq sotilgan yoki olingan) orderlar xabari ({@code OrderWatchService} params JSON'idan).
+     *
+     * @param url "Мои ордера" sahifasi (to'liq manzil) yoki null
+     */
+    public static String orderFilled(String lang, String paramsJson, String url) {
+        JsonNode p;
+        try {
+            p = paramsJson == null ? null : JSON.readTree(paramsJson);
+        } catch (Exception e) {
+            return null;
+        }
+        if (p == null || !p.path("fills").isArray()) {
+            return null;
+        }
+        String l = normalizeLang(lang);
+        String hub = firstNonBlank(p.path("hub").asText(null), shortId(p.path("baseId").asText(null)), "—");
+        StringBuilder html = new StringBuilder("💰 <b>").append(text(l, "orderFilledTitle")).append("</b> (")
+                .append(esc(hub)).append(")");
+        int listed = 0;
+        for (JsonNode f : p.path("fills")) {
+            if (!f.path("code").isTextual() || !f.path("filledQty").isNumber()
+                    || !f.path("price").isNumber() || !f.path("total").isNumber()) {
+                continue;
+            }
+            boolean pieces = f.path("pieces").asBoolean(false);
+            String unit = text(l, pieces ? "unitPcs" : "unitKg");
+            double qty = f.path("filledQty").asDouble();
+            String qtyStr = pieces && Math.abs(qty - Math.rint(qty)) < 1e-6
+                    ? formatInt(Math.round(qty))
+                    : formatPrice(qty, l);
+            String lineKey = "bid".equals(f.path("side").asText()) ? "orderFilledBid" : "orderFilledAsk";
+            String line = text(l, lineKey,
+                    "item", esc(itemName(f, l)),
+                    "qty", qtyStr,
+                    "unit", unit,
+                    "price", formatPrice(f.path("price").asDouble(), l),
+                    "total", formatPrice(f.path("total").asDouble(), l));
+            String tail;
+            if (f.path("complete").asBoolean(false)) {
+                tail = text(l, "orderFilledFull");
+            } else {
+                double rem = f.path("remainingQty").asDouble(0);
+                String remStr = pieces && Math.abs(rem - Math.rint(rem)) < 1e-6
+                        ? formatInt(Math.round(rem))
+                        : formatPrice(rem, l);
+                tail = text(l, "orderFilledLeft", "rem", remStr, "unit", unit);
+            }
+            html.append("\n• ").append(line).append(tail);
             listed++;
         }
         if (listed == 0) {

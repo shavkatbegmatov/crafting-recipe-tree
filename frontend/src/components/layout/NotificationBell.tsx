@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { motion } from 'framer-motion'
-import { AlarmClock, Bell, BellRing, Bot, ShieldQuestion, ShieldCheck, XCircle, Check, AtSign, TrendingUp, TrendingDown } from 'lucide-react'
+import { AlarmClock, Bell, BellRing, Bot, CircleDollarSign, ShieldQuestion, ShieldCheck, XCircle, Check, AtSign, TrendingUp, TrendingDown } from 'lucide-react'
 import type { TFunction } from 'i18next'
 import {
   useNotifications,
@@ -17,10 +17,10 @@ import { parseBotAlertParams } from '../../api/botWatch'
 import { parseContractDeadlineParams } from '../../api/contracts'
 import { parsePriceAlertParams } from '../../api/priceAlerts'
 import { parseRouteAlertParams } from '../../api/routeAlerts'
-import { parseOrderUndercutParams } from '../../api/orderWatch'
+import { parseOrderFilledParams, parseOrderUndercutParams } from '../../api/orderWatch'
 import { useLocalizedField } from '../../hooks/useLanguage'
 import { formatCoord } from '../../utils/mapBots'
-import { formatPrice, formatSigned, humanizeCode, intlLocale } from '../../utils/market'
+import { formatKg, formatPrice, formatSigned, humanizeCode, intlLocale } from '../../utils/market'
 
 const ICONS: Record<NotificationType, { Icon: typeof Bell; cls: string }> = {
   ACCESS_REQUEST_SUBMITTED: { Icon: ShieldQuestion, cls: 'text-dark-gold' },
@@ -30,6 +30,7 @@ const ICONS: Record<NotificationType, { Icon: typeof Bell; cls: string }> = {
   PRICE_ALERT: { Icon: BellRing, cls: 'text-green-400' },
   ROUTE_ALERT: { Icon: TrendingUp, cls: 'text-green-400' },
   ORDER_UNDERCUT: { Icon: TrendingDown, cls: 'text-amber-400' },
+  ORDER_FILLED: { Icon: CircleDollarSign, cls: 'text-emerald-400' },
   BOT_ALERT: { Icon: Bot, cls: 'text-amber-400' },
   CONTRACT_DEADLINE: { Icon: AlarmClock, cls: 'text-amber-400' },
 }
@@ -81,6 +82,20 @@ export function notificationText(
       hub: p.hub || `#${p.baseId.slice(-6)}`,
     })
     return p.count > 1 ? `${text} ${t('notification.orderUndercutMore', { n: p.count - 1 })}` : text
+  }
+  if (n.type === 'ORDER_FILLED') {
+    const p = parseOrderFilledParams(n.params)
+    if (!p) return t('notification.orderFilledGeneric')
+    const f = p.fills[0]
+    const key = f.side === 'bid' ? 'notification.type.ORDER_FILLED_BID' : 'notification.type.ORDER_FILLED_ASK'
+    const text = t(key, {
+      item: getField(f, 'name') || humanizeCode(f.code),
+      qty: f.pieces ? Math.round(f.filledQty).toLocaleString(locale) : formatKg(f.filledQty, locale),
+      unit: f.pieces ? t('market.pcs') : t('market.kg'),
+      total: formatPrice(f.total, locale),
+      hub: p.hub || `#${p.baseId.slice(-6)}`,
+    })
+    return p.count > 1 ? `${text} ${t('notification.orderFilledMore', { n: p.count - 1 })}` : text
   }
   if (n.type === 'BOT_ALERT') {
     const p = parseBotAlertParams(n.params)

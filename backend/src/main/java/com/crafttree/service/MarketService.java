@@ -476,8 +476,7 @@ public class MarketService {
      */
     @Transactional(readOnly = true)
     public Map<String, OrderStanding.Book> latestOwnedBook(String baseId) {
-        Map<String, OrderStanding.Book> out = new HashMap<>();
-        jdbc.query("""
+        return readOwnedBook("""
                 SELECT o.item_code, o.side, o.price, o.amount_kg, o.owner, o.npc
                   FROM market_orders o
                  WHERE o.snapshot_id = (SELECT id FROM market_snapshots
@@ -485,7 +484,26 @@ public class MarketService {
                                          ORDER BY captured_at DESC, id DESC
                                          LIMIT 1)
                  ORDER BY o.item_code, o.side, o.rank
-                """, rs -> {
+                """, baseId);
+    }
+
+    /** Habning oxirgidan oldingi snapshotidagi order kitobi; birinchi snapshot bo'lsa bo'sh. */
+    @Transactional(readOnly = true)
+    public Map<String, OrderStanding.Book> previousOwnedBook(String baseId) {
+        return readOwnedBook("""
+                SELECT o.item_code, o.side, o.price, o.amount_kg, o.owner, o.npc
+                  FROM market_orders o
+                 WHERE o.snapshot_id = (SELECT id FROM market_snapshots
+                                         WHERE base_id = ?
+                                         ORDER BY captured_at DESC, id DESC
+                                         OFFSET 1 LIMIT 1)
+                 ORDER BY o.item_code, o.side, o.rank
+                """, baseId);
+    }
+
+    private Map<String, OrderStanding.Book> readOwnedBook(String sql, String baseId) {
+        Map<String, OrderStanding.Book> out = new HashMap<>();
+        jdbc.query(sql, rs -> {
             String code = rs.getString("item_code");
             OrderStanding.Book book = out.computeIfAbsent(normalize(code),
                     k -> new OrderStanding.Book(code, new ArrayList<>(), new ArrayList<>()));

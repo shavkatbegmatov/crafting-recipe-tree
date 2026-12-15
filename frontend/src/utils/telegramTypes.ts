@@ -9,6 +9,7 @@ export const TELEGRAM_TYPE_GROUPS = [
   { key: 'prices', types: ['PRICE_ALERT'] },
   { key: 'routes', types: ['ROUTE_ALERT'] },
   { key: 'orders', types: ['ORDER_UNDERCUT'] },
+  { key: 'orderFills', types: ['ORDER_FILLED'] },
   { key: 'bots', types: ['BOT_ALERT'] },
   { key: 'contracts', types: ['CONTRACT_DEADLINE'] },
   { key: 'mentions', types: ['CHAT_MENTION'] },
