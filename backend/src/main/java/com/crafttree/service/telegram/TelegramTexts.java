@@ -63,6 +63,7 @@ public final class TelegramTexts {
                     Map.entry("walletIncomeLine", "+<b>{delta} ₣</b> (сейчас <b>{balance} ₣</b>)"),
                     Map.entry("walletIncomeMaybe", "Возможно: {items}"),
                     Map.entry("openOrders", "Открыть мои ордера"),
+                    Map.entry("openDeals", "Открыть историю сделок"),
                     Map.entry("botIdleTitle", "Бот простаивает"),
                     Map.entry("botIdleLine", "<b>{bot}</b> стоит без дела <b>{minutes} мин</b> ({coords})"),
                     Map.entry("botCargoTitle", "Трюм бота заполнен"),
@@ -178,6 +179,7 @@ public final class TelegramTexts {
                     Map.entry("walletIncomeLine", "+<b>{delta} ₣</b> (hozir <b>{balance} ₣</b>)"),
                     Map.entry("walletIncomeMaybe", "Ehtimol: {items}"),
                     Map.entry("openOrders", "Orderlarimni ochish"),
+                    Map.entry("openDeals", "Bitimlar tarixini ochish"),
                     Map.entry("botIdleTitle", "Bot to'xtab qoldi"),
                     Map.entry("botIdleLine", "<b>{bot}</b> <b>{minutes} daq</b> dan beri harakatsiz ({coords})"),
                     Map.entry("botCargoTitle", "Bot trumi to'ldi"),
@@ -293,6 +295,7 @@ public final class TelegramTexts {
                     Map.entry("walletIncomeLine", "+<b>{delta} ₣</b> (ҳозир <b>{balance} ₣</b>)"),
                     Map.entry("walletIncomeMaybe", "Эҳтимол: {items}"),
                     Map.entry("openOrders", "Ордерларимни очиш"),
+                    Map.entry("openDeals", "Битимлар тарихини очиш"),
                     Map.entry("botIdleTitle", "Бот тўхтаб қолди"),
                     Map.entry("botIdleLine", "<b>{bot}</b> <b>{minutes} дақ</b> дан бери ҳаракатсиз ({coords})"),
                     Map.entry("botCargoTitle", "Бот трюми тўлди"),
@@ -408,6 +411,7 @@ public final class TelegramTexts {
                     Map.entry("walletIncomeLine", "+<b>{delta} ₣</b> (now <b>{balance} ₣</b>)"),
                     Map.entry("walletIncomeMaybe", "Possibly: {items}"),
                     Map.entry("openOrders", "Open my orders"),
+                    Map.entry("openDeals", "Open deal history"),
                     Map.entry("botIdleTitle", "Bot is idle"),
                     Map.entry("botIdleLine", "<b>{bot}</b> idle for <b>{minutes} min</b> ({coords})"),
                     Map.entry("botCargoTitle", "Bot cargo full"),
@@ -722,7 +726,8 @@ public final class TelegramTexts {
         if (more > 0) {
             html.append("\n").append(text(l, "routeMore", "n", more));
         }
-        return withLink(html.toString(), url, text(l, "openOrders"));
+        String linkKey = url != null && url.contains("mode=history") ? "openDeals" : "openOrders";
+        return withLink(html.toString(), url, text(l, linkKey));
     }
 
     /**
@@ -797,7 +802,8 @@ public final class TelegramTexts {
             html.append("\n").append(text(l, "orderFilledBalance",
                     "balance", formatPrice(p.path("balance").asDouble(), l)));
         }
-        return withLink(html.toString(), url, text(l, "openOrders"));
+        String linkKey = url != null && url.contains("mode=history") ? "openDeals" : "openOrders";
+        return withLink(html.toString(), url, text(l, linkKey));
     }
 
     /**
@@ -841,7 +847,8 @@ public final class TelegramTexts {
                 html.append("\n").append(text(l, "walletIncomeMaybe", "items", items.toString()));
             }
         }
-        return withLink(html.toString(), url, text(l, "openOrders"));
+        String linkKey = url != null && url.contains("mode=history") ? "openDeals" : "openOrders";
+        return withLink(html.toString(), url, text(l, linkKey));
     }
 
     /**

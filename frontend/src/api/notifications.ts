@@ -36,8 +36,19 @@ export interface PagedNotifications {
   totalPages: number
 }
 
-export async function fetchNotifications(page = 0, size = 20): Promise<PagedNotifications> {
-  const { data } = await client.get('/notifications', { params: { page, size } })
+export async function fetchNotifications(
+  page = 0,
+  size = 20,
+  opts?: { types?: NotificationType[]; unreadOnly?: boolean },
+): Promise<PagedNotifications> {
+  const params: Record<string, unknown> = { page, size }
+  if (opts?.types && opts.types.length > 0) {
+    params.types = opts.types.join(',')
+  }
+  if (opts?.unreadOnly) {
+    params.unreadOnly = true
+  }
+  const { data } = await client.get('/notifications', { params })
   return data
 }
 

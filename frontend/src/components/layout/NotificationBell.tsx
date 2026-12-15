@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { motion } from 'framer-motion'
 import { AlarmClock, Bell, BellRing, Bot, CircleDollarSign, Gem, ShieldQuestion, ShieldCheck, XCircle, Check, AtSign, TrendingUp, TrendingDown } from 'lucide-react'
@@ -295,6 +295,15 @@ export default function NotificationBell() {
                 })
               )}
             </div>
+
+            <Link
+              to="/notifications"
+              onClick={() => setOpen(false)}
+              className="block w-full text-center py-2 text-[11px] font-medium text-dark-gold
+                border-t border-dark-border hover:bg-dark-hover transition-colors"
+            >
+              {t('notification.viewAll')}
+            </Link>
           </motion.div>
         )}
     </div>

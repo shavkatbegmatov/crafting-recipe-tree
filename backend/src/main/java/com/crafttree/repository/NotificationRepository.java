@@ -9,11 +9,20 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.Optional;
 
 public interface NotificationRepository extends JpaRepository<Notification, Long> {
 
     Page<Notification> findByRecipientOrderByCreatedAtDesc(User recipient, Pageable pageable);
+
+    Page<Notification> findByRecipientAndReadFalseOrderByCreatedAtDesc(User recipient, Pageable pageable);
+
+    Page<Notification> findByRecipientAndTypeInOrderByCreatedAtDesc(
+            User recipient, Collection<String> types, Pageable pageable);
+
+    Page<Notification> findByRecipientAndReadFalseAndTypeInOrderByCreatedAtDesc(
+            User recipient, Collection<String> types, Pageable pageable);
 
     long countByRecipientAndReadFalse(User recipient);
 

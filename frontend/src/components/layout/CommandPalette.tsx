@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
   BarChart3,
+  Bell,
   Bot as BotIcon,
   Calculator,
   CandlestickChart,
@@ -18,6 +19,7 @@ import {
   MessageCircle,
   Package,
   Plus,
+  Receipt,
   Route as RouteIcon,
   ScrollText,
   Search,
@@ -71,6 +73,8 @@ function EntryIcon({ entry, isRecent }: { entry: CommandEntry; isRecent: boolean
     case 'home': return <Home className={cls} />
     case 'market': return <CandlestickChart className={cls} />
     case 'trade': return <RouteIcon className={cls} />
+    case 'history': return <Receipt className={cls} />
+    case 'bell': return <Bell className={cls} />
     case 'profit': return <Coins className={cls} />
     case 'contracts': return <ClipboardList className={cls} />
     case 'map': return <MapIcon className={cls} />
@@ -290,6 +294,23 @@ export default function CommandPalette({ open, onOpenChange }: Props) {
         to: '/trade?mode=orders',
         keywords: ['мои ордера', 'ордера', 'orders', 'orderlar'],
         icon: 'trade',
+      },
+      {
+        id: 'page:trade-history',
+        group: 'pages',
+        title: t('trade.modeHistory'),
+        subtitle: tradeTitle,
+        to: '/trade?mode=history',
+        keywords: ['история сделок', 'сделки', 'учёт', 'покупки', 'продажи', 'history', 'hisob', 'oldi-sotdi', 'bitimlar'],
+        icon: 'history',
+      },
+      {
+        id: 'page:notifications',
+        group: 'pages',
+        title: t('notificationsPage.title'),
+        to: '/notifications',
+        keywords: ['уведомления', 'telegram', 'оповещения', 'notifications', 'bildirishnomalar', 'xabarlar'],
+        icon: 'bell',
       },
       {
         id: 'page:profit-cross',

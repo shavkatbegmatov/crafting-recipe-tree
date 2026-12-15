@@ -16,6 +16,8 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+
 /**
  * Bildirishnomalarni yaratish, yetkazish va o'qish biznes-mantiqi.
  * <p>
@@ -70,8 +72,24 @@ public class NotificationService {
 
     @Transactional(readOnly = true)
     public PagedResponse<NotificationDto> list(User recipient, int page, int size) {
+        return list(recipient, page, size, null, false);
+    }
+
+    @Transactional(readOnly = true)
+    public PagedResponse<NotificationDto> list(User recipient, int page, int size, List<String> types, boolean unreadOnly) {
         Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100));
-        Page<Notification> result = notificationRepository.findByRecipientOrderByCreatedAtDesc(recipient, pageable);
+        List<String> cleanTypes = types == null ? List.of()
+                : types.stream().filter(t -> t != null && !t.isBlank()).map(String::trim).distinct().toList();
+        Page<Notification> result;
+        if (!cleanTypes.isEmpty()) {
+            result = unreadOnly
+                    ? notificationRepository.findByRecipientAndReadFalseAndTypeInOrderByCreatedAtDesc(recipient, cleanTypes, pageable)
+                    : notificationRepository.findByRecipientAndTypeInOrderByCreatedAtDesc(recipient, cleanTypes, pageable);
+        } else {
+            result = unreadOnly
+                    ? notificationRepository.findByRecipientAndReadFalseOrderByCreatedAtDesc(recipient, pageable)
+                    : notificationRepository.findByRecipientOrderByCreatedAtDesc(recipient, pageable);
+        }
         return PagedResponse.from(result, NotificationDto::from);
     }
 

@@ -13,10 +13,15 @@ vi.mock('../contexts/AuthContext', () => ({
 }))
 // Bildirishnoma sozlamasi o'z sinovida (QueryClient talab qiladi)
 vi.mock('../components/trade/RouteAlertSettings', () => ({ default: () => <div data-testid="route-alerts" /> }))
-// «Мои ордера» paneli o'z sinovida — bu yerda faqat rejim, hablar va qidiruv uzatilishi
+// «Мои ордера» va «История сделок» panellari o'z sinovlarida — bu yerda faqat rejim, hablar va qidiruv uzatilishi
 vi.mock('../components/trade/OrderWatch', () => ({
   default: ({ hubs, matches }: { hubs: { id: string; items: { code: string }[] }[]; matches: (m: unknown) => boolean }) => (
     <div data-testid="order-watch">{hubs.map((h) => h.id).join(',')}|{hubs.flatMap((h) => h.items).filter(matches).length}</div>
+  ),
+}))
+vi.mock('../components/trade/TradeHistory', () => ({
+  default: ({ hubs }: { hubs: { id: string }[] }) => (
+    <div data-testid="trade-history-mock">{hubs.map((h) => h.id).join(',')}</div>
   ),
 }))
 
@@ -292,5 +297,13 @@ describe('TradePage', () => {
     expect(panel!.textContent!.split('|')[1]).toBe('0')
     expect(host.querySelector('[data-testid="route-alerts"]')).toBeNull()
     expect(button('My orders').getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it("oldi-sotdi hisobi: ?mode=history rejimida TradeHistory ochiladi", () => {
+    render('/trade?mode=history')
+    const panel = host.querySelector('[data-testid="trade-history-mock"]')
+    expect(panel).not.toBeNull()
+    expect(panel!.textContent).toBe('mareks,transit')
+    expect(button('Deal history').getAttribute('aria-pressed')).toBe('true')
   })
 })

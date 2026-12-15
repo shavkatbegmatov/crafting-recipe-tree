@@ -13,9 +13,11 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * ERZ o'yini market narxlari.
@@ -99,6 +101,33 @@ public class MarketController {
             @Valid @RequestBody MarketDealsRequest request) {
         User owner = tokenService.authenticate(token);
         return marketDealService.ingest(owner, request);
+    }
+
+    @GetMapping("/deals")
+    @Operation(summary = "Foydalanuvchining bozor oldi-sotdi tarixi va umumiy hisobi")
+    public MarketDealHistoryDto dealHistory(
+            @AuthenticationPrincipal User user,
+            @RequestParam(required = false) Integer days,
+            @RequestParam(required = false) String side,
+            @RequestParam(required = false) String baseId) {
+        return marketDealService.history(user, days, side, baseId);
+    }
+
+    @PostMapping("/deals/manual")
+    @Operation(summary = "Oldi-sotdi hisobiga qo'lda bitim qo'shish")
+    public MarketDealHistoryDto.DealRow createManualDeal(
+            @AuthenticationPrincipal User user,
+            @Valid @RequestBody ManualMarketDealRequest request) {
+        return marketDealService.createManual(user, request);
+    }
+
+    @DeleteMapping("/deals/{id}")
+    @Operation(summary = "Oldi-sotdi hisobidan bitimni o'chirish")
+    public Map<String, Object> deleteDeal(
+            @AuthenticationPrincipal User user,
+            @PathVariable Long id) {
+        marketDealService.delete(user, id);
+        return Map.of("ok", true);
     }
 
     @GetMapping("/bases")
