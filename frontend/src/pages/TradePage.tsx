@@ -21,6 +21,7 @@ import CargoPlanner from '../components/trade/CargoPlanner'
 import HubCompare from '../components/trade/HubCompare'
 import MarketDeals from '../components/trade/MarketDeals'
 import OrderWatch from '../components/trade/OrderWatch'
+import TradeHistory from '../components/trade/TradeHistory'
 import RefreshPlan from '../components/trade/RefreshPlan'
 import RouteAlertSettings from '../components/trade/RouteAlertSettings'
 import Chip from '../components/ui/Chip'
@@ -35,14 +36,15 @@ import {
   type HubBook, type StorageSale, type TradeRoute,
 } from '../utils/trade'
 
-type Mode = 'routes' | 'storage' | 'compare' | 'deals' | 'orders'
-const MODES: Mode[] = ['routes', 'storage', 'compare', 'deals', 'orders']
+type Mode = 'routes' | 'storage' | 'compare' | 'deals' | 'orders' | 'history'
+const MODES: Mode[] = ['routes', 'storage', 'compare', 'deals', 'orders', 'history']
 const MODE_LABELS: Record<Mode, string> = {
   routes: 'trade.modeRoutes',
   storage: 'trade.modeStorage',
   compare: 'trade.modeCompare',
   deals: 'trade.modeDeals',
   orders: 'trade.modeOrders',
+  history: 'trade.modeHistory',
 }
 type RouteSort = 'profit' | 'roi' | 'perUnit'
 type SaleSort = 'gain' | 'revenue'
@@ -183,9 +185,9 @@ export default function TradePage() {
         <p className="text-xs text-skin-muted mt-1">{t('trade.subtitle')}</p>
       </div>
 
-      {bases.isError ? (
+      {bases.isError && mode !== 'history' ? (
         <div className="panel py-10 text-center text-sm text-red-400">{t('common.loadFailed')}</div>
-      ) : noBases ? (
+      ) : noBases && mode !== 'history' ? (
         <div className="panel py-12 text-center text-sm text-skin-dark">{t('market.noData')}</div>
       ) : (
         <>
@@ -277,6 +279,8 @@ export default function TradePage() {
             <MarketDeals hubs={hubs} storages={storages.data ?? []} nameOf={nameOf} matches={matches} locale={locale} />
           ) : mode === 'orders' ? (
             <OrderWatch hubs={hubs} nameOf={nameOf} matches={matches} locale={locale} />
+          ) : mode === 'history' ? (
+            <TradeHistory hubs={hubs} nameOf={nameOf} matches={matches} locale={locale} />
           ) : mode === 'routes' ? (
             <>
               <RouteAlertSettings locale={locale} />

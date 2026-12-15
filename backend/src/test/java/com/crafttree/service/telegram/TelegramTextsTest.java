@@ -178,27 +178,31 @@ class TelegramTextsTest {
         String exactParams = """
                 {"baseId":"dia","hub":"Хаб «Диа»","count":1,"cashback":12.5,"balance":114693.29,"fills":[
                  {"code":"Water","name":"Вода","nameUz":"Suv","nameEn":"Water","nameUzCyr":"Сув","side":"ask","filledQty":500,"price":15.99,"total":7995,"pieces":false,"exact":true}]}""";
-        String ru = TelegramTexts.orderFilled("ru", exactParams, "https://erz-online.uz/trade?mode=orders");
+        String ru = TelegramTexts.orderFilled("ru", exactParams, "https://erz-online.uz/trade?mode=history");
         assertThat(ru)
                 .contains("Продано Вода:")
                 .contains("= <b>" + TelegramTexts.formatPrice(7995.0, "ru") + " ₣</b>")
                 .doesNotContain("≈")
                 .doesNotContain("осталось")
                 .contains("Кэшбэк комиссии: +<b>" + TelegramTexts.formatPrice(12.5, "ru") + " ₣</b>")
-                .contains("Баланс: <b>" + TelegramTexts.formatPrice(114693.29, "ru") + " ₣</b>");
-        assertThat(TelegramTexts.orderFilled("uz", exactParams, null))
+                .contains("Баланс: <b>" + TelegramTexts.formatPrice(114693.29, "ru") + " ₣</b>")
+                .contains("<a href=\"https://erz-online.uz/trade?mode=history\">Открыть историю сделок</a>");
+        assertThat(TelegramTexts.orderFilled("uz", exactParams, "https://erz-online.uz/trade?mode=history"))
                 .contains("Sotildi — Suv:")
                 .contains("Komissiya keshbeki:")
                 .contains("Balans:")
+                .contains("Bitimlar tarixini ochish")
                 .doesNotContain("qoldi");
-        assertThat(TelegramTexts.orderFilled("uz-cyr", exactParams, null))
+        assertThat(TelegramTexts.orderFilled("uz-cyr", exactParams, "https://erz-online.uz/trade?mode=history"))
                 .contains("Сотилди — Сув:")
                 .contains("Комиссия кешбеки:")
-                .contains("Баланс:");
-        assertThat(TelegramTexts.orderFilled("en", exactParams, null))
+                .contains("Баланс:")
+                .contains("Битимлар тарихини очиш");
+        assertThat(TelegramTexts.orderFilled("en", exactParams, "https://erz-online.uz/trade?mode=history"))
                 .contains("Sold Water:")
                 .contains("Commission cashback:")
-                .contains("Balance:");
+                .contains("Balance:")
+                .contains("Open deal history");
     }
 
     @Test

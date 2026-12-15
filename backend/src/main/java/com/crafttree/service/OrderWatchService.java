@@ -8,8 +8,10 @@ import com.crafttree.entity.NotificationType;
 import com.crafttree.entity.OrderWatch;
 import com.crafttree.entity.OrderWatchHit;
 import com.crafttree.entity.User;
+import com.crafttree.entity.UserMarketDeal;
 import com.crafttree.repository.OrderWatchHitRepository;
 import com.crafttree.repository.OrderWatchRepository;
+import com.crafttree.repository.UserMarketDealRepository;
 import com.crafttree.util.GameUnits;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -60,6 +62,7 @@ public class OrderWatchService {
     private final OrderWatchHitRepository hitRepository;
     private final NotificationService notificationService;
     private final MarketService marketService;
+    private final UserMarketDealRepository dealRepository;
     private final ConcurrentHashMap<String, List<LiveFillEntry>> liveFills = new ConcurrentHashMap<>();
 
     /** Aniq {@code NotificationMarketDeals} orqali allaqachon xabar qilingan bitimlarni yozib qo'yadi. */
@@ -255,8 +258,26 @@ public class OrderWatchService {
                                     .map(MarketBaseDto::name).filter(Objects::nonNull).findFirst().orElse(null);
                         }
                     }
+                    String resolvedHub = hub;
+                    List<UserMarketDeal> snapshotDeals = fills.stream()
+                            .map(f -> UserMarketDeal.builder()
+                                    .user(watch.getUser())
+                                    .baseId(base)
+                                    .baseName(resolvedHub)
+                                    .itemCode(f.code())
+                                    .side(f.side())
+                                    .qty(f.filledQty())
+                                    .price(f.price())
+                                    .total(f.estimatedTotal())
+                                    .cashback(0.0)
+                                    .exact(false)
+                                    .manual(false)
+                                    .dealtAt(nowLocal)
+                                    .build())
+                            .toList();
+                    dealRepository.saveAll(snapshotDeals);
                     notificationService.notifyUser(watch.getUser(), NotificationType.ORDER_FILLED, null,
-                            LINK, fillParams(fills, base, hub, catalog));
+                            MarketDealService.HISTORY_LINK, fillParams(fills, base, hub, catalog));
                     sent++;
                 }
             }

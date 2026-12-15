@@ -8,8 +8,10 @@ import com.crafttree.entity.NotificationType;
 import com.crafttree.entity.OrderWatch;
 import com.crafttree.entity.OrderWatchHit;
 import com.crafttree.entity.User;
+import com.crafttree.entity.UserMarketDeal;
 import com.crafttree.repository.OrderWatchHitRepository;
 import com.crafttree.repository.OrderWatchRepository;
+import com.crafttree.repository.UserMarketDealRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,6 +47,8 @@ class OrderWatchServiceTest {
     NotificationService notificationService;
     @Mock
     MarketService marketService;
+    @Mock
+    UserMarketDealRepository dealRepository;
     @InjectMocks
     OrderWatchService service;
 
@@ -210,7 +214,15 @@ class OrderWatchServiceTest {
 
         ArgumentCaptor<String> params = ArgumentCaptor.forClass(String.class);
         verify(notificationService).notifyUser(eq(user), eq(NotificationType.ORDER_FILLED), isNull(),
-                eq("/trade?mode=orders"), params.capture());
+                eq(MarketDealService.HISTORY_LINK), params.capture());
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<UserMarketDeal>> savedCap = ArgumentCaptor.forClass(List.class);
+        verify(dealRepository).saveAll(savedCap.capture());
+        assertThat(savedCap.getValue()).singleElement().satisfies(d -> {
+            assertThat(d.getItemCode()).isEqualTo("Alumite");
+            assertThat(d.getQty()).isEqualTo(350.0);
+            assertThat(d.isExact()).isFalse();
+        });
         JsonNode p = new ObjectMapper().readTree(params.getValue());
         assertThat(p.get("hub").asText()).isEqualTo("Хаб «Диа»");
         JsonNode first = p.get("fills").get(0);
@@ -235,13 +247,14 @@ class OrderWatchServiceTest {
         service.recordLiveFills(user.getId(), DIA, List.of(new OrderWatchService.LiveFill("alumite", "ask", 350.0)), NOW);
         assertThat(service.check(snapshot("Хаб «Диа»"), NOW.plusSeconds(5))).isZero();
         verifyNoInteractions(notificationService);
+        verify(dealRepository, never()).saveAll(any());
 
         // Qisman qoplanganda (200 qoplangan, 350 kamaygan) -> faqat qolgan 150 haqida xabar
         service.recordLiveFills(user.getId(), DIA, List.of(new OrderWatchService.LiveFill("alumite", "ask", 200.0)), NOW.plusSeconds(10));
         assertThat(service.check(snapshot("Хаб «Диа»"), NOW.plusSeconds(15))).isEqualTo(1);
         ArgumentCaptor<String> params = ArgumentCaptor.forClass(String.class);
         verify(notificationService).notifyUser(eq(user), eq(NotificationType.ORDER_FILLED), isNull(),
-                eq("/trade?mode=orders"), params.capture());
+                eq(MarketDealService.HISTORY_LINK), params.capture());
         assertThat(new ObjectMapper().readTree(params.getValue()).get("fills").get(0).get("filledQty").asDouble())
                 .isEqualTo(150.0);
     }

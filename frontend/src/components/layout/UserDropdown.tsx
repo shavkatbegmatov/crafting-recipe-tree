@@ -30,6 +30,7 @@ import {
   StretchHorizontal,
   Database,
   Plus,
+  Bell,
 } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
 import type { LayoutWidth } from '../../api/auth'
@@ -465,6 +466,15 @@ export default function UserDropdown() {
 
             {/* ── Actions ── */}
             <div className="px-2 py-1.5">
+              <Link
+                to="/notifications"
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs text-skin-base
+                  hover:bg-dark-hover transition-colors"
+              >
+                <Bell className="w-3.5 h-3.5 text-dark-gold" />
+                {t('notificationsPage.title')}
+              </Link>
               {isAdmin && (
                 <>
                   <Link

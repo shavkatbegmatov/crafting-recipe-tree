@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -29,8 +30,10 @@ public class NotificationController {
     public PagedResponse<NotificationDto> list(
             @AuthenticationPrincipal User user,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
-        return notificationService.list(user, page, size);
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) List<String> types,
+            @RequestParam(defaultValue = "false") boolean unreadOnly) {
+        return notificationService.list(user, page, size, types, unreadOnly);
     }
 
     @GetMapping("/unread-count")

@@ -4,6 +4,7 @@ import { Client } from '@stomp/stompjs'
 import { getWsUrl } from '../utils/wsUrl'
 import type { MarketLiveUpdate } from '../api/market'
 import { useMarketLiveHandler } from './useMarket'
+import type { NotificationType } from '../api/notifications'
 import {
   fetchNotifications,
   fetchUnreadCount,
@@ -11,10 +12,17 @@ import {
   markAllNotificationsRead,
 } from '../api/notifications'
 
-export function useNotifications(page = 0, size = 20, enabled = true) {
+export function useNotifications(
+  page = 0,
+  size = 20,
+  enabled = true,
+  opts?: { types?: NotificationType[]; unreadOnly?: boolean },
+) {
+  const typesKey = opts?.types?.length ? opts.types.join(',') : ''
+  const unreadKey = !!opts?.unreadOnly
   return useQuery({
-    queryKey: ['notifications', page, size],
-    queryFn: () => fetchNotifications(page, size),
+    queryKey: ['notifications', page, size, typesKey, unreadKey],
+    queryFn: () => fetchNotifications(page, size, opts),
     enabled,
     staleTime: 15_000,
   })
@@ -34,6 +42,7 @@ function useInvalidateNotifications() {
   return () => {
     qc.invalidateQueries({ queryKey: ['notifications'] })
     qc.invalidateQueries({ queryKey: ['notificationsUnread'] })
+    qc.invalidateQueries({ queryKey: ['marketDeals'] })
     // Narx bildirishnomasi kelsa shartning "ishladi" holati ham o'zgaradi
     qc.invalidateQueries({ queryKey: ['priceAlerts'] })
   }
