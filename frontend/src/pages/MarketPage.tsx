@@ -523,7 +523,7 @@ export default function MarketPage() {
 
               {/* Tanlangan item: tarix va order kitobi */}
               {selected && (
-                <div className="space-y-4 xl:sticky xl:top-4">
+                <div className="space-y-4 xl:sticky xl:top-[4.5rem]">
                   <div className="panel p-4 space-y-4">
                     <div className="flex items-center gap-3">
                       <ItemImageIcon imageUrl={selected.imageUrl} alt={nameOf(selected)} size={32} fallbackColor={DEFAULT_CATEGORY_COLOR} />

@@ -99,7 +99,10 @@ describe('OrderWatch', () => {
     await render()
     expect(byTest('order-watch-status')?.textContent).toBe('No nick set')
     expect(byTest('my-order-row')).toBeNull()
-    expect([...host.querySelectorAll('datalist option')].map((e) => e.getAttribute('value'))).toEqual(['Pilot', 'Rival'])
+    act(() => {
+      nickInput().focus()
+    })
+    expect([...host.querySelectorAll('[role="option"]')].map((e) => e.textContent)).toEqual(['Pilot', 'Rival'])
 
     type('nobody')
     expect(byTest('order-watch-empty')?.textContent).toContain('nobody')

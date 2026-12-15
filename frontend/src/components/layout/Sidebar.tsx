@@ -61,7 +61,7 @@ export default function Sidebar({ isOpen, onClose }: Props) {
         <div className="fixed inset-0 bg-black/60 z-30 lg:hidden" onClick={onClose} />
       )}
       <aside
-        className={`fixed lg:static top-0 left-0 z-40 h-full w-[280px] bg-dark-card border-r border-dark-border flex flex-col shrink-0 transition-transform duration-200 ${
+        className={`fixed inset-y-0 left-0 z-40 h-[100dvh] lg:sticky lg:top-14 lg:h-[calc(100dvh-3.5rem)] lg:z-20 w-[280px] bg-dark-card border-r border-dark-border flex flex-col shrink-0 transition-transform duration-200 ${
           isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
@@ -99,7 +99,7 @@ export default function Sidebar({ isOpen, onClose }: Props) {
             ))}
           </div>
         </div>
-        <div className="flex-1 overflow-y-auto p-2">
+        <div className="flex-1 overflow-y-auto scrollbar-none p-2">
           {isLoading ? (
             <div className="text-center text-skin-muted text-xs py-4">{t('sidebar.loading')}</div>
           ) : (

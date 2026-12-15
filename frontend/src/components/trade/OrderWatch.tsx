@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, UserRound } from 'lucide-react'
 import Chip from '../ui/Chip'
+import GameCombobox from '../ui/GameCombobox'
 import ItemImageIcon from '../ui/ItemImageIcon'
 import TelegramConnect from '../market/TelegramConnect'
 import type { MarketItemPrice } from '../../api/market'
@@ -54,6 +55,7 @@ export default function OrderWatch({ hubs, nameOf, matches, locale }: {
   // Jadval yozilayotgan nik bo'yicha — saqlashdan oldin nik to'g'riligini ko'rish mumkin
   const orders = useMemo(() => myOrders(hubs, typed), [hubs, typed])
   const names = useMemo(() => ownerNames(hubs), [hubs])
+  const nickOptions = useMemo(() => names.map((n) => ({ value: n })), [names])
   const beaten = orders.filter((o) => o.status === 'undercut').length
   const rows = orders.filter((o) => (!onlyBeaten || o.status === 'undercut') && matches(o.item))
   const hubById = new Map(hubs.map((h) => [h.id, h]))
@@ -86,22 +88,19 @@ export default function OrderWatch({ hubs, nameOf, matches, locale }: {
               submit()
             }}
           >
-            <label className="flex items-center gap-1.5 text-[11px] text-skin-muted" title={t('orders.nickHint')}>
-              {t('orders.nick')}
-              <input
+            <div className="flex items-center gap-1.5 text-[11px] text-skin-muted" title={t('orders.nickHint')}>
+              <label htmlFor="order-watch-nick">{t('orders.nick')}</label>
+              <GameCombobox
+                id="order-watch-nick"
                 value={nick}
-                onChange={(e) => setNick(e.target.value)}
-                list="order-watch-nicks"
+                onChange={setNick}
+                options={nickOptions}
                 maxLength={64}
-                autoComplete="off"
-                spellCheck={false}
-                className="w-40 bg-dark-bg border border-dark-border rounded px-2 py-1 text-xs text-skin-base
-                  placeholder:text-skin-dark focus:outline-none focus:border-dark-gold/50"
+                className="w-44"
+                emptyText={t('market.noMatch')}
+                clearLabel={t('command.clear')}
               />
-              <datalist id="order-watch-nicks">
-                {names.map((n) => <option key={n} value={n} />)}
-              </datalist>
-            </label>
+            </div>
             <label className="flex items-center gap-1.5 text-[11px] text-skin-muted cursor-pointer" title={t('orders.alertsHint')}>
               <input
                 type="checkbox"
