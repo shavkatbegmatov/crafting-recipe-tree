@@ -20,7 +20,7 @@ export default function Header({ onToggleSidebar, onOpenSearch }: Props) {
   const { user } = useAuth()
 
   return (
-    <header className="sticky top-0 z-30 lg:z-50 h-14 bg-dark-card border-b border-dark-border shadow-[0_2px_12px_rgba(0,0,0,0.45)] flex items-center px-4 gap-3 shrink-0">
+    <header className="sticky top-0 z-[45] h-14 bg-dark-card border-b border-dark-border shadow-[0_2px_12px_rgba(0,0,0,0.45)] flex items-center px-4 gap-3 shrink-0">
       {user && (
         <button
           onClick={onToggleSidebar}

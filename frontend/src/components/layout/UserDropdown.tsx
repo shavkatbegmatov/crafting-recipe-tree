@@ -243,9 +243,9 @@ export default function UserDropdown() {
             initial={{ opacity: 0, y: -4, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ duration: 0.15 }}
-            className="absolute right-0 top-full mt-2 w-72 sm:w-80
+            className="absolute right-0 top-full mt-2 w-72 sm:w-80 max-h-[calc(100dvh-4.5rem)]
               bg-dark-card border border-dark-gold/25 rounded-xl
-              shadow-[0_18px_50px_rgba(0,0,0,0.6),0_0_30px_rgba(200,160,80,0.10)] z-[90] overflow-hidden"
+              shadow-[0_18px_50px_rgba(0,0,0,0.6),0_0_30px_rgba(200,160,80,0.10)] z-[90] overflow-x-hidden overflow-y-auto scrollbar-thin"
           >
             {/* HUD yuqori gold chizig'i */}
             <span className="block h-0.5 bg-gradient-to-r from-transparent via-dark-gold/60 to-transparent" />
@@ -615,7 +615,7 @@ export default function UserDropdown() {
             setOpen(false)
             resetEdit()
           }}
-          className={`fixed inset-x-0 bottom-0 top-14 z-[80] bg-black/40
+          className={`fixed inset-x-0 bottom-0 top-14 z-[42] bg-black/40
             transition-opacity duration-150
             ${open ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
         />,

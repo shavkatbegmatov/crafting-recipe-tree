@@ -58,10 +58,10 @@ export default function Sidebar({ isOpen, onClose }: Props) {
   return (
     <>
       {isOpen && (
-        <div className="fixed inset-0 bg-black/60 z-30 lg:hidden" onClick={onClose} />
+        <div className="fixed inset-0 bg-black/60 z-[48] lg:hidden" onClick={onClose} />
       )}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 h-[100dvh] lg:sticky lg:top-14 lg:h-[calc(100dvh-3.5rem)] lg:z-20 w-[280px] bg-dark-card border-r border-dark-border flex flex-col shrink-0 transition-transform duration-200 ${
+        className={`fixed inset-y-0 left-0 z-[49] h-[100dvh] lg:sticky lg:top-14 lg:h-[calc(100dvh-3.5rem)] lg:z-20 w-[280px] bg-dark-card border-r border-dark-border flex flex-col shrink-0 transition-transform duration-200 ${
           isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
