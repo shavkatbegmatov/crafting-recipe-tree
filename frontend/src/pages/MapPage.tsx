@@ -7,15 +7,13 @@ import {
 import { useAuth } from '../contexts/AuthContext'
 import { useContentWidth } from '../hooks/useContentWidth'
 import { useGoBack } from '../hooks/useGoBack'
-import { useItems } from '../hooks/useItems'
-import { useLocalizedField } from '../hooks/useLanguage'
+import { useItemLabels } from '../hooks/useItemLabels'
 import { useLiveBots } from '../hooks/useLiveBots'
 import { useMapBots, useMapHistory, useMapOverview } from '../hooks/useMap'
 import { useMarketHubs } from '../hooks/useMarket'
 import { useNow } from '../hooks/useNow'
 import { useThrottledValue } from '../hooks/useThrottledValue'
 import BotMiningInfo from '../components/map/BotMiningInfo'
-import type { MiningItemLabel } from '../components/map/BotMiningInfo'
 import BotWatchSettings from '../components/map/BotWatchSettings'
 import DepositFinderPanel from '../components/map/DepositFinderPanel'
 import GameMapCanvas from '../components/map/GameMapCanvas'
@@ -39,7 +37,7 @@ import { mapAreas, satelliteAtCell, satelliteName, withUnexplored } from '../uti
 import SatelliteBadges from '../components/map/SatelliteBadges'
 import MineralValueTable from '../components/map/MineralValueTable'
 import type { ChunkBounds, MapView } from '../utils/mapView'
-import { formatPrice, humanizeCode, intlLocale, relativeTime } from '../utils/market'
+import { formatPrice, intlLocale, relativeTime } from '../utils/market'
 
 /**
  * O'yin xaritasi: recorder o'yin trafigidan yig'gan chunk'lar va foydalanuvchi botlarining yo'li.
@@ -50,7 +48,6 @@ export default function MapPage() {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const locale = intlLocale(lang)
-  const { getField } = useLocalizedField()
   const { user } = useAuth()
   const contentWidth = useContentWidth()
   const goBack = useGoBack()
@@ -60,7 +57,8 @@ export default function MapPage() {
   const period = parseBotPeriod(params.get('bh'))
   const botsQuery = useMapBots(period, !!user)
   const live = useLiveBots(!!user)
-  const items = useItems()
+  // mineral nomi sayt tilida va rasmi (katalogda bo'lmasa — o'yin kodidan)
+  const { itemLabel, itemName } = useItemLabels()
   const market = useMarketHubs(!!user)
   // "jonli" belgisi o'z vaqtida o'chsin (xabar kelmasa ham)
   const now = useNow(10_000)
@@ -246,23 +244,6 @@ export default function MapPage() {
     }
   })), [visibleBots, at])
 
-  const itemByCode = useMemo(() => {
-    const m = new Map<string, NonNullable<typeof items.data>[number]>()
-    for (const it of items.data ?? []) {
-      if (it.gameCode) m.set(it.gameCode.toLowerCase(), it)
-    }
-    return m
-  }, [items.data])
-
-  /** Mineral nomi sayt tilida va rasmi (katalogda bo'lmasa — o'yin kodidan). */
-  const itemLabel = useCallback((code: string): MiningItemLabel => {
-    const it = itemByCode.get(code.toLowerCase())
-    return {
-      name: it ? getField(it, 'name') || it.name : humanizeCode(code),
-      imageUrl: it?.imageUrl ?? null,
-    }
-  }, [itemByCode, getField])
-
   const bestBidByCode = useMemo(() => {
     const m = new Map<string, number>()
     for (const h of market.hubs) {
@@ -377,7 +358,7 @@ export default function MapPage() {
     flyTo(satHome ?? mapFocus)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key])
-  const mineralList = (codes: readonly string[]) => codes.map(humanizeCode).join(', ')
+  const mineralList = (codes: readonly string[]) => codes.map(itemName).join(', ')
 
   if (!user) {
     return (
@@ -755,16 +736,12 @@ export default function MapPage() {
                                 )}
                                 {cargoOpen && cargoItems.length > 0 && (
                                   <ul className="pl-3 border-l border-dark-border space-y-0.5 text-[10px] text-skin-muted">
-                                    {cargoItems.slice(0, 8).map((c) => {
-                                      const it = itemByCode.get(c.code.toLowerCase())
-                                      const itemName = it ? getField(it, 'name') || it.name : humanizeCode(c.code)
-                                      return (
-                                        <li key={c.code} className="flex items-center justify-between gap-2 tabular-nums">
-                                          <span className="truncate">{itemName}</span>
-                                          <span className="shrink-0 text-skin-base">{formatBotCargo(c.amount, locale)}</span>
-                                        </li>
-                                      )
-                                    })}
+                                    {cargoItems.slice(0, 8).map((c) => (
+                                      <li key={c.code} className="flex items-center justify-between gap-2 tabular-nums">
+                                        <span className="truncate">{itemName(c.code)}</span>
+                                        <span className="shrink-0 text-skin-base">{formatBotCargo(c.amount, locale)}</span>
+                                      </li>
+                                    ))}
                                   </ul>
                                 )}
                               </div>
@@ -881,6 +858,7 @@ export default function MapPage() {
           selectedTargetId={selectedDeposit?.id ?? null}
           lang={lang}
           locale={locale}
+          itemName={itemName}
           onSelectDeposit={selectDeposit}
           onClearTarget={() => setSelectedDeposit(null)}
         />

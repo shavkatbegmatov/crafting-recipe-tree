@@ -25,6 +25,8 @@ interface Props {
   selectedTargetId: string | null
   lang: string
   locale: string
+  /** Mineral nomi sayt tilida (katalogdan); berilmasa — o'yin kodidan. */
+  itemName?: (code: string) => string
   onSelectDeposit: (deposit: DepositCluster, rockGroup: CellGroup, originBot: CanvasBot | null) => void
   onClearTarget: () => void
 }
@@ -49,6 +51,7 @@ export default function DepositFinderPanel({
   selectedTargetId,
   lang,
   locale,
+  itemName = humanizeCode,
   onSelectDeposit,
   onClearTarget,
 }: Props) {
@@ -317,7 +320,7 @@ export default function DepositFinderPanel({
 
           {rockInfo && (
             <div className="flex flex-wrap items-center gap-1.5 text-[11px] rounded-lg border border-dark-border/60 bg-dark-bg/50 px-2.5 py-1.5">
-              <span className="text-skin-muted">{t('map.deposits.oresLine', { ores: humanizeCode(rockInfo.mainOre) })}</span>
+              <span className="text-skin-muted">{t('map.deposits.oresLine', { ores: itemName(rockInfo.mainOre) })}</span>
               {rockInfo.formations.map((f) => (
                 <span
                   key={f.shape}
@@ -325,7 +328,7 @@ export default function DepositFinderPanel({
                 >
                   <span className="text-dark-gold font-mono text-[10px]">{f.shape.replace('x', '×')}</span>
                   <span>{t(`map.formation.${f.kindKey}`)}</span>
-                  <span className="text-amber-300/90">({humanizeCode(f.oreCode)})</span>
+                  <span className="text-amber-300/90">({itemName(f.oreCode)})</span>
                 </span>
               ))}
             </div>

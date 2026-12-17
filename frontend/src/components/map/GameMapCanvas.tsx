@@ -66,7 +66,7 @@ interface Props {
   onFollowCancel?: () => void
   /** Tanlangan boy kon nishoni (xochcha va botdan punktir chiziq). */
   target?: MapTarget | null
-  /** Mineral nomi sayt tilida (bot qazayotganini ko'rsatish uchun); berilmasa — o'yin kodidan. */
+  /** Mineral nomi sayt tilida (qazilayotgan va kondagi minerallar uchun); berilmasa — o'yin kodidan. */
   itemLabel?: (code: string) => { name: string }
 }
 
@@ -637,6 +637,9 @@ export default function GameMapCanvas({
     setView((v) => v && { ...v, x: wx, y: wy })
   }
 
+  // mineral nomi sayt tilida (katalogdan); itemLabel berilmasa — o'yin kodidan
+  const oreName = (code: string) => (itemLabel ? itemLabel(code).name : humanizeCode(code))
+
   // Hover ma'lumoti: bot belgisi ustida — bot, aks holda hujayra
   let info: { title: string; formation?: string | null; ores?: string | null; sub: string | null } | null = null
   const nearBot = hover && view
@@ -662,7 +665,7 @@ export default function GameMapCanvas({
     if (tel?.energy != null && tel.energy <= 0) subParts.push(t('map.botStatus.noEnergy'))
     if (nearBot.lastSeenAt) subParts.push(t('map.botLastSeen', { time: relativeTime(nearBot.lastSeenAt, locale) }))
     const minedNow = mining?.active.slice(0, 4).map((i) => {
-      const name = itemLabel ? itemLabel(i.code).name : humanizeCode(i.code)
+      const name = oreName(i.code)
       return `${name} ${t('map.botMining.perHour', { value: formatMiningRate(i.rate, locale) })}`
     }) ?? []
     const minedMore = mining ? mining.active.length - minedNow.length : 0
@@ -686,7 +689,7 @@ export default function GameMapCanvas({
       const formatOres = (dep: ReturnType<typeof rockDepositInfo>) => {
         if (!dep) return null
         const rare = [...new Set(dep.formations.map((f) => f.oreCode).filter((o) => o !== dep.mainOre))]
-        const list = [humanizeCode(dep.mainOre), ...rare.map(humanizeCode)].join(', ')
+        const list = [dep.mainOre, ...rare].map(oreName).join(', ')
         return t('map.deposits.oresLine', { ores: list })
       }
       if (cells) {
@@ -700,7 +703,7 @@ export default function GameMapCanvas({
         info = {
           title: isExplored(cells.visible[i]) ? name : `${name} · ${t('map.unexplored')}`,
           formation: f
-            ? `${t(`map.formation.${f.kindKey}`)} (${f.shape.replace('x', '×')}) · ${humanizeCode(f.oreCode)}`
+            ? `${t(`map.formation.${f.kindKey}`)} (${f.shape.replace('x', '×')}) · ${oreName(f.oreCode)}`
             : null,
           ores: formatOres(dep),
           sub: chunkLine,

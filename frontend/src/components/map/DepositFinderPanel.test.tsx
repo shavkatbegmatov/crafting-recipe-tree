@@ -93,4 +93,28 @@ describe('DepositFinderPanel', () => {
     })
     expect(writeText).toHaveBeenCalledWith('176, 176')
   })
+
+  it('kondagi minerallarni katalogdagi nom bilan ko\'rsatadi', async () => {
+    const names: Record<string, string> = { MagneticMass: 'Магнитная масса', Coltan: 'Колтан' }
+    await act(async () => {
+      root.render(
+        <DepositFinderPanel
+          chunks={chunks}
+          bots={bots}
+          followedBotId="bot-1"
+          highlight={new Set()}
+          selectedTargetId={null}
+          lang="en"
+          locale="en-US"
+          itemName={(code) => names[code] ?? code}
+          onSelectDeposit={vi.fn()}
+          onClearTarget={vi.fn()}
+        />,
+      )
+    })
+
+    expect(host.textContent).toContain('Магнитная масса')
+    expect(host.textContent).toContain('(Колтан)')
+    expect(host.textContent).not.toContain('Magnetic Mass')
+  })
 })
