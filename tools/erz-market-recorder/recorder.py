@@ -29,15 +29,16 @@ import sys
 import time
 from datetime import datetime
 
+import bot_mining
 import bot_tracks
 import erz_capture
 import market_db
 import site_sync
 from erz_protocol import (BOT_NAME_FRAME_TYPES, ITEM_ID, TYPE_INIT_GAMEPLAY, TYPE_USER_BASE_INVENTORY,
-                          find_base_inventories, find_bot_inventories, find_bot_moves, find_bot_names,
-                          find_bot_states, find_map_chunks, find_market_deals_events, find_market_messages,
-                          find_user_info, has_message_type, is_piece, message_starts, own_bot_ids,
-                          parse_user_inventory)
+                          find_base_inventories, find_bot_extractions, find_bot_inventories, find_bot_moves,
+                          find_bot_names, find_bot_states, find_map_chunks, find_market_deals_events,
+                          find_market_messages, find_user_info, has_message_type, is_piece, message_starts,
+                          own_bot_ids, parse_user_inventory)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DB = os.path.join(HERE, 'data', 'market.sqlite3')
@@ -197,6 +198,8 @@ class Recorder:
         self._name_frame: bytes | None = None   # kirish freymi — yangi bot aniqlanganda nomini shundan olish
         self._bot_inv: dict[str, dict[str, float]] = {}
         self._bot_status: dict[str, dict] = {}
+        self.mining = bot_mining.ExtractionTracker()   # botlar hozir nimani qazayotgani (55)
+        self._mining_last: dict[str, dict] = {}         # bot -> oxirgi qazish holati (konsol xulosasi uchun)
         self.pusher = pusher
         self.live = live           # site_sync.LivePusher: botlar joyi saytga real vaqtda
         self.raw_dir = raw_dir
@@ -341,6 +344,13 @@ class Recorder:
             else:
                 self._bot_inv[bot_id] = {k: v for k, v in inv['items'].items() if v > 0}
             status_touched.add(bot_id)
+        for ext in find_bot_extractions(frame, self.own_bots.keys()):
+            bot_id = ext['bot_id']
+            if bot_id in self.own_bots:
+                self.mining.add(ext, ts)
+                status_touched.add(bot_id)
+        for bot_id in status_touched:
+            self._report_mining(bot_id, ts)
         if self.live:
             # real vaqt: faqat o'z botlari (burilish nuqtalari, hozirgi joy va telemetriya)
             own_pts = [p for p in points if p[0] in self.own_bots]
@@ -350,7 +360,7 @@ class Recorder:
                 cur = self.tracks.current(bot_id)
                 if cur:
                     self.live.update(bot_id, cur[0], cur[1], cur[2], self.own_bots.get(bot_id),
-                                     status=self._build_bot_status(bot_id))
+                                     status=self._build_bot_status(bot_id, ts))
         self.bot_moves += len(moves) + positions_count
         if ts - self._tracks_flushed >= 15:
             points += self.tracks.flush()
@@ -363,10 +373,30 @@ class Recorder:
             self._moves_since.clear()
             self._tracks_reported = ts
 
-    def _build_bot_status(self, bot_id: str) -> dict | None:
+    def _report_mining(self, bot_id: str, ts: float) -> None:
+        """Konsolga: qazish boshlanganda — minerallar, tugaganda — seans xulosasi (bir martadan)."""
+        snap = self.mining.snapshot(bot_id, ts)
+        prev = self._mining_last.get(bot_id)
+        if snap is not None:
+            self._mining_last[bot_id] = snap
+            if prev is None and self.verbose:
+                codes = sorted(bot_mining.active_codes(snap)) or [i['code'] for i in snap['items'][:3]]
+                print(f'[{_stamp(ts)}] Qazish ({self.own_bots.get(bot_id) or bot_id[:8]}): ' + ', '.join(codes))
+            return
+        if prev is None:
+            return
+        del self._mining_last[bot_id]
+        if self.verbose:
+            mins, secs = divmod(int(prev['elapsed']), 60)
+            got = ', '.join(f"{i['code']} {_num(i['amount'])}" for i in prev['items'][:5] if i['amount'] > 0)
+            print(f'[{_stamp(ts)}] Qazish tugadi ({self.own_bots.get(bot_id) or bot_id[:8]}, '
+                  f'{mins}:{secs:02d}): {got or "—"}')
+
+    def _build_bot_status(self, bot_id: str, ts: float) -> dict | None:
         st = self._bot_status.get(bot_id)
         inv = self._bot_inv.get(bot_id)
-        if not st and inv is None:
+        extraction = self.mining.snapshot(bot_id, ts)
+        if not st and inv is None and extraction is None:
             return None
         out: dict = {}
         if st:
@@ -385,6 +415,8 @@ class Recorder:
         if inv is not None:
             items = sorted(((c, round(v, 2)) for c, v in inv.items() if v > 0), key=lambda x: -x[1])[:32]
             out['cargo'] = [{'code': c, 'amount': v} for c, v in items]
+        if extraction is not None:
+            out['extraction'] = extraction
         return out or None
 
     def _save_points(self, points: list, ts: float) -> None:

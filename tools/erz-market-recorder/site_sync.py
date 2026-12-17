@@ -459,10 +459,17 @@ LIVE_KEEPALIVE = 20.0     # turgan bot ham shuncha soniyada bir (sayt uni "jonli
 LIVE_TELEMETRY_INTERVAL = 5.0
 LIVE_MAX_AGE = 60.0       # bundan eski kuzatuv yuborilmaydi (o'yin yopilgan / trafik to'xtagan)
 _CARGO_DELTA_KG = 5.0
+_EXTRACTION_REFRESH_SEC = 10.0   # qazish davom etsa — miqdor va tezlik shuncha seans soniyasida bir
 _LIVE_TIMEOUT = 5
 _LIVE_MAX_DELAY = 60.0
 _LIVE_MAX_PENDING = 200
-_TELEMETRY_KEYS = ('cargoKg', 'cargo', 'energy', 'hull', 'baseId', 'baseName', 'hasProgram', 'queueLen')
+_TELEMETRY_KEYS = ('cargoKg', 'cargo', 'energy', 'hull', 'baseId', 'baseName', 'hasProgram', 'queueLen',
+                   'extraction')
+
+
+def _active_codes(st: dict | None) -> frozenset[str]:
+    ext = (st or {}).get('extraction') or {}
+    return frozenset(i['code'] for i in ext.get('items') or () if (i.get('rate') or 0) > 0)
 
 
 def _status_changed_urgently(prev: dict | None, cur: dict | None) -> bool:
@@ -471,6 +478,8 @@ def _status_changed_urgently(prev: dict | None, cur: dict | None) -> bool:
     if prev is None:
         return True
     if prev.get('baseId') != cur.get('baseId'):
+        return True
+    if (prev.get('extraction') is None) != (cur.get('extraction') is None):
         return True
     if prev.get('hasProgram') != cur.get('hasProgram'):
         return True
@@ -492,7 +501,16 @@ def _status_changed_notably(prev: dict | None, cur: dict | None) -> bool:
         return True
     prev_codes = {i['code'] for i in prev.get('cargo') or ()}
     cur_codes = {i['code'] for i in cur.get('cargo') or ()}
-    return prev_codes != cur_codes
+    if prev_codes != cur_codes:
+        return True
+    cur_ext = cur.get('extraction')
+    if cur_ext is not None:
+        prev_ext = prev.get('extraction') or {}
+        if _active_codes(prev) != _active_codes(cur):
+            return True
+        if cur_ext.get('elapsed', 0.0) - prev_ext.get('elapsed', 0.0) >= _EXTRACTION_REFRESH_SEC:
+            return True
+    return False
 
 
 class LivePusher(threading.Thread):
@@ -551,6 +569,10 @@ class LivePusher(threading.Thread):
                 snap = dict(status)
                 if 'cargo' in snap and snap['cargo'] is not None:
                     snap['cargo'] = [dict(c) for c in snap['cargo']]
+                if snap.get('extraction') is not None:
+                    ext = dict(snap['extraction'])
+                    ext['items'] = [dict(i) for i in ext.get('items') or ()]
+                    snap['extraction'] = ext
                 self._status[bot_id] = snap
 
     def due(self, now: float) -> list[dict]:

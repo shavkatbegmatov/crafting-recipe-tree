@@ -199,6 +199,14 @@ jinslari bo'yicha ko'rsatadi: uzoqdan — har chunk asosiy jins rangida, yaqinla
   darhol uzatadi: xaritada bot o'yin bilan birga yuradi, «Следить» bilan kamera uning ortidan boradi.
   Yo'lning o'zi (`bot_track`) ~30 soniyada bir yuboriladi. Sayt ishlamasa — kutish 60 s gacha
   uzayadi, o'yin trafigini o'qish to'xtamaydi.
+- **Qazish (o'yindagi «Добыча» paneli):** bot qazayotganda o'yin har ~0,4 soniyada `SCBotExtractionInfo`
+  (tur 55) yuboradi — tanlanmagan botlar uchun ham: `37 | uuid bot | gathered | missed | lastGather |
+  f64 elapsedSec`. Har qiymatlar bloki `u8 n` (0 bo'lishi mumkin) + `n × (u8 item, f64)`; miqdor
+  ombordagidek (kg itemda son / 100). `gathered` — seansda yig'ilgani, `missed` — yig'ilmay qolgani,
+  `elapsedSec` — seans vaqti. `bot_mining.py` oxirgi 60 soniyadagi o'sishdan har mineralning hozirgi
+  tezligini (kg/soat) hisoblaydi, jonli holat bilan `extraction` maydonida ketadi. Saytda bot
+  ro'yxatida va xaritada (kursor bilan) hozir qazilayotgan minerallar, Telegram `/bots` da ham.
+  Seans tugasa (12 s xabar kelmasa) maydon yuborilmaydi; sayt uni 30 s dan keyin eskirgan deb hisoblaydi.
 
 - **Chunk xabari** (`SCFieldChunkFullData`, tur 46; odatda 44-tur `SCCameraMove` freymi ichida keladi):
   `2e | u16 cx | u16 cy | 80 08 + 1024 bayt (visible) | 80 08 + 1024 bayt (terrain)`. Chunk 32 × 32

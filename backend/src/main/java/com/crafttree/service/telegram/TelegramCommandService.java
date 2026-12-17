@@ -11,6 +11,7 @@ import com.crafttree.repository.OrderWatchRepository;
 import com.crafttree.repository.TelegramLinkRepository;
 import com.crafttree.repository.UserRepository;
 import com.crafttree.service.ContractService;
+import com.crafttree.service.GameBotLiveService;
 import com.crafttree.service.GameBotTrackService;
 import com.crafttree.service.MarketService;
 import com.crafttree.service.OrderStanding;
@@ -138,10 +139,13 @@ public class TelegramCommandService {
             telegram.reply(chatId, withLink(text(lang, "botsEmpty"), telegram.siteUrl("/map"), text(lang, "openMap")));
             return;
         }
+        // nomlar va narxlar faqat kimdir qazayotgan bo'lsa olinadi
+        MiningContext mining = bots.stream().anyMatch(b -> activeExtraction(b) != null)
+                ? miningContext() : MiningContext.EMPTY;
         StringBuilder html = new StringBuilder(text(lang, "botsTitle", "n", bots.size()));
         int shown = 0;
         for (GameBotTrackService.BotSummary b : bots) {
-            String line = "\n\n" + formatBotLine(b, lang, now);
+            String line = "\n\n" + formatBotLine(b, lang, now, mining);
             if (shown > 0 && html.length() + line.length() > MAX_BODY_CHARS) {
                 break;
             }
@@ -154,13 +158,48 @@ public class TelegramCommandService {
         telegram.reply(chatId, withLink(html.toString(), telegram.siteUrl("/map"), text(lang, "openMap")));
     }
 
-    private static String formatBotLine(GameBotTrackService.BotSummary b, String lang, Instant now) {
+    /** Qazilayotgan minerallar nomi va eng yaxshi xarid narxi (₣/kg) — normallashtirilgan kod bo'yicha. */
+    record MiningContext(Map<String, CraftItem> catalog, Map<String, Double> bestBid) {
+        static final MiningContext EMPTY = new MiningContext(Map.of(), Map.of());
+    }
+
+    private MiningContext miningContext() {
+        Map<String, Double> bids = new HashMap<>();
+        for (MarketService.LatestHubPrice p : marketService.latestPrices()) {
+            if (p.bestBid() != null && p.bestBid() > 0.0) {
+                bids.merge(MarketService.normalize(p.itemCode()), p.bestBid(), Math::max);
+            }
+        }
+        return new MiningContext(marketService.catalogByCode(), bids);
+    }
+
+    /** Joriy qazish seansi: bot qazish qadami {@link GameBotLiveService#EXTRACTION_STALE_MS} ichida bo'lsa. */
+    static BotTelemetryDto.Extraction activeExtraction(GameBotTrackService.BotSummary b) {
+        BotTelemetryDto tel = b.telemetry();
+        if (tel == null || tel.extraction() == null || tel.extraction().items().isEmpty()) {
+            return null;
+        }
+        long seen = b.lastSeenAt() != null ? b.lastSeenAt().toEpochMilli() : tel.extraction().at();
+        return seen - tel.extraction().at() <= GameBotLiveService.EXTRACTION_STALE_MS ? tel.extraction() : null;
+    }
+
+    static final int MAX_MINED_SHOWN = 4;
+
+    private static String formatBotLine(GameBotTrackService.BotSummary b, String lang, Instant now,
+                                        MiningContext mining) {
         String name = b.name() != null && !b.name().isBlank()
                 ? b.name()
                 : "Bot " + b.id().toString().substring(0, 8);
         BotTelemetryDto tel = b.telemetry();
+        BotTelemetryDto.Extraction ext = activeExtraction(b);
         String statusText = formatBotStatus(tel, b.lastSeenAt(), lang);
+        if (ext != null && tel != null && "mining".equals(tel.status())) {
+            statusText += " · " + formatDuration(ext.at() - ext.startedAt());
+        }
         StringBuilder sb = new StringBuilder("<b>").append(esc(name)).append("</b> — ").append(statusText);
+        if (ext != null) {
+            sb.append("\n").append(formatMined(ext, lang, mining));
+        }
 
         List<String> metrics = new ArrayList<>();
         if (tel != null && tel.cargoKg() != null) {
@@ -185,6 +224,83 @@ public class TelegramCommandService {
             sb.append("\n<i>").append(String.join(" · ", pos)).append("</i>");
         }
         return sb.toString();
+    }
+
+    /**
+     * Qazilayotgan minerallar: hozir qazilayotganlari (tezligi bilan; bo'sh jins oxirida), qolganlari
+     * "+N"; oxirida soatiga taxminiy qiymat (eng yaxshi xarid narxida) va olinmay qolganlar.
+     */
+    static String formatMined(BotTelemetryDto.Extraction ext, String lang, MiningContext mining) {
+        List<BotTelemetryDto.ExtractionItem> got = ext.items().stream().filter(i -> i.amount() > 0.0).toList();
+        List<BotTelemetryDto.ExtractionItem> active = got.stream().filter(i -> i.rate() > 0.0)
+                .sorted(Comparator.comparing((BotTelemetryDto.ExtractionItem i) -> isWasteRock(i.code())))
+                .toList();
+        List<BotTelemetryDto.ExtractionItem> shown = active.isEmpty() ? got : active;
+        List<String> parts = new ArrayList<>();
+        for (BotTelemetryDto.ExtractionItem i : shown) {
+            if (parts.size() >= MAX_MINED_SHOWN) {
+                break;
+            }
+            String item = esc(itemName(mining.catalog().get(MarketService.normalize(i.code())), i.code(), lang));
+            if (parts.isEmpty()) {
+                item = "<b>" + item + "</b>";
+            }
+            parts.add(i.rate() > 0.0
+                    ? text(lang, "minedItem", "item", item, "kg", formatKg(i.amount(), lang), "rate", formatRate(i.rate(), lang))
+                    : text(lang, "minedItemTotal", "item", item, "kg", formatKg(i.amount(), lang)));
+        }
+        StringBuilder sb = new StringBuilder("⛏ ").append(String.join(", ", parts));
+        int rest = got.size() - parts.size();
+        if (rest > 0) {
+            sb.append(" +").append(rest);
+        }
+        double value = 0.0;
+        for (BotTelemetryDto.ExtractionItem i : active) {
+            Double bid = mining.bestBid().get(MarketService.normalize(i.code()));
+            if (bid != null) {
+                value += bid * i.rate();
+            }
+        }
+        if (value >= 1.0) {
+            sb.append(" · ").append(text(lang, "minedValue", "value", formatPrice(value, lang)));
+        }
+        List<String> missed = ext.items().stream()
+                .filter(i -> i.missed() != null && i.missed() > 0.0)
+                .limit(MAX_MINED_SHOWN)
+                .map(i -> esc(itemName(mining.catalog().get(MarketService.normalize(i.code())), i.code(), lang))
+                        + " " + formatKg(i.missed(), lang))
+                .toList();
+        if (!missed.isEmpty()) {
+            sb.append("\n").append(text(lang, "minedMissed", "items", String.join(", ", missed)));
+        }
+        return sb.toString();
+    }
+
+    private static boolean isWasteRock(String code) {
+        return "wasterock".equals(MarketService.normalize(code));
+    }
+
+    /** Kg: 100 dan katta — butun, kichigi — 1 kasr (sayt {@code formatBotCargo} bilan bir xil). */
+    static String formatKg(double kg, String lang) {
+        java.text.NumberFormat f = java.text.NumberFormat.getNumberInstance(TelegramTexts.locale(lang));
+        int digits = Math.abs(kg) >= 100 ? 0 : 1;
+        f.setMinimumFractionDigits(digits);
+        f.setMaximumFractionDigits(digits);
+        return f.format(kg);
+    }
+
+    private static String formatRate(double perHour, String lang) {
+        return perHour >= 10 ? formatInt(Math.round(perHour)) : formatKg(perHour, lang);
+    }
+
+    /** Seans davomiyligi o'yindagidek: "06:18", soatdan oshsa "1:02:03". */
+    static String formatDuration(long ms) {
+        long s = Math.max(0L, ms / 1000);
+        long h = s / 3600;
+        long m = (s % 3600) / 60;
+        long sec = s % 60;
+        return h > 0 ? String.format(Locale.ROOT, "%d:%02d:%02d", h, m, sec)
+                : String.format(Locale.ROOT, "%02d:%02d", m, sec);
     }
 
     private static String formatBotStatus(BotTelemetryDto tel, Instant lastSeenAt, String lang) {

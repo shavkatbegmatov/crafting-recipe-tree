@@ -1255,6 +1255,22 @@
       "kg": "kg",
       "noEnergy": "Out of energy"
     },
+    "botMining": {
+      "toggle": "Mining: what and how much the bot is mining",
+      "session": "Mining session: {{time}}",
+      "colItem": "Mineral",
+      "colTotal": "kg",
+      "colTotalHint": "Mined this session, kg",
+      "colRate": "kg/h",
+      "rateHint": "Rate: gain over the last minute, kg/h",
+      "perHour": "{{value}}/h",
+      "earlier": "Earlier this session",
+      "valuePerHour": "≈ {{value}} ₣/h",
+      "valueHint": "Estimate at the best buy price (bid) across hubs",
+      "missed": "Not collected",
+      "missedHint": "Amount the bot could not collect this session (game data)",
+      "oresLine": "Mining: {{ores}}"
+    },
     "deposits": {
       "title": "Nearest rich deposits",
       "subtitle": "Finds untouched veins of the selected rock from geology data and shows distance and direction from your bot",

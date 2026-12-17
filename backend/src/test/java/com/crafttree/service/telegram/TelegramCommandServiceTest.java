@@ -173,6 +173,47 @@ class TelegramCommandServiceTest {
                 .contains("<b>Bot 44444444</b> — ⏸ Нет связи")
                 .contains("4\u202F903 : 21\u202F578")
                 .contains("href=\"https://erz-online.uz/map\"");
+        // hech kim qazish seansida emas \u2014 narx va katalog so'ralmaydi
+        verifyNoInteractions(marketService);
+    }
+
+    @Test
+    @DisplayName("/bots \u2014 qazilayotgan minerallar: nomi, seans jami, tezlik, +N, \u20A3/soat, olinmagani va seans vaqti")
+    void botsShowsMinedMinerals() throws Exception {
+        stubLinked("ru");
+        long at = NOW.minusSeconds(3).toEpochMilli();
+        BotTelemetryDto.Extraction ext = new BotTelemetryDto.Extraction(at - 378_000L, at, List.of(
+                new BotTelemetryDto.ExtractionItem("Chalcopyrite", 55.38, 411.6, null),
+                new BotTelemetryDto.ExtractionItem("WasteRock", 2.04, 47.5, null),
+                new BotTelemetryDto.ExtractionItem("Alumite", 7.41, 93.5, null),
+                new BotTelemetryDto.ExtractionItem("Molybdenite", 4.42, 55.9, null),
+                new BotTelemetryDto.ExtractionItem("Cobaltite", 1.02, 9.5, 0.3),
+                new BotTelemetryDto.ExtractionItem("Bismuth", 3.15, 0.0, null)));
+        UUID id = UUID.fromString("55555555-5555-4555-8555-555555555555");
+        when(botTracks.summary(user)).thenReturn(List.of(
+                new GameBotTrackService.BotSummary(id, "Bot 1", NOW.minusSeconds(1), 8212, 26132,
+                        new BotTelemetryDto(69.8, List.of(), 5000.0, 100.0, null, null, true, 2, "mining",
+                                at, ext))));
+        when(marketService.catalogByCode()).thenReturn(Map.of(
+                "chalcopyrite", CraftItem.builder().gameCode("Chalcopyrite").name("\u041C\u0435\u0434\u043D\u0430\u044F \u0440\u0443\u0434\u0430").build(),
+                "alumite", CraftItem.builder().gameCode("Alumite").name("\u0410\u043B\u0443\u043D\u0438\u0442").build()));
+        when(marketService.latestPrices()).thenReturn(List.of(
+                new MarketService.LatestHubPrice("dia", "\u0414\u0438\u0430", NOW, "Chalcopyrite", 12.0, 10.0, 1.0, 1.0),
+                new MarketService.LatestHubPrice("carpo", "\u041A\u0430\u0440\u043F\u043E", NOW, "Chalcopyrite", 12.0, 11.0, 1.0, 1.0),
+                new MarketService.LatestHubPrice("dia", "\u0414\u0438\u0430", NOW, "Alumite", null, null, 1.0, 1.0)));
+
+        commands.handleUpdate(update("/bots", "private"), NOW);
+
+        String reply = captureReply();
+        assertThat(reply)
+                .contains("<b>Bot 1</b> \u2014 \u26CF\uFE0F \u0414\u043E\u0431\u044B\u0447\u0430 \u00B7 06:18")
+                // bo'sh jins hozir qazilsa ham oxirida \u2014 "+N" ga tushadi
+                .contains("\u26CF <b>\u041C\u0435\u0434\u043D\u0430\u044F \u0440\u0443\u0434\u0430</b> 55,4 \u043A\u0433 (412/\u0447), \u0410\u043B\u0443\u043D\u0438\u0442 7,4 \u043A\u0433 (94/\u0447), Molybdenite 4,4 \u043A\u0433 (56/\u0447), "
+                        + "Cobaltite 1,0 \u043A\u0433 (9,5/\u0447) +2")
+                .contains("\u26A0\uFE0F \u043D\u0435 \u0441\u043E\u0431\u0440\u0430\u043D\u043E: Cobaltite 0,3")
+                .contains("\uD83D\uDCE6 \u0442\u0440\u044E\u043C 69,80 \u043A\u0433");
+        // 411,6 kg/soat \u00D7 eng yaxshi bid 11 \u20A3 (Alumite narxsiz, bo'sh jins narxsiz) \u2248 4 528 \u20A3/soat
+        assertThat(reply).containsPattern("\\+2 \u00B7 \u2248 4\\D528 \u20A3/\u0447");
     }
 
     @Test
