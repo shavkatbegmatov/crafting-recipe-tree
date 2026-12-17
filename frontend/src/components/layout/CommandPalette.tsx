@@ -34,6 +34,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
 import { useItems, useCategories } from '../../hooks/useItems'
+import { useItemLabels } from '../../hooks/useItemLabels'
 import { useLocalizedField } from '../../hooks/useLanguage'
 import { useMarketBases } from '../../hooks/useMarket'
 import { useContracts } from '../../hooks/useContracts'
@@ -117,6 +118,7 @@ export default function CommandPalette({ open, onOpenChange }: Props) {
 
   // Ma'lumotlar: item va kategoriyalar Sidebar keshidan, qolganlari faqat oyna ochilganda yuklanadi
   const { data: items } = useItems()
+  const { itemName } = useItemLabels()
   const { data: categories } = useCategories()
   const { data: bases } = useMarketBases(open)
   const { data: contracts } = useContracts(open)
@@ -498,7 +500,7 @@ export default function CommandPalette({ open, onOpenChange }: Props) {
         id: `sat:${s.id}`,
         group: 'satellites',
         title: satelliteName(s, lang),
-        subtitle: minerals.map(humanizeCode).slice(0, 5).join(', ') || undefined,
+        subtitle: minerals.map(itemName).slice(0, 5).join(', ') || undefined,
         badge: s.pvp ? 'PvP' : undefined,
         to: `/map?sat=${encodeURIComponent(s.id)}`,
         state: { mapFocus: satelliteBounds(s) },
@@ -508,8 +510,9 @@ export default function CommandPalette({ open, onOpenChange }: Props) {
           s.nameEn,
           ...s.minerals,
           ...s.rare,
-          ...s.minerals.map(humanizeCode),
-          ...s.rare.map(humanizeCode),
+          ...minerals.map(humanizeCode),
+          // sayt tilidagi nom bilan ham topilsin ("медная руда" → Гималия)
+          ...minerals.map(itemName),
           s.pvp ? 'pvp' : '',
           'спутник',
           'satellite',
@@ -548,7 +551,7 @@ export default function CommandPalette({ open, onOpenChange }: Props) {
     }
 
     return out
-  }, [open, t, isAdmin, isSuperAdmin, items, categories, bases, contracts, botsData, getField, lang, locale])
+  }, [open, t, isAdmin, isSuperAdmin, items, categories, bases, contracts, botsData, getField, itemName, lang, locale])
 
   const groups = useMemo(
     () => (open ? searchCommands(entries, query, recentIds) : []),

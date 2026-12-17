@@ -197,6 +197,13 @@ describe('CommandPalette', () => {
     await setInputValue(input, 'Zircon')
     expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain('Корда')
 
+    // mineral katalogdagi (sayt tilidagi) nomi bilan ham topiladi va izohda shu nom chiqadi
+    await setInputValue(input, 'Лёд')
+    const karpo = [...document.body.querySelectorAll('[role="dialog"] button')]
+      .find((b) => b.textContent?.includes('Карпо'))
+    expect(karpo?.textContent).toContain('Лёд')
+    expect(karpo?.textContent).not.toContain('Water')
+
     await setInputValue(input, 'Miner Alpha')
     expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain('Miner Alpha')
 
