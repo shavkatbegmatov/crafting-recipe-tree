@@ -942,6 +942,74 @@ def find_bot_inventories(frame: bytes, known_bot_ids: set[str] | frozenset[str] 
     return found
 
 
+# --- botning qazishi (SCBotExtractionInfo, 55) ------------------------------------------
+#
+# O'yindagi «Добыча [06:18]» paneli shu xabardan: qazish boshlangandan beri olingan minerallar.
+# Metadata'dagi maydonlar (o'yin 5.23.0): botId, gathered, missed, lastGather, elapsedSec.
+#   37 | uuid bot | gathered | missed | lastGather | f64 elapsedSec
+# gathered / missed / lastGather — InventoryValuesPartial.values bilan bir xil tur:
+#   u8 soni + har biri u8 item_id, f64 miqdor (1/100 kg yoki dona); soni 0 bo'lishi mumkin.
+# gathered — seans boshidan beri jami, lastGather — oxirgi qazish qadamida (o'yinda "[+0.12]"),
+# missed — olinmay qolgani (trum to'lgan va h.k.). Xabar har qadamda (~0,4 s) keladi, faqat o'z
+# botlari uchun, kamera ko'rmayotgan bot uchun ham (2026-12-12…15 yozuvlarida tasdiqlangan).
+# Ko'pincha freym ichida SCBotInventory (54) patch'idan keyin turadi.
+
+_MAX_EXTRACTION_SEC = 1e8
+
+
+def _extraction_values(r: _Reader) -> dict[str, float]:
+    n = r.u8()
+    if n > len(ITEMS):
+        raise ParseError('itemlar soni g\'alati')
+    items: dict[str, float] = {}
+    for _ in range(n):
+        iid = r.u8()
+        if iid >= len(ITEMS) or ITEMS[iid] in items:
+            raise ParseError('noma\'lum yoki takroriy item')
+        items[ITEMS[iid]] = game_amount(iid, _amount(r))
+    return items
+
+
+def parse_bot_extraction(b: bytes, start: int = 0) -> tuple[dict, int]:
+    """`b[start]` dagi SCBotExtractionInfo (55).
+
+    Qaytaradi: ({bot_id, gathered, missed, last: {ItemCode: kg yoki dona}, elapsed: s}, tugagan offset).
+    """
+    r = _Reader(b, start)
+    if r.u8() != TYPE_BOT_EXTRACTION:
+        raise ParseError('tur 55 emas')
+    if not _is_uuid4(b, r.p):
+        raise ParseError('bot id UUID v4 emas')
+    bot_id = r.uid()
+    gathered = _extraction_values(r)
+    missed = _extraction_values(r)
+    last = _extraction_values(r)
+    elapsed = r.f64()
+    if not 0.0 <= elapsed <= _MAX_EXTRACTION_SEC:
+        raise ParseError('qazish vaqti g\'alati')
+    return {'bot_id': bot_id, 'gathered': gathered, 'missed': missed, 'last': last,
+            'elapsed': round(elapsed, 1)}, r.p
+
+
+def find_bot_extractions(frame: bytes, known_bot_ids: set[str] | frozenset[str] = frozenset()) -> list[dict]:
+    """Freymdagi SCBotExtractionInfo (55): ma'lum botlar uchun yoki freym boshida turgani."""
+    found = []
+    marker = bytes([TYPE_BOT_EXTRACTION])
+    end = -1
+    i = frame.find(marker)
+    while i != -1:
+        if i >= end and _is_uuid4(frame, i + 1):
+            try:
+                ext, end_i = parse_bot_extraction(frame, i)
+            except (ParseError, IndexError, struct.error):
+                ext = None
+            if ext and (i == 0 or ext['bot_id'] in known_bot_ids):
+                found.append(ext)
+                end = end_i
+        i = frame.find(marker, i + 1)
+    return found
+
+
 def find_bot_names(frame: bytes, bot_ids) -> dict[str, str]:
     """Ma'lum botlar nomlari: `uuid | u8 uzunlik | nom`. Bir necha xil bo'lsa — eng ko'p uchragani."""
     out: dict[str, str] = {}

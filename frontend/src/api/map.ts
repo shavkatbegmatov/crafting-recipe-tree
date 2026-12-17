@@ -71,6 +71,24 @@ export interface BotCargoItem {
   amount: number
 }
 
+/** Qazish seansidagi mineral (o'yindagi «Добыча» paneli). */
+export interface BotExtractionItem {
+  code: string
+  /** Seans boshidan beri olingan, kg (dona itemda dona). */
+  amount: number
+  /** Hozirgi tezlik — so'nggi daqiqadagi o'sish, soatiga; 0 — seansda avvalroq olingan. */
+  rate: number
+  /** Olinmay qolgani yoki null. */
+  missed?: number | null
+}
+
+/** Joriy qazish seansi: vaqtlar — unix ms (recorder soati). */
+export interface BotExtraction {
+  startedAt: number
+  at: number
+  items: BotExtractionItem[]
+}
+
 export interface BotTelemetry {
   cargoKg?: number | null
   cargo?: BotCargoItem[] | null
@@ -82,6 +100,7 @@ export interface BotTelemetry {
   queueLen?: number | null
   status?: BotStatus | null
   activeAt?: number | null
+  extraction?: BotExtraction | null
 }
 
 export interface MapBot {

@@ -46,8 +46,11 @@ public class GameBotLiveService {
     static final Duration TRAIL_KEEP = Duration.ofMinutes(10);
     static final int MAX_TRAIL_POINTS = 2_000;
     static final long ACTIVITY_GRACE_MS = 15_000L;
+    /** Qazish qadami shundan beri kelmagan bo'lsa — seans tugagan (recorder 12 s da o'zi ham olib tashlaydi). */
+    public static final long EXTRACTION_STALE_MS = 30_000L;
     static final long WATCH_CHECK_INTERVAL_MS = 15_000L;
     private static final double MAX_TELEMETRY_VALUE = 1e12;
+    private static final double MAX_EXTRACTION_SEC = 1e8;
 
     private final JdbcTemplate jdbc;
     private final SimpMessagingTemplate messaging;
@@ -81,7 +84,7 @@ public class GameBotLiveService {
             if (b.t() > maxT) {
                 throw new IllegalArgumentException("Bot time is in the future");
             }
-            validateTelemetry(b);
+            validateTelemetry(b, maxT);
             if (b.points() != null) {
                 for (long[] p : b.points()) {
                     GameBotTrackService.validatePoint(p, minPointT, maxT);
@@ -258,7 +261,7 @@ public class GameBotLiveService {
         return true;
     }
 
-    private static void validateTelemetry(MapBotsLiveRequest.Bot b) {
+    private static void validateTelemetry(MapBotsLiveRequest.Bot b, long maxT) {
         validateNumber("cargoKg", b.cargoKg());
         validateNumber("energy", b.energy());
         validateNumber("hull", b.hull());
@@ -270,6 +273,24 @@ public class GameBotLiveService {
                 if (c.code().isBlank() || !Double.isFinite(c.amount()) || c.amount() < 0.0 || c.amount() > MAX_TELEMETRY_VALUE) {
                     throw new IllegalArgumentException("Invalid cargo item");
                 }
+            }
+        }
+        MapBotsLiveRequest.Extraction ext = b.extraction();
+        if (ext != null) {
+            if (ext.at() > maxT || ext.at() < MarketService.MIN_CAPTURED_AT.toEpochMilli()) {
+                throw new IllegalArgumentException("Invalid extraction time");
+            }
+            if (!Double.isFinite(ext.elapsed()) || ext.elapsed() < 0.0 || ext.elapsed() > MAX_EXTRACTION_SEC) {
+                throw new IllegalArgumentException("extraction.elapsed is out of range");
+            }
+            Set<String> codes = new HashSet<>();
+            for (MapBotsLiveRequest.ExtractionItem i : ext.items()) {
+                if (i.code().isBlank() || !codes.add(i.code().strip())) {
+                    throw new IllegalArgumentException("Invalid extraction item");
+                }
+                validateNumber("extraction.amount", i.amount());
+                validateNumber("extraction.rate", i.rate());
+                validateNumber("extraction.missed", i.missed());
             }
         }
     }
@@ -310,20 +331,47 @@ public class GameBotLiveService {
         Boolean hasProgram = b.hasProgram() != null ? b.hasProgram() : (prev != null ? prev.hasProgram() : null);
         Integer queueLen = b.queueLen() != null ? b.queueLen() : (prev != null ? prev.queueLen() : null);
 
+        // Qazish: yangisi kelsa — u; to'liq telemetriyada yo'q bo'lsa — recorder seansni tugatgan;
+        // faqat joy kelsa — oldingisi (eskirmagan bo'lsa).
+        BotTelemetryDto.Extraction extraction;
+        if (b.extraction() != null) {
+            extraction = toExtraction(b.extraction());
+        } else if (fullUpdate || prev == null) {
+            extraction = null;
+        } else {
+            extraction = prev.extraction();
+        }
+        if (extraction != null && (b.t() - extraction.at() > EXTRACTION_STALE_MS || baseId != null)) {
+            extraction = null;
+        }
+        boolean extracting = extraction != null && b.t() - extraction.at() <= ACTIVITY_GRACE_MS
+                && extraction.items().stream().anyMatch(i -> i.rate() > 0.0);
+        long minedAt = extracting ? Math.min(b.t(), extraction.at()) : Long.MIN_VALUE;
+
         BotActivity act = activities.compute(b.id(), (id, cur) -> {
-            if (cur == null || cur.lastSeenAt < minT) {
-                return BotActivity.start(b.t(), b.x(), b.y(), cargoKg);
+            BotActivity a = cur;
+            if (a == null || a.lastSeenAt < minT) {
+                a = BotActivity.start(b.t(), b.x(), b.y(), cargoKg);
+            } else {
+                a.update(b.t(), b.x(), b.y(), cargoKg);
             }
-            cur.update(b.t(), b.x(), b.y(), cargoKg);
-            return cur;
+            if (minedAt != Long.MIN_VALUE) {
+                a.lastMinedAt = Math.max(a.lastMinedAt, minedAt);
+                a.lastActiveAt = Math.max(a.lastActiveAt, minedAt);
+                a.extracting = true;
+            }
+            return a;
         });
 
         String status;
         if (baseId != null) {
             status = "docked";
+        } else if (extracting) {
+            status = "mining";
         } else if (Boolean.FALSE.equals(hasProgram) && Integer.valueOf(0).equals(queueLen)) {
             status = "idle";
-        } else if (act.lastMinedAt > act.firstSeenAt && b.t() - act.lastMinedAt <= ACTIVITY_GRACE_MS) {
+        } else if ((act.lastMinedAt > act.firstSeenAt || act.extracting)
+                && b.t() - act.lastMinedAt <= ACTIVITY_GRACE_MS) {
             status = "mining";
         } else if (act.lastMovedAt > act.firstSeenAt && b.t() - act.lastMovedAt <= ACTIVITY_GRACE_MS) {
             status = "moving";
@@ -333,7 +381,27 @@ public class GameBotLiveService {
             status = "moving";
         }
         return new BotTelemetryDto(cargoKg, cargo, energy, hull, baseId, baseName, hasProgram, queueLen, status,
-                act.lastActiveAt);
+                act.lastActiveAt, extraction);
+    }
+
+    /**
+     * Recorder holati → DTO: kodlar tozalanadi, avval hozir qazilayotganlar (tezlik bo'yicha), keyin
+     * seansda oldinroq olinganlar (miqdor bo'yicha) — recorder tartibiga tayanilmaydi.
+     */
+    static BotTelemetryDto.Extraction toExtraction(MapBotsLiveRequest.Extraction e) {
+        long startedAt = e.at() - Math.round(e.elapsed() * 1000.0);
+        List<BotTelemetryDto.ExtractionItem> items = e.items().stream()
+                .filter(i -> i.amount() > 0.0 || (i.missed() != null && i.missed() > 0.0))
+                .map(i -> new BotTelemetryDto.ExtractionItem(
+                        i.code().strip(),
+                        i.amount(),
+                        i.rate() != null ? i.rate() : 0.0,
+                        i.missed() != null && i.missed() > 0.0 ? i.missed() : null))
+                .sorted(Comparator.comparingDouble(BotTelemetryDto.ExtractionItem::rate).reversed()
+                        .thenComparing(Comparator.comparingDouble(BotTelemetryDto.ExtractionItem::amount).reversed())
+                        .thenComparing(BotTelemetryDto.ExtractionItem::code))
+                .toList();
+        return new BotTelemetryDto.Extraction(startedAt, e.at(), items);
     }
 
     private static boolean isUrgentChange(BotTelemetryDto prev, BotTelemetryDto cur) {
@@ -361,6 +429,8 @@ public class GameBotLiveService {
         int lastX;
         int lastY;
         double lastCargoKg;
+        /** Qazish {@code SCBotExtractionInfo} dan ma'lum (trum o'sishidan taxmin emas). */
+        boolean extracting;
 
         static BotActivity start(long t, int x, int y, Double cargoKg) {
             BotActivity a = new BotActivity();

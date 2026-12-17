@@ -14,6 +14,8 @@ import { useMapBots, useMapHistory, useMapOverview } from '../hooks/useMap'
 import { useMarketHubs } from '../hooks/useMarket'
 import { useNow } from '../hooks/useNow'
 import { useThrottledValue } from '../hooks/useThrottledValue'
+import BotMiningInfo from '../components/map/BotMiningInfo'
+import type { MiningItemLabel } from '../components/map/BotMiningInfo'
 import BotWatchSettings from '../components/map/BotWatchSettings'
 import DepositFinderPanel from '../components/map/DepositFinderPanel'
 import GameMapCanvas from '../components/map/GameMapCanvas'
@@ -29,6 +31,7 @@ import {
   BOT_PERIODS, DEFAULT_BOT_PERIOD, botCargoValue, botColor, botFocus, botIdleMinutes, botLabel,
   botPosition, formatBotCargo, formatCoord, isBotLive, parseBotPeriod, withLive,
 } from '../utils/mapBots'
+import { botMining } from '../utils/botMining'
 import type { DepositCluster } from '../utils/mapDeposits'
 import { toast } from '../utils/toast'
 import { mapClusters, parseView } from '../utils/mapView'
@@ -64,6 +67,7 @@ export default function MapPage() {
   const [hiddenBots, setHiddenBots] = useState<ReadonlySet<string>>(new Set())
   const [follow, setFollow] = useState<string | null>(null)
   const [expandedCargo, setExpandedCargo] = useState<string | null>(null)
+  const [expandedMining, setExpandedMining] = useState<string | null>(null)
   const [selectedDeposit, setSelectedDeposit] = useState<{ id: string; target: MapTarget } | null>(null)
 
   const mode: MapMode = params.get('mode') === 'explored' ? 'explored' : 'geology'
@@ -249,6 +253,15 @@ export default function MapPage() {
     }
     return m
   }, [items.data])
+
+  /** Mineral nomi sayt tilida va rasmi (katalogda bo'lmasa — o'yin kodidan). */
+  const itemLabel = useCallback((code: string): MiningItemLabel => {
+    const it = itemByCode.get(code.toLowerCase())
+    return {
+      name: it ? getField(it, 'name') || it.name : humanizeCode(code),
+      imageUrl: it?.imageUrl ?? null,
+    }
+  }, [itemByCode, getField])
 
   const bestBidByCode = useMemo(() => {
     const m = new Map<string, number>()
@@ -547,6 +560,7 @@ export default function MapPage() {
                 follow={time == null ? follow : null}
                 onFollowCancel={stopFollow}
                 target={time == null ? selectedDeposit?.target ?? null : null}
+                itemLabel={itemLabel}
               />
               <MapTimeline
                 index={index}
@@ -609,6 +623,7 @@ export default function MapPage() {
                         const cargoOpen = expandedCargo === b.id
                         const cargoItems = tel?.cargo?.filter((c) => c.amount > 0) ?? []
                         const cargoEst = tel?.cargo ? botCargoValue(tel.cargo, bestBidByCode) : null
+                        const mining = tel ? botMining(tel, b.lastSeenAt ? Date.parse(b.lastSeenAt) : null) : null
                         return (
                           <li key={b.id} className="space-y-0.5">
                             <div className="flex items-center gap-0.5">
@@ -695,8 +710,20 @@ export default function MapPage() {
                                 </button>
                               )}
                             </div>
-                            {tel && (tel.cargoKg != null || tel.energy === 0) && (
+                            {tel && (mining || tel.cargoKg != null || tel.energy === 0) && (
                               <div className="pl-6 pr-1 pb-0.5 space-y-1">
+                                {mining && (
+                                  <BotMiningInfo
+                                    mining={mining}
+                                    running={tel.status === 'mining'}
+                                    open={expandedMining === b.id}
+                                    onToggle={() => setExpandedMining(expandedMining === b.id ? null : b.id)}
+                                    itemLabel={itemLabel}
+                                    bestBidByCode={bestBidByCode}
+                                    locale={locale}
+                                  />
+                                )}
+                                {(tel.cargoKg != null || tel.energy === 0) && (
                                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-skin-muted">
                                   {tel.cargoKg != null && (
                                     cargoItems.length > 0 ? (
@@ -725,6 +752,7 @@ export default function MapPage() {
                                     </span>
                                   )}
                                 </div>
+                                )}
                                 {cargoOpen && cargoItems.length > 0 && (
                                   <ul className="pl-3 border-l border-dark-border space-y-0.5 text-[10px] text-skin-muted">
                                     {cargoItems.slice(0, 8).map((c) => {

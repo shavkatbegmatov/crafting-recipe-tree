@@ -96,14 +96,14 @@ public final class TelegramTexts {
                     Map.entry("notLinked", "Этот чат не подключён к аккаунту. Нажмите «Подключить Telegram» на сайте ERZ Online."),
                     Map.entry("alreadyLinked", "Telegram уже подключён к аккаунту <b>{user}</b>. Отключить — /stop."),
                     Map.entry("help", "<b>Команды ERZ Online:</b>\n"
-                            + "/bots — статус ваших ботов (zZz, трюм, энергия)\n"
+                            + "/bots — статус ваших ботов (добыча, zZz, трюм, энергия)\n"
                             + "/orders — ваши ордера на хабах\n"
                             + "/price &lt;название&gt; — цены предмета по хабам\n"
                             + "/routes — топ маршрутов (≤6 ч; <code>/routes all</code> — все)\n"
                             + "/contracts — активные контракты и сроки\n"
                             + "/help — список команд\n"
                             + "/stop — отключить уведомления"),
-                    Map.entry("cmdBots", "Статус ботов (zZz, трюм, энергия)"),
+                    Map.entry("cmdBots", "Статус ботов (добыча, zZz, трюм, энергия)"),
                     Map.entry("cmdOrders", "Мои ордера по хабам"),
                     Map.entry("cmdPrice", "Цены предмета: /price <название>"),
                     Map.entry("cmdRoutes", "Топ выгодных маршрутов"),
@@ -120,6 +120,10 @@ public final class TelegramTexts {
                     Map.entry("botIdleMin", "Простой zZz ({min} мин)"),
                     Map.entry("botOffline", "Нет связи"),
                     Map.entry("botCargo", "трюм {kg} кг"),
+                    Map.entry("minedItem", "{item} {kg} кг ({rate}/ч)"),
+                    Map.entry("minedItemTotal", "{item} {kg} кг"),
+                    Map.entry("minedValue", "≈ {value} ₣/ч"),
+                    Map.entry("minedMissed", "⚠️ не собрано: {items}"),
                     Map.entry("ordersTitle", "📋 <b>Мои ордера</b> ({nick})"),
                     Map.entry("ordersNoNick", "Ник в игре не указан. Задайте его в разделе «Мои ордера» на сайте."),
                     Map.entry("ordersEmpty", "Активных ордеров для <b>{nick}</b> сейчас не найдено."),
@@ -212,14 +216,14 @@ public final class TelegramTexts {
                     Map.entry("notLinked", "Bu chat akkauntga ulanmagan. ERZ Online saytida «Telegram'ni ulash» tugmasini bosing."),
                     Map.entry("alreadyLinked", "Telegram allaqachon <b>{user}</b> akkauntiga ulangan. Uzish — /stop."),
                     Map.entry("help", "<b>ERZ Online buyruqlari:</b>\n"
-                            + "/bots — botlaringiz holati (zZz, trum, energiya)\n"
+                            + "/bots — botlaringiz holati (qazish, zZz, trum, energiya)\n"
                             + "/orders — hablardagi orderlaringiz\n"
                             + "/price &lt;nomi&gt; — predmet narxlari\n"
                             + "/routes — eng foydali yo'llar (≤6 s; <code>/routes all</code> — hammasi)\n"
                             + "/contracts — faol kontraktlar va muddatlar\n"
                             + "/help — buyruqlar ro'yxati\n"
                             + "/stop — bildirishnomalarni o'chirish"),
-                    Map.entry("cmdBots", "Botlar holati (zZz, trum, energiya)"),
+                    Map.entry("cmdBots", "Botlar holati (qazish, zZz, trum, energiya)"),
                     Map.entry("cmdOrders", "Hablardagi orderlarim"),
                     Map.entry("cmdPrice", "Predmet narxlari: /price <nomi>"),
                     Map.entry("cmdRoutes", "Eng foydali savdo yo'llari"),
@@ -236,6 +240,10 @@ public final class TelegramTexts {
                     Map.entry("botIdleMin", "To'xtagan zZz ({min} daq)"),
                     Map.entry("botOffline", "Aloqa yo'q"),
                     Map.entry("botCargo", "trum {kg} kg"),
+                    Map.entry("minedItem", "{item} {kg} kg ({rate}/soat)"),
+                    Map.entry("minedItemTotal", "{item} {kg} kg"),
+                    Map.entry("minedValue", "≈ {value} ₣/soat"),
+                    Map.entry("minedMissed", "⚠️ olinmay qoldi: {items}"),
                     Map.entry("ordersTitle", "📋 <b>Orderlarim</b> ({nick})"),
                     Map.entry("ordersNoNick", "O'yindagi nik ko'rsatilmagan. Uni saytdagi «Orderlarim» bo'limida kiriting."),
                     Map.entry("ordersEmpty", "<b>{nick}</b> uchun faol orderlar topilmadi."),
@@ -328,14 +336,14 @@ public final class TelegramTexts {
                     Map.entry("notLinked", "Бу чат аккаунтга уланмаган. ERZ Online сайтида «Telegram'ни улаш» тугмасини босинг."),
                     Map.entry("alreadyLinked", "Telegram аллақачон <b>{user}</b> аккаунтига уланган. Узиш — /stop."),
                     Map.entry("help", "<b>ERZ Online буйруқлари:</b>\n"
-                            + "/bots — ботларингиз ҳолати (zZz, трюм, энергия)\n"
+                            + "/bots — ботларингиз ҳолати (қазиш, zZz, трюм, энергия)\n"
                             + "/orders — ҳаблардаги ордерларингиз\n"
                             + "/price &lt;номи&gt; — предмет нархлари\n"
                             + "/routes — энг фойдали йўллар (≤6 с; <code>/routes all</code> — ҳаммаси)\n"
                             + "/contracts — фаол контрактлар ва муддатлар\n"
                             + "/help — буйруқлар рўйхати\n"
                             + "/stop — билдиришномаларни ўчириш"),
-                    Map.entry("cmdBots", "Ботлар ҳолати (zZz, трюм, энергия)"),
+                    Map.entry("cmdBots", "Ботлар ҳолати (қазиш, zZz, трюм, энергия)"),
                     Map.entry("cmdOrders", "Ҳаблардаги ордерларим"),
                     Map.entry("cmdPrice", "Предмет нархлари: /price <номи>"),
                     Map.entry("cmdRoutes", "Энг фойдали савдо йўллари"),
@@ -352,6 +360,10 @@ public final class TelegramTexts {
                     Map.entry("botIdleMin", "Тўхтаган zZz ({min} дақ)"),
                     Map.entry("botOffline", "Алоқа йўқ"),
                     Map.entry("botCargo", "трюм {kg} кг"),
+                    Map.entry("minedItem", "{item} {kg} кг ({rate}/соат)"),
+                    Map.entry("minedItemTotal", "{item} {kg} кг"),
+                    Map.entry("minedValue", "≈ {value} ₣/соат"),
+                    Map.entry("minedMissed", "⚠️ олинмай қолди: {items}"),
                     Map.entry("ordersTitle", "📋 <b>Ордерларим</b> ({nick})"),
                     Map.entry("ordersNoNick", "Ўйиндаги ник кўрсатилмаган. Уни сайтдаги «Ордерларим» бўлимида киритинг."),
                     Map.entry("ordersEmpty", "<b>{nick}</b> учун фаол ордерлар топилмади."),
@@ -444,14 +456,14 @@ public final class TelegramTexts {
                     Map.entry("notLinked", "This chat is not connected to any account. Press “Connect Telegram” on the ERZ Online site."),
                     Map.entry("alreadyLinked", "Telegram is already connected to account <b>{user}</b>. To disconnect — /stop."),
                     Map.entry("help", "<b>ERZ Online commands:</b>\n"
-                            + "/bots — your bots status (zZz, cargo, energy)\n"
+                            + "/bots — your bots status (mining, zZz, cargo, energy)\n"
                             + "/orders — your orders across hubs\n"
                             + "/price &lt;item&gt; — item prices across hubs\n"
                             + "/routes — top routes (≤6h; <code>/routes all</code> — all hubs)\n"
                             + "/contracts — active contracts and deadlines\n"
                             + "/help — command list\n"
                             + "/stop — turn off notifications"),
-                    Map.entry("cmdBots", "Bots status (zZz, cargo, energy)"),
+                    Map.entry("cmdBots", "Bots status (mining, zZz, cargo, energy)"),
                     Map.entry("cmdOrders", "My orders across hubs"),
                     Map.entry("cmdPrice", "Item prices: /price <name>"),
                     Map.entry("cmdRoutes", "Top profitable routes"),
@@ -468,6 +480,10 @@ public final class TelegramTexts {
                     Map.entry("botIdleMin", "Idle zZz ({min} min)"),
                     Map.entry("botOffline", "Offline"),
                     Map.entry("botCargo", "cargo {kg} kg"),
+                    Map.entry("minedItem", "{item} {kg} kg ({rate}/h)"),
+                    Map.entry("minedItemTotal", "{item} {kg} kg"),
+                    Map.entry("minedValue", "≈ {value} ₣/h"),
+                    Map.entry("minedMissed", "⚠️ not collected: {items}"),
                     Map.entry("ordersTitle", "📋 <b>My orders</b> ({nick})"),
                     Map.entry("ordersNoNick", "In-game nick is not set. Enter it in “My orders” on the site."),
                     Map.entry("ordersEmpty", "No active orders found for <b>{nick}</b>."),

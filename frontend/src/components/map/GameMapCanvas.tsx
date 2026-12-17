@@ -9,6 +9,7 @@ import {
   BACKGROUND, CHUNK, cellKey, codesMask, isExplored, knownCell, overviewColor, paintChunk, rgbCss,
 } from '../../utils/mapCells'
 import type { MapMode } from '../../utils/mapCells'
+import { botMining, formatMiningDuration, formatMiningRate, miningElapsed } from '../../utils/botMining'
 import { detectPatchFormation, rockDepositInfo } from '../../utils/mapDepositInfo'
 import {
   botHeading, botIdleMinutes, buildAnimPath, formatBotCargo, formatCoord, isBotLive, polylineAt, trackAlpha,
@@ -65,6 +66,8 @@ interface Props {
   onFollowCancel?: () => void
   /** Tanlangan boy kon nishoni (xochcha va botdan punktir chiziq). */
   target?: MapTarget | null
+  /** Mineral nomi sayt tilida (bot qazayotganini ko'rsatish uchun); berilmasa — o'yin kodidan. */
+  itemLabel?: (code: string) => { name: string }
 }
 
 export interface MapTarget {
@@ -161,7 +164,7 @@ function pill(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h:
 export default function GameMapCanvas({
   overview, mode, highlight, initialView, home, focus, onViewChange, bots = NO_BOTS, trackFrom = 0,
   areaLabels = NO_LABELS, tileAt, trackTo, historyBadge, statusBadge, follow = null, onFollowCancel,
-  target = null,
+  target = null, itemLabel,
 }: Props) {
   const { t, i18n } = useTranslation()
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -650,12 +653,24 @@ export default function GameMapCanvas({
     if (tel?.status === 'docked') titleParts.push(tel.baseName || t('map.botStatus.docked'))
     else if (tel?.status === 'idle') titleParts.push(idleMin != null && idleMin > 0 ? t('map.botStatus.idleMin', { min: idleMin }) : t('map.botStatus.idleShort'))
     else if (tel?.status === 'mining') titleParts.push(t('map.botStatus.mining'))
+    const mining = tel ? botMining(tel, nearBot.lastSeenAt ? Date.parse(nearBot.lastSeenAt) : null) : null
+    if (mining && tel?.status === 'mining') {
+      titleParts.push(formatMiningDuration(miningElapsed(mining, wall, true)))
+    }
     const subParts: string[] = []
     if (tel?.cargoKg != null) subParts.push(`${t('map.botStatus.cargo')}: ${formatBotCargo(tel.cargoKg, locale)} ${t('map.botStatus.kg')}`)
     if (tel?.energy != null && tel.energy <= 0) subParts.push(t('map.botStatus.noEnergy'))
     if (nearBot.lastSeenAt) subParts.push(t('map.botLastSeen', { time: relativeTime(nearBot.lastSeenAt, locale) }))
+    const minedNow = mining?.active.slice(0, 4).map((i) => {
+      const name = itemLabel ? itemLabel(i.code).name : humanizeCode(i.code)
+      return `${name} ${t('map.botMining.perHour', { value: formatMiningRate(i.rate, locale) })}`
+    }) ?? []
+    const minedMore = mining ? mining.active.length - minedNow.length : 0
     info = {
       title: titleParts.join(' · '),
+      ores: minedNow.length > 0
+        ? t('map.botMining.oresLine', { ores: minedNow.join(', ') + (minedMore > 0 ? ` +${minedMore}` : '') })
+        : null,
       sub: subParts.length > 0 ? subParts.join(' · ') : null,
     }
   } else if (hover) {

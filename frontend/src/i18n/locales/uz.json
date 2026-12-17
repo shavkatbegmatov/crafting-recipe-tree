@@ -1255,6 +1255,22 @@
       "kg": "kg",
       "noEnergy": "Energiya tugagan"
     },
+    "botMining": {
+      "toggle": "Qazish: bot nimani va qancha qazayapti",
+      "session": "Qazish seansi: {{time}}",
+      "colItem": "Mineral",
+      "colTotal": "kg",
+      "colTotalHint": "Seansda qazilgan, kg",
+      "colRate": "kg/soat",
+      "rateHint": "Tezlik: so'nggi daqiqadagi o'sish, kg/soat",
+      "perHour": "{{value}}/soat",
+      "earlier": "Seansda avvalroq",
+      "valuePerHour": "≈ {{value}} ₣/soat",
+      "valueHint": "Hablardagi eng yaxshi xarid narxi (bid) bo'yicha taxmin",
+      "missed": "Olinmay qoldi",
+      "missedHint": "Bot seansda yig'a olmagan miqdor (o'yin ma'lumoti)",
+      "oresLine": "Qazimoqda: {{ores}}"
+    },
     "deposits": {
       "title": "Eng yaqin boy konlar",
       "subtitle": "Geologiya ma'lumotlari bo'yicha tanlangan jinsning qazilmagan konlarini topadi, botdan masofa va yo'nalishini ko'rsatadi",

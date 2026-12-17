@@ -2,7 +2,7 @@
 
 Bu fayl loyihani boshqa kompyuterdan (masalan, ishxonadan) yoki boshqa agent bilan davom ettirish
 uchun yozilgan. Avval shuni o'qing, keyin [README.md](README.md) va `docs/` ni.
-Oxirgi yangilanish: **2026-12-14**.
+Oxirgi yangilanish: **2026-12-17**.
 
 ## Muloqot va uslub
 
@@ -178,6 +178,7 @@ Oddiy kod o'zgarishlari (PR → CI → merge → avtomatik deploy) SSH'siz ham t
 | #131 | "Рейс"da soatiga foyda (`utils/flightTimes.ts`, `FlightTimesEditor`): hablar juftlari orasidagi parvoz vaqti va habda to'xtash (daqiqa) foydalanuvchi tomonidan kiritiladi — bazalarning xaritadagi joyi saytda yo'q. Brauzerda saqlanadi (`trade.flightMinutes`, `trade.stopMinutes`), ikki tomonga bir xil. Reys yonida "≈ … ₣/ч" (borib-qaytishda ikki parvoz + ikki to'xtash); «За час» (`cargo.rankPerHour`) bilan eng yaxshi reys soatiga foyda bo'yicha tanlanadi, vaqti noma'lumlari oxirida |
 | #132 | «Мои ордера» (`/trade?mode=orders`, `utils/myOrders.ts`, `OrderWatch`): o'yindagi nik bo'yicha barcha hablardagi orderlaringiz — eng yaxshi narxingiz, boshqalarning eng yaxshisi (NPC ham), oldingizdagi hajm va holat (o'zib ketilgan / teng / eng yaxshi). Nik va bildirishnoma backend'da (`/api/order-watch`, migratsiya `V43__order_watch.sql`). Snapshot kelganda `OrderWatchService` shu habdagi orderlarni tekshiradi (`OrderStanding` — frontend bilan bir xil): kimdir arzonroq sotsa yoki qimmatroq olsa — `ORDER_UNDERCUT` saytga va Telegram'ga (raqib nikisiz). Har order haqida bir marta (`order_watch_hits`): narxingizni o'zgartirsangiz yoki yana eng yaxshi bo'lsa — qaytadan |
 | #133 | Telegram'ga qaysi bildirishnomalar ketishini tanlash: profil menyusida «Что присылать» (`TelegramTypes`, 5 guruh — admin arizalarining uch turi bitta belgida), belgi bosilishi bilan saqlanadi. Backend: `PUT /api/telegram/muted`, `GET /api/telegram` da `mutedTypes`, migratsiya `V44__telegram_muted_types.sql`; `TelegramService.onNotification` o'chirilgan turni yubormaydi. Tanlov Telegram uzilsa ham saqlanadi. Narx, yo'l va order panellarida tur o'chirilgan bo'lsa "Telegram подключён" yonida ogohlantirish (`TelegramConnect type=...`) |
+| #151 | Botlar qazayotgan minerallar (o'yindagi «Добыча»): recorder `SCBotExtractionInfo` (tur 55, ~0,4 s, `bot_mining.py` — seans jami, yig'ilmay qolgani, 60 s dagi tezlik) → jonli holatda `extraction` → `GameBotLiveService` (30 s dan eskisi tashlanadi, holat «Добыча» shundan). Xaritada `BotMiningInfo` (minerallar, seans taymeri, jadval kg / kg/soat / ≈ ₣/soat) va kursor bilan; Telegram `/bots` da ham. Migratsiyasiz |
 
 Ochiq g'oyalar (foydalanuvchi hali so'ramagan):
 

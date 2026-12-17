@@ -16,8 +16,22 @@ public record MapBotsLiveRequest(@NotNull @Size(min = 1, max = 50) List<@Valid @
 
     public static final int MAX_BOT_POINTS = 500;
     public static final int MAX_CARGO_ITEMS = 64;
+    public static final int MAX_EXTRACTION_ITEMS = 64;
 
     public record CargoItem(@NotNull @Size(min = 1, max = 64) String code, @NotNull Double amount) {
+    }
+
+    /** Qazish seansidagi mineral: seans jami, hozirgi tezlik (soatiga) va olinmay qolgani. */
+    public record ExtractionItem(@NotNull @Size(min = 1, max = 64) String code, @NotNull Double amount,
+                                 Double rate, Double missed) {
+    }
+
+    /**
+     * Joriy qazish seansi ({@code SCBotExtractionInfo}): {@code at} — oxirgi qazish qadami (unix ms),
+     * {@code elapsed} — seans davomiyligi (s). Qazimayotgan botda bu maydon yuborilmaydi.
+     */
+    public record Extraction(@NotNull Long at, @NotNull Double elapsed,
+                             @NotNull @Size(max = MAX_EXTRACTION_ITEMS) List<@Valid @NotNull ExtractionItem> items) {
     }
 
     public record Bot(
@@ -34,14 +48,22 @@ public record MapBotsLiveRequest(@NotNull @Size(min = 1, max = 50) List<@Valid @
             @Size(max = 64) String baseId,
             @Size(max = 128) String baseName,
             Boolean hasProgram,
-            Integer queueLen) {
+            Integer queueLen,
+            @Valid Extraction extraction) {
 
         public Bot(UUID id, String name, Long t, Integer x, Integer y) {
-            this(id, name, t, x, y, null, null, null, null, null, null, null, null, null);
+            this(id, name, t, x, y, null, null, null, null, null, null, null, null, null, null);
         }
 
         public Bot(UUID id, String name, Long t, Integer x, Integer y, List<long[]> points) {
-            this(id, name, t, x, y, points, null, null, null, null, null, null, null, null);
+            this(id, name, t, x, y, points, null, null, null, null, null, null, null, null, null);
+        }
+
+        public Bot(UUID id, String name, Long t, Integer x, Integer y, List<long[]> points, Double cargoKg,
+                   List<CargoItem> cargo, Double energy, Double hull, String baseId, String baseName,
+                   Boolean hasProgram, Integer queueLen) {
+            this(id, name, t, x, y, points, cargoKg, cargo, energy, hull, baseId, baseName, hasProgram, queueLen,
+                    null);
         }
     }
 }

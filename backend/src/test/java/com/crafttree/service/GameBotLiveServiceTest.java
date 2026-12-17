@@ -207,4 +207,78 @@ class GameBotLiveServiceTest {
 
         verify(botWatchService, atLeastOnce()).checkLive(eq(owner), anyList(), any());
     }
+
+    private Bot mining(long t, MapBotsLiveRequest.Extraction ext) {
+        return new Bot(botId, "Bot 2", t, 100, 100, null, 70.0, null, 5000.0, 319.0, null, null, true, 2, ext);
+    }
+
+    private static MapBotsLiveRequest.Extraction ext(long at, double elapsed, MapBotsLiveRequest.ExtractionItem... items) {
+        return new MapBotsLiveRequest.Extraction(at, elapsed, List.of(items));
+    }
+
+    private static MapBotsLiveRequest.ExtractionItem item(String code, double amount, double rate) {
+        return new MapBotsLiveRequest.ExtractionItem(code, amount, rate, null);
+    }
+
+    @Test
+    @DisplayName("qazish: seans saqlanadi, birinchi xabardanoq 'mining', tartib tezlik bo'yicha, joy kelsa ham saqlanadi")
+    void extractionIsKeptAndDrivesStatus() {
+        ownedBy(1L);
+
+        service.ingest(owner, req(mining(now - 10_000, ext(now - 10_000, 378.0,
+                item("Bismuth", 5.82, 31.9),
+                item(" Chalcopyrite ", 60.42, 469.7),
+                item("MeteoricIron", 2.0, 0.0),
+                new MapBotsLiveRequest.ExtractionItem("Beryl", 0.0, 0.0, 0.4)))));
+        BotTelemetryDto tel = service.latest(1L).get(botId).telemetry();
+        assertThat(tel.status()).isEqualTo("mining");
+        assertThat(tel.extraction().startedAt()).isEqualTo(now - 10_000 - 378_000);
+        assertThat(tel.extraction().items()).extracting(BotTelemetryDto.ExtractionItem::code)
+                .containsExactly("Chalcopyrite", "Bismuth", "MeteoricIron", "Beryl");
+        assertThat(tel.extraction().items().get(3).missed()).isEqualTo(0.4);
+
+        // faqat joy keldi (telemetriyasiz) — seans saqlanadi
+        service.ingest(owner, req(new Bot(botId, null, now - 5000, 101, 100)));
+        assertThat(service.latest(1L).get(botId).telemetry().extraction()).isNotNull();
+
+        // to'liq telemetriya qazishsiz — recorder seansni tugatgan
+        service.ingest(owner, req(mining(now, null)));
+        BotTelemetryDto after = service.latest(1L).get(botId).telemetry();
+        assertThat(after.extraction()).isNull();
+    }
+
+    @Test
+    @DisplayName("qazish: eskirgan seans (30 s dan ko'p) va bazadagi bot uchun olib tashlanadi")
+    void staleOrDockedExtractionIsDropped() {
+        ownedBy(1L);
+
+        service.ingest(owner, req(mining(now - 60_000, ext(now - 60_000, 100.0, item("Quartz", 5.0, 50.0)))));
+        service.ingest(owner, req(new Bot(botId, null, now, 101, 100)));
+        assertThat(service.latest(1L).get(botId).telemetry().extraction()).isNull();
+
+        service.ingest(owner, req(new Bot(botId, "Bot 2", now, 100, 100, null, 0.0, null, 5000.0, 319.0,
+                "hub-1", "Carpo", false, 0, ext(now, 10.0, item("Quartz", 5.0, 50.0)))));
+        BotTelemetryDto docked = service.latest(1L).get(botId).telemetry();
+        assertThat(docked.status()).isEqualTo("docked");
+        assertThat(docked.extraction()).isNull();
+    }
+
+    @Test
+    @DisplayName("qazish: noto'g'ri qiymatlar rad etiladi")
+    void rejectsInvalidExtraction() {
+        assertThatThrownBy(() -> service.ingest(owner, req(mining(now, ext(now, -1.0, item("Quartz", 1.0, 1.0))))))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.ingest(owner, req(mining(now, ext(now, 5.0, item("Quartz", Double.NaN, 1.0))))))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.ingest(owner, req(mining(now, ext(now, 5.0,
+                item("Quartz", 1.0, 1.0), item("Quartz", 2.0, 1.0))))))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.ingest(owner, req(mining(now, ext(now + 3_600_000L, 5.0, item("Quartz", 1.0, 1.0))))))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        Validator v = Validation.buildDefaultValidatorFactory().getValidator();
+        assertThat(v.validate(req(mining(now, new MapBotsLiveRequest.Extraction(now, 5.0, null))))).isNotEmpty();
+        assertThat(v.validate(req(mining(now, ext(now, 5.0, new MapBotsLiveRequest.ExtractionItem("", 1.0, 1.0, null))))))
+                .isNotEmpty();
+    }
 }
