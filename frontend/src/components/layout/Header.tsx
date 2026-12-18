@@ -5,7 +5,7 @@ import {
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../contexts/AuthContext'
-import { LANGUAGES } from '../../i18n'
+import { LANGUAGES, switchLanguage } from '../../i18n'
 import UserDropdown from './UserDropdown'
 import NotificationBell from './NotificationBell'
 import GameVersionSelector from './GameVersionSelector'
@@ -182,7 +182,7 @@ export default function Header({ onToggleSidebar, onOpenSearch }: Props) {
           {LANGUAGES.map((lang) => (
             <button
               key={lang.code}
-              onClick={() => i18n.changeLanguage(lang.code)}
+              onClick={() => void switchLanguage(lang.code)}
               className={`text-xs px-2 py-1 rounded transition-colors ${
                 i18n.language === lang.code
                   ? 'bg-dark-gold/20 text-dark-gold border border-dark-gold/40'

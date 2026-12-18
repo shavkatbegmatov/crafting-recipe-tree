@@ -67,6 +67,12 @@ bo'yicha), narx bildirishnomalari, xarita, chat va boshqalar.
 - O'yin versiyasi **5.9.0** bazada ataylab saqlangan (5.23.0 bilan bir xil) — o'chirmang.
 - Fayl oxirlari: ko'p fayllar CRLF. `.sh` va `.cron` doim LF (`.gitattributes`).
   Tahrirda mavjud oxirni saqlang.
+- Frontend bundle bo'laklarga bo'lingan — asosiy chunk'ni qayta og'irlashtirmang:
+  - sahifalar `App.tsx` da `lazy()`; yangi sahifa ham shunday qo'shiladi;
+  - brauzer faqat tanlangan tilni yuklaydi, zaxira til yo'q — yangi tarjima kaliti **4 ta tilda
+    ham** bo'lishi shart (`src/i18n/locales.test.ts` tekshiradi);
+  - animatsiyada `motion.div` emas, `m.div` (`LazyMotion`, `utils/motionFeatures.ts`);
+  - `vite.config.ts` dagi `manualChunks` ga faqat ilova ochilishida baribir kerak kutubxonalar.
 
 ## Lokal ishga tushirish
 
@@ -185,7 +191,8 @@ Oddiy kod o'zgarishlari (PR → CI → merge → avtomatik deploy) SSH'siz ham t
 | #133 | Telegram'ga qaysi bildirishnomalar ketishini tanlash: profil menyusida «Что присылать» (`TelegramTypes`, 5 guruh — admin arizalarining uch turi bitta belgida), belgi bosilishi bilan saqlanadi. Backend: `PUT /api/telegram/muted`, `GET /api/telegram` da `mutedTypes`, migratsiya `V44__telegram_muted_types.sql`; `TelegramService.onNotification` o'chirilgan turni yubormaydi. Tanlov Telegram uzilsa ham saqlanadi. Narx, yo'l va order panellarida tur o'chirilgan bo'lsa "Telegram подключён" yonida ogohlantirish (`TelegramConnect type=...`) |
 | #151 | Botlar qazayotgan minerallar (o'yindagi «Добыча»): recorder `SCBotExtractionInfo` (tur 55, ~0,4 s, `bot_mining.py` — seans jami, yig'ilmay qolgani, 60 s dagi tezlik) → jonli holatda `extraction` → `GameBotLiveService` (30 s dan eskisi tashlanadi, holat «Добыча» shundan). Xaritada `BotMiningInfo` (minerallar, seans taymeri, jadval kg / kg/soat / ≈ ₣/soat) va kursor bilan; Telegram `/bots` da ham. Migratsiyasiz |
 | #152 | Minerallar xaritada katalogdagi nom bilan: sputniklar ro'yxati, kon yozuvi, «Ближайшие богатые жилы» va Ctrl+K endi `useItemLabels` (o'yin kodi → sayt tilidagi nom, rasm) orqali. Prod katalogidagi barcha 104 ta itemga o'yindagi ruscha nom (`name`) admin tahriri bilan qo'yilgan: 40 ta xom ashyo/material va 64 ta modul/blok. Manba — IL2CPP metadata'dagi skloneniya jadvallari; bir nechtasi o'yindagi oddiy matndan («Карго», «Криокарго», «Лазерное карго») yoki tavsifdan (Drill2 → «Улучшенный бур»). `nameEn` inglizcha qoladi. O'zbekcha nom ham 104 tasiga qo'yilgan (`nameUz` lotin, `nameUzCyr` kirill): element va mineral nomlari transliteratsiya (Platina, Kvars), umumiy so'zlar tarjima (Suv, Tuz, Olmos, Mis rudasi), kirillda o'zlashma so'zlar ruscha yozilishida (Кварц, Циркон). Yangi itemda `nameUz`/`nameUzCyr` bo'sh qolsa, o'zbekcha interfeys ruscha nomni ko'rsatadi |
+| #156 | Code splitting: entry chunk gzip 303 → 48 KB, birinchi render uchun JS 303 → 177 KB. Faqat tanlangan til yuklanadi (i18next backend, `switchLanguage`), framer-motion `LazyMotion` + `m`, chat paneli, Ctrl+K (`LazyCommandPalette`) va STOMP kerak bo'lganda, `manualChunks`: `react` va `vendor`. Layout'da sahifa uchun `Suspense` + `ErrorBoundary inline` — chunk yiqilsa header va menyu qoladi |
 
 Ochiq g'oyalar (foydalanuvchi hali so'ramagan):
 
-- Asosiy JS bundle hajmini kichraytirish (code splitting).
+- Hozircha yo'q.

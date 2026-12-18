@@ -1,9 +1,10 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import Header from './Header'
 import Sidebar from './Sidebar'
-import CommandPalette from './CommandPalette'
+import LazyCommandPalette from './LazyCommandPalette'
 import ChatButton from '../chat/ChatButton'
+import ErrorBoundary from '../ErrorBoundary'
 import { useAuth } from '../../contexts/AuthContext'
 import Spinner from '../ui/Spinner'
 import WelcomePage from '../../pages/WelcomePage'
@@ -40,11 +41,16 @@ export default function Layout() {
                 chatOpen ? 'lg:mr-96' : ''
               }`}
             >
-              <Outlet />
+              {/* Sahifa chunk'i yuklanayotganda yoki yiqilsa — faqat shu qism o'zgaradi, header va menyu qoladi */}
+              <ErrorBoundary inline resetKey={location.pathname}>
+                <Suspense fallback={<div className="flex justify-center py-20"><Spinner /></div>}>
+                  <Outlet />
+                </Suspense>
+              </ErrorBoundary>
             </main>
           </div>
           <ChatButton open={chatOpen} onOpen={() => setChatOpen(true)} onClose={() => setChatOpen(false)} />
-          <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+          <LazyCommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
         </>
       ) : (
         <main className="flex-1 overflow-y-auto xl:overflow-hidden">

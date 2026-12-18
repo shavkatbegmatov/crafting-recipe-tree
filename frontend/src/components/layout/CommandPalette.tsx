@@ -52,6 +52,7 @@ import {
   type CommandEntry,
   type CommandGroup,
 } from '../../utils/commandSearch'
+import { isCommandPaletteShortcut } from '../../utils/commandShortcut'
 
 interface Props {
   open: boolean
@@ -127,7 +128,7 @@ export default function CommandPalette({ open, onOpenChange }: Props) {
   // Ctrl+K / ⌘K (kirillcha Ctrl+Л ham `KeyK` orqali ishlaydi)
   useEffect(() => {
     function handleGlobalKey(e: KeyboardEvent) {
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.code === 'KeyK' || e.key.toLowerCase() === 'k')) {
+      if (isCommandPaletteShortcut(e)) {
         e.preventDefault()
         onOpenChange(!open)
       }

@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { motion } from 'framer-motion'
+import { m } from 'framer-motion'
 import {
   ChevronDown,
   Copy,
@@ -238,7 +238,7 @@ export default function UserDropdown() {
           Ochilish animatsiyali, YOPILISH esa darhol: `exit` + AnimatePresence bo'lsa,
           animatsiya to'xtaganda panel DOM'da qolib ketardi (backdrop bilan bir xil sabab). */}
       {open && (
-          <motion.div
+          <m.div
             key="user-dropdown-panel"
             initial={{ opacity: 0, y: -4, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -595,7 +595,7 @@ export default function UserDropdown() {
                 {t('auth.logout')}
               </button>
             </div>
-          </motion.div>
+          </m.div>
         )}
     </div>
 
