@@ -24,7 +24,7 @@ export default function ChainCraftableSection({ items, colorOf, heading: Heading
         </Heading>
         <p className="text-[11px] text-skin-dark mt-0.5">{t('craftable.chainHint')}</p>
       </div>
-      <div className="grid sm:grid-cols-2 gap-2.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         {items.map((c) => (
           <CraftableResultCard key={c.resultItemId} item={c} categoryColor={colorOf(c.categoryCode)} />
         ))}

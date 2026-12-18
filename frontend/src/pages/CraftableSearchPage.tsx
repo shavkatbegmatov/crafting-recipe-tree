@@ -74,7 +74,7 @@ export default function CraftableSearchPage() {
                   <CheckCircle2 size={15} className="text-green-400" />
                   {t('craftable.canCraft')} <span className="text-skin-muted">({fully.length})</span>
                 </h2>
-                <div className="grid sm:grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {fully.map((c) => (
                     <CraftableResultCard key={c.resultItemId} item={c} categoryColor={colorOf(c.categoryCode)} />
                   ))}

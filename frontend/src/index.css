@@ -100,6 +100,14 @@ select:-webkit-autofill:focus {
   border-left: 1px dashed #3a3228;
 }
 
+/* `sr-only` — `position: absolute`. Jadvalni o'rab turgan `overflow-x-auto` konteyner positioned
+   bo'lmasa, yozuv uning scroll'ida qolmaydi: jadvalning o'ng chetidagi joyida turib, sahifani
+   kengaytiradi (telefonda 375 px o'rniga 550 px gacha). Chap chetga qo'yilsa, u hech narsani
+   kengaytirmaydi; ekran o'quvchisi uchun joyi ahamiyatsiz. */
+.sr-only {
+  left: 0;
+}
+
 /* ─────────────────────────────────────────────────────────────
    Komponent klasslari — takrorlanuvchi naqshlar (DRY + izchillik)
    ───────────────────────────────────────────────────────────── */

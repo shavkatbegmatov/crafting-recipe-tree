@@ -366,7 +366,7 @@ export default function DepositFinderPanel({
             </div>
           ) : (
             <div className="space-y-1.5">
-              <div className="grid sm:grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                 {visible.map((d, i) => {
                   const active = selectedTargetId === d.id
                   const coords = formatCoord(d.target[0], d.target[1])

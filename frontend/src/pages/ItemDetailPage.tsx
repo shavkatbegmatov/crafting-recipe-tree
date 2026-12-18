@@ -178,9 +178,10 @@ export default function ItemDetailPage() {
         )}
         <div className="p-5 flex-1 min-w-0">
           {/* Header with edit button */}
-          <div className="flex items-start justify-between gap-4 mb-3">
-            <h1 className="text-xl font-display tracking-wide text-skin-base">{itemName}</h1>
-            <div className="flex items-center gap-2">
+          {/* Telefonda tugmalar sig'masa, keyingi qatorga o'tadi (panel overflow-hidden — aks holda kesiladi) */}
+          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 mb-3">
+            <h1 className="text-xl font-display tracking-wide text-skin-base min-w-0 break-words">{itemName}</h1>
+            <div className="flex flex-wrap items-center gap-2">
               {item.inGame === false && <NotInGameBadge size="md" />}
               <CategoryBadge code={item.categoryCode} size="md" />
               {isAdmin && !editing && (
@@ -391,7 +392,7 @@ export default function ItemDetailPage() {
                 </div>
               )}
 
-              <div className="flex items-center justify-between text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                 <div className="flex items-center gap-4">
                   {item.craftTimeSeconds > 0 && (
                     <div className="flex items-center gap-1.5 text-skin-muted">
@@ -415,7 +416,7 @@ export default function ItemDetailPage() {
                       const ingCat = categories?.find((c) => c.code === ing.ingredientCategory)
                       const ingName = getField(ing, 'ingredientName')
                       return (
-                        <div key={ing.ingredientItemId} className="flex items-center gap-2 text-sm">
+                        <div key={ing.ingredientItemId} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                           <ItemImageIcon
                             imageUrl={ing.ingredientImageUrl}
                             alt={ingName}
@@ -466,7 +467,7 @@ export default function ItemDetailPage() {
 
       {/* Supplementary blocks: tree, raw totals, used-in */}
       {supplementaryCount > 0 && (
-        <div className={`grid gap-6 ${supplementaryGridCols}`}>
+        <div className={`grid grid-cols-1 gap-6 ${supplementaryGridCols}`}>
           {showCraftBlocks && (
             <RecipeTree
               itemId={itemId}
@@ -499,7 +500,7 @@ export default function ItemDetailPage() {
                   const usedInColor =
                     categories?.find((c) => c.code === u.categoryCode)?.color
                   return (
-                    <div key={u.itemId} className="flex items-center gap-2 text-sm">
+                    <div key={u.itemId} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                       <ItemImageIcon
                         imageUrl={u.imageUrl}
                         alt={usedInName}

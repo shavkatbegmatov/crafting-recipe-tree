@@ -168,7 +168,7 @@ export default function LoginPage() {
       </button>
 
       <div className="relative mx-auto flex min-h-screen w-full max-w-7xl items-center px-4 py-8 sm:px-6 lg:px-8">
-        <div className="grid w-full items-center gap-6 lg:grid-cols-[1.15fr_0.85fr] xl:gap-8">
+        <div className="grid grid-cols-1 w-full items-center gap-6 lg:grid-cols-[1.15fr_0.85fr] xl:gap-8">
           <m.section
             variants={cardVariants}
             initial="hidden"
@@ -242,7 +242,7 @@ export default function LoginPage() {
                 </div>
               </m.div>
 
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 {featureItems.map((item, index) => {
                   const Icon = item.icon
                   return (

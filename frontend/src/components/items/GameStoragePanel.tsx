@@ -74,7 +74,7 @@ export default function GameStoragePanel({ storages, onReloadInventory, reloadin
       {/* Bozor qiymati: jami + hab va narx tomoni */}
       {(bases.data?.length ?? 0) > 0 && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded border border-dark-border bg-dark-bg/40 px-3 py-2">
-          <div className="flex items-baseline gap-1.5 min-w-0" title={t('inventory.gameStorage.valueHint')}>
+          <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 min-w-0" title={t('inventory.gameStorage.valueHint')}>
             <Coins size={14} className="text-dark-gold self-center shrink-0" />
             <span className="text-xs text-skin-muted">{t('inventory.gameStorage.value')}</span>
             <span className="text-base font-mono text-dark-gold">
@@ -121,11 +121,12 @@ export default function GameStoragePanel({ storages, onReloadInventory, reloadin
         const sTotal = storageTotal(s.items, index, side)
         return (
           <div key={s.baseId} className="rounded border border-dark-border bg-dark-bg/40">
+            {/* Telefonda qiymat va vaqt sig'masa, nomdan keyin alohida qatorga o'tadi */}
             <button
               type="button"
               onClick={() => setOpen((o) => ({ ...o, [s.baseId]: !isOpen }))}
               aria-expanded={isOpen}
-              className="w-full flex items-center gap-2 px-3 py-2 text-left"
+              className="w-full flex flex-wrap items-center gap-x-2 gap-y-0.5 px-3 py-2 text-left"
             >
               {isOpen ? <ChevronDown size={14} className="text-skin-muted" /> : <ChevronRight size={14} className="text-skin-muted" />}
               <span className="text-sm text-skin-base truncate">{s.baseName || s.baseId}</span>
@@ -153,7 +154,7 @@ export default function GameStoragePanel({ storages, onReloadInventory, reloadin
                 {s.items.length === 0 ? (
                   <p className="text-xs text-skin-dark py-2">{t('inventory.gameStorage.empty')}</p>
                 ) : (
-                  <div className="grid sm:grid-cols-2 gap-x-4 gap-y-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1">
                     {s.items.map((it) => {
                       const v = itemValue(it, index, side)
                       const wide = v.spread != null && v.spread >= WIDE_SPREAD
