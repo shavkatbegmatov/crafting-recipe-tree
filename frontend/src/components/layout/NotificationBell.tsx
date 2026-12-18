@@ -249,7 +249,8 @@ export default function NotificationBell() {
             initial={{ opacity: 0, y: -4, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ duration: 0.15 }}
-            className="absolute right-0 top-full mt-2 w-80 bg-dark-card border border-dark-gold/25
+            className="absolute right-0 top-full mt-2 w-80 max-sm:fixed max-sm:inset-x-2 max-sm:top-14 max-sm:w-auto
+              bg-dark-card border border-dark-gold/25
               rounded-xl shadow-[0_18px_50px_rgba(0,0,0,0.6),0_0_30px_rgba(200,160,80,0.10)] z-[90] overflow-hidden"
           >
             {/* HUD yuqori gold chizig'i */}

@@ -50,7 +50,11 @@ const FIT_USER_NAME = 3
  * Header sig'ishi uchun kerakli ixchamlik darajasi (0 — hammasi ko'rinadi). Yozuvlar uzunligi tilga,
  * ismga va shriftga bog'liq, shuning uchun breakpoint emas: nav o'lchanadi va sig'masa keyingi daraja
  * olinadi. Qadamlar useLayoutEffect ichida — oraliq holatlar ekranga chiqmaydi. Eng ixcham holatda
- * ham sig'masa (telefon), nav o'zi gorizontal suriladi — sahifa emas.
+ * ham sig'masa, nav o'zi gorizontal suriladi — sahifa emas.
+ *
+ * Telefonda (640 px dan tor) o'ng guruh va logotip yolg'iz o'zi ekrandan keng, shuning uchun u yerda
+ * breakpoint bilan: logotip yozuvi yashiriladi, o'yin versiyasi va til tanlovi profil menyusiga o'tadi
+ * (UserDropdown, faqat telefonda ko'rinadigan bo'lim).
  */
 function useFitLevel(
   navRef: RefObject<HTMLElement>,
@@ -120,7 +124,10 @@ export default function Header({ onToggleSidebar, onOpenSearch }: Props) {
           size={22}
           className="text-dark-gold drop-shadow-[0_0_8px_rgba(200,160,80,0.5)] group-hover:drop-shadow-[0_0_12px_rgba(200,160,80,0.8)] transition-[filter] duration-300"
         />
-        <span className="font-display text-lg tracking-wide text-gold-gradient whitespace-nowrap">{t('app.title')}</span>
+        {/* Telefonda faqat ikonka — sarlavha tugmalarga joy beradi */}
+        <span className="hidden sm:inline font-display text-lg tracking-wide text-gold-gradient whitespace-nowrap">
+          {t('app.title')}
+        </span>
       </Link>
       {fit < FIT_SUBTITLE && (
         <span className="text-xs text-skin-muted ml-2 shrink-0 whitespace-nowrap hidden sm:inline">{t('app.subtitle')}</span>
@@ -168,10 +175,18 @@ export default function Header({ onToggleSidebar, onOpenSearch }: Props) {
           </button>
         )}
 
-        {/* Game version selector — only when authenticated, since it gates recipe data */}
-        {user && <GameVersionSelector />}
+        {/* Game version selector — only when authenticated, since it gates recipe data.
+            Telefonda versiya va til profil menyusida (UserDropdown) — header'ga sig'maydi. */}
+        {user && (
+          <div className="hidden sm:block">
+            <GameVersionSelector />
+          </div>
+        )}
 
-        <LanguageSelector />
+        {/* Tizimga kirmaganda profil menyusi yo'q — til tanlovi telefonda ham shu yerda */}
+        <div className={user ? 'hidden sm:block' : undefined}>
+          <LanguageSelector />
+        </div>
 
         {/* Bildirishnomalar — faqat tizimga kirgan foydalanuvchiga */}
         {user && <NotificationBell />}

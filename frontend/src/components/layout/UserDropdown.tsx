@@ -31,8 +31,12 @@ import {
   Database,
   Plus,
   Bell,
+  Languages,
 } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
+import { useGameVersion } from '../../contexts/GameVersionContext'
+import { useGameVersions } from '../../hooks/useGameVersions'
+import { LANGUAGES, switchLanguage } from '../../i18n'
 import type { LayoutWidth } from '../../api/auth'
 import RequestAdminAccess from './RequestAdminAccess'
 import TelegramSection from './TelegramSection'
@@ -62,6 +66,83 @@ function UserAvatar({ name, isAdmin }: { name: string; isAdmin: boolean }) {
 
 function Divider() {
   return <div className="h-px bg-dark-border mx-3 my-1.5" />
+}
+
+/* ─── Til va o'yin versiyasi (faqat telefonda) ─── */
+
+/**
+ * Telefonda (640 px dan tor) header'ga sig'maydigan LanguageSelector va GameVersionSelector o'rniga.
+ * Kengroq ekranda bo'lim yashirin — tanlovlar header'da.
+ */
+function PhoneSettings() {
+  const { t, i18n } = useTranslation()
+  const { selectedVersion, setSelectedVersion } = useGameVersion()
+  const { data: versions } = useGameVersions()
+  const language = i18n.resolvedLanguage ?? i18n.language
+  const currentVersion = versions?.find((v) => v.isCurrent)?.version
+
+  const segmentCls = (active: boolean) =>
+    `flex-1 text-[11px] py-1.5 rounded-lg border transition-colors ${
+      active
+        ? 'bg-dark-gold/20 text-dark-gold border-dark-gold/40'
+        : 'bg-dark-bg text-skin-muted border-dark-border hover:text-skin-base'
+    }`
+
+  return (
+    <div className="sm:hidden">
+      <div className="px-4 py-2.5">
+        <span className="flex items-center gap-1 text-[10px] font-medium text-skin-muted uppercase tracking-wider mb-2">
+          <Languages className="w-3 h-3" />
+          {t('app.language')}
+        </span>
+        <div className="flex items-center gap-1.5">
+          {LANGUAGES.map((lang) => (
+            <button
+              key={lang.code}
+              type="button"
+              title={lang.name}
+              aria-label={lang.name}
+              aria-pressed={lang.code === language}
+              onClick={() => void switchLanguage(lang.code)}
+              className={segmentCls(lang.code === language)}
+            >
+              {lang.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="px-4 py-2.5">
+        <label
+          htmlFor="phone-game-version"
+          className="flex items-center gap-1 text-[10px] font-medium text-skin-muted uppercase tracking-wider mb-2"
+        >
+          <TagIcon className="w-3 h-3" />
+          {t('gameVersion.title')}
+        </label>
+        <select
+          id="phone-game-version"
+          value={selectedVersion ?? ''}
+          onChange={(e) => setSelectedVersion(e.target.value || null)}
+          className="w-full bg-dark-bg border border-dark-border rounded-lg px-2.5 py-1.5 text-xs text-skin-base
+            focus:outline-none focus:border-dark-gold/40 transition-colors"
+        >
+          <option value="">
+            {t('gameVersion.followCurrent')}
+            {currentVersion ? ` (${currentVersion})` : ''}
+          </option>
+          {versions?.map((v) => (
+            <option key={v.id} value={v.version}>
+              {v.version}
+              {v.isCurrent ? ` · ${t('gameVersion.current')}` : ''}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <Divider />
+    </div>
+  )
 }
 
 /* ─── Main component ─── */
@@ -387,6 +468,9 @@ export default function UserDropdown({ compact = false }: { compact?: boolean })
             </div>
 
             <Divider />
+
+            {/* ── Telefonda: header'dan ko'chgan til va o'yin versiyasi ── */}
+            <PhoneSettings />
 
             {/* ── Referral section ── */}
             <div className="px-4 py-2.5">
