@@ -128,11 +128,13 @@ export default function CraftPlanPanel({ itemId, isRaw }: Props) {
                 {plan.shoppingList.map((sh) => {
                   const enough = sh.toProcure <= 0
                   return (
-                    <div key={sh.itemId} className="flex items-center gap-2.5 py-1 px-2 text-sm">
+                    // Telefonda narx va hab sig'masa keyingi qatorga (o'ngga) o'tadi; nom kamida 6rem qoladi —
+                    // aks holda nom 0 gacha qisilib, narx ekrandan chiqib sahifani kengaytirardi
+                    <div key={sh.itemId} className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 py-1 px-2 text-sm">
                       <ItemImageIcon imageUrl={sh.imageUrl} alt={getField(sh, 'name')} size={18} fallbackColor={colorOf(sh.categoryCode)} />
                       <Link
                         to={`/items/${sh.itemId}`}
-                        className="flex-1 text-skin-base hover:text-skin-accent truncate transition-colors"
+                        className="grow basis-24 min-w-0 text-skin-base hover:text-skin-accent truncate transition-colors"
                       >
                         {getField(sh, 'name')}
                       </Link>
@@ -151,12 +153,12 @@ export default function CraftPlanPanel({ itemId, isRaw }: Props) {
                       {!enough && cost && (() => {
                         const q = quoteOf.get(sh.itemId)
                         if (!q?.best) {
-                          return <span className="text-[11px] text-skin-dark shrink-0">{t('plan.marketNoSellers')}</span>
+                          return <span className="ml-auto text-[11px] text-skin-dark shrink-0">{t('plan.marketNoSellers')}</span>
                         }
                         const p = q.best.purchase
                         return (
                           <span
-                            className={`text-[11px] tabular-nums shrink-0 ${p.complete ? 'text-skin-muted' : 'text-amber-400'}`}
+                            className={`ml-auto max-w-full truncate text-[11px] tabular-nums ${p.complete ? 'text-skin-muted' : 'text-amber-400'}`}
                             title={p.complete
                               ? t('plan.marketRowHint', { avg: formatPrice(p.cost / p.qty, locale), orders: p.orders })
                               : t('plan.marketPartial', { qty: fmt(p.qty) })}
