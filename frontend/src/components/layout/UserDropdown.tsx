@@ -66,7 +66,8 @@ function Divider() {
 
 /* ─── Main component ─── */
 
-export default function UserDropdown() {
+/** compact — header'da joy yetmaganda ism yashiriladi, faqat avatar qoladi */
+export default function UserDropdown({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation()
   const { user, isAdmin, isSuperAdmin, layoutWidth, logout, updateProfile } = useAuth()
   // Kutilayotgan arizalar soni — faqat super-admin uchun yuklanadi (badge ko'rsatish).
@@ -219,6 +220,7 @@ export default function UserDropdown() {
           setOpen(!open)
           if (open) resetEdit()
         }}
+        title={compact ? displayName : undefined}
         className={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg transition-all
           ${open
             ? 'bg-dark-hover ring-1 ring-dark-border'
@@ -226,9 +228,11 @@ export default function UserDropdown() {
           }`}
       >
         <UserAvatar name={displayName} isAdmin={isAdmin} />
-        <span className="hidden sm:inline text-xs text-skin-base max-w-[100px] truncate">
-          {displayName}
-        </span>
+        {!compact && (
+          <span className="hidden sm:inline text-xs text-skin-base max-w-[100px] truncate">
+            {displayName}
+          </span>
+        )}
         <ChevronDown
           className={`w-3 h-3 text-skin-muted transition-transform ${open ? 'rotate-180' : ''}`}
         />

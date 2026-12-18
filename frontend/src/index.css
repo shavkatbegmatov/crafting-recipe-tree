@@ -79,6 +79,14 @@ select:-webkit-autofill:focus {
   background: #4a4238;
 }
 
+/* Scroll bor, lekin chizig'i ko'rinmaydi (header nav'i telefonda) */
+.scrollbar-none {
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
 /* Bitta vertikal scroll rejimida chap panel skrolli ko'rinmasin, g'ildirak bilan ishlashsa ham */
 .scrollbar-none {
   scrollbar-width: none;

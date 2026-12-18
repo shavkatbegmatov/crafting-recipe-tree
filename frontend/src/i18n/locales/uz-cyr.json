@@ -1,7 +1,8 @@
 {
   "app": {
     "title": "Craft Tree",
-    "subtitle": "Рецептлар бошқаруви"
+    "subtitle": "Рецептлар бошқаруви",
+    "language": "Интерфейс тили"
   },
   "common": {
     "loadFailed": "Маълумотни юклаб бўлмади",
