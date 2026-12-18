@@ -109,6 +109,61 @@ qo'shadi — saytda ko'proq hab yangi bo'ladi.
 ZIP'ni CI yig'adi (`git ls-files tools/erz-market-recorder`, `data/` kirmaydi) va frontend bilan
 birga `https://erz-online.uz/downloads/erz-market-recorder.zip` da beradi.
 
+## Yangilash
+
+Ishlab turgan recorder yangi kodni faqat qayta ishga tushganda oladi. Yangilashda `data/` ga
+tegilmaydi: token (`data/site.json`), yig'ilgan narxlar va loglar saqlanib qoladi.
+
+Buyruqlarni **administrator** PowerShell'da, bitta oynada ketma-ket bajaring (`$dir` keyingi
+qadamlarda ishlatiladi):
+
+1. Recorder qaysi papkadan ishlashini aniqlang:
+
+   ```
+   $dir = (Get-ScheduledTask -TaskName 'ERZ Market Recorder').Actions[0].WorkingDirectory; $dir
+   ```
+
+2. Kodni yangilang:
+
+   - **Git klon** (yo'l `...\crafting-recipe-tree\tools\erz-market-recorder` bilan tugaydi).
+     Vazifa shu papkadagi kodni ishlatadi, shuning uchun repo `main` da turishi kerak:
+     `git -C $dir status -sb` ning birinchi qatori `## main...origin/main`. Boshqa branch'da
+     bo'lsangiz, ishingizni commit qilib, `git switch main` bilan o'ting. Keyin:
+
+     ```
+     git -C $dir pull --ff-only origin main
+     ```
+
+   - **Saytdan yuklangan ZIP.** Recorder'ni to'xtating, yangi ZIP'ni yuklab, eski fayllar
+     ustidan oching (ZIP ichida `data/` yo'q):
+
+     ```
+     Stop-ScheduledTask -TaskName 'ERZ Market Recorder'
+     Invoke-WebRequest https://erz-online.uz/downloads/erz-market-recorder.zip -OutFile "$env:TEMP\erz-rec.zip" -UseBasicParsing
+     Expand-Archive "$env:TEMP\erz-rec.zip" "$env:TEMP\erz-rec" -Force
+     Copy-Item "$env:TEMP\erz-rec\erz-market-recorder\*" $dir -Recurse -Force
+     ```
+
+3. Qayta ishga tushiring:
+
+   ```
+   Stop-ScheduledTask -TaskName 'ERZ Market Recorder'; Start-ScheduledTask -TaskName 'ERZ Market Recorder'
+   ```
+
+4. Logni tekshiring:
+
+   ```
+   Get-Content "$dir\data\logs\recorder.log" -Tail 15 -Encoding UTF8
+   ```
+
+   Hozirgi vaqt bilan `[service] recorder ishga tushirilmoqda` va
+   `Saytga yuborish yoqilgan: https://api.erz-online.uz` qatorlari chiqishi kerak.
+
+Administrator huquqi bo'lmasa, `git` buyruqlarini oddiy PowerShell'da bajaring, 3-qadam o'rniga
+Windows'dan chiqib qayta kiring — vazifa kirishda yangi kod bilan o'zi ishga tushadi. Recorder
+vazifasiz, `start-recorder.bat` bilan ishlatilsa: kodni yangilang, recorder oynasini yoping va
+`start-recorder.bat` ni qayta oching (papkasi — `start-recorder.bat` turgan joy).
+
 ## Buyruqlar
 
 | Buyruq | Vazifasi |
