@@ -268,7 +268,9 @@ export default function NotificationBell() {
               )}
             </div>
 
-            <div className="max-h-80 overflow-y-auto">
+            {/* Ro'yxat 20rem gacha, past ekranda (yotiq telefon) undan ham kam: panelning qolgan qismi
+                (tepadagi joy, sarlavha, «Все уведомления») ~8rem, pastda ~1rem bo'sh joy qoladi. */}
+            <div className="max-h-[min(20rem,calc(100dvh-9rem))] overflow-y-auto">
               {items.length === 0 ? (
                 <div className="py-8 text-center text-xs text-skin-dark">{t('notification.empty')}</div>
               ) : (
