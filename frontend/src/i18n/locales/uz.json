@@ -1,7 +1,8 @@
 {
   "app": {
     "title": "Craft Tree",
-    "subtitle": "Retseptlar boshqaruvi"
+    "subtitle": "Retseptlar boshqaruvi",
+    "language": "Interfeys tili"
   },
   "common": {
     "back": "Orqaga",

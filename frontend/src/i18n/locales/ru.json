@@ -1,7 +1,8 @@
 {
   "app": {
     "title": "Craft Tree",
-    "subtitle": "Управление рецептами"
+    "subtitle": "Управление рецептами",
+    "language": "Язык интерфейса"
   },
   "common": {
     "loadFailed": "Не удалось загрузить данные",

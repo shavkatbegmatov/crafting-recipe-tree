@@ -1,7 +1,8 @@
 {
   "app": {
     "title": "Craft Tree",
-    "subtitle": "Recipe Manager"
+    "subtitle": "Recipe Manager",
+    "language": "Interface language"
   },
   "common": {
     "loadFailed": "Failed to load data",
