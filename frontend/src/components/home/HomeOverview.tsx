@@ -135,7 +135,7 @@ export default function HomeOverview() {
         )}
       </div>
 
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <Tile icon={<Hammer size={13} className="text-dark-gold" />} title={t('overview.craft.title')} to="/inventory">
           {inventory.isLoading || (materials.length > 0 && craftable.isLoading) ? (
             <Spinner className="w-4 h-4" />

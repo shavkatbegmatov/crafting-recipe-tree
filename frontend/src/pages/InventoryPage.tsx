@@ -214,7 +214,7 @@ export default function InventoryPage() {
                       </button>
                     )}
                   </div>
-                  <div className="grid sm:grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {fullyShown.map((c) => (
                       <CraftableResultCard key={c.resultItemId} item={c} categoryColor={colorOf(c.categoryCode)}>
                         {values.has(c.resultItemId) && (

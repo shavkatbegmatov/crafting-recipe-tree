@@ -30,7 +30,7 @@ export default function FlightTimesEditor({ hubs, times, onFlight, stop, onStop 
   return (
     <div className="px-4 pb-3 space-y-2" data-testid="flight-times">
       <p className="text-[11px] text-skin-muted">{t('cargo.flightTimesHint')}</p>
-      <div className="grid gap-x-6 gap-y-1.5 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2 xl:grid-cols-3">
         {hubPairs(hubs).map(([a, b]) => {
           const label = `${hubLabel(a)} ⇄ ${hubLabel(b)}`
           return (

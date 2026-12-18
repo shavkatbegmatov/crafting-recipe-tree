@@ -246,7 +246,7 @@ export default function CargoPlanner({ hubs, storages = NO_STORAGES, from, to, n
               key={`${p.from}-${p.to}`}
               type="button"
               onClick={() => onPick(p.from, p.to)}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-dark-border bg-dark-bg
+              className="inline-flex max-w-full items-center gap-1 px-2 py-0.5 rounded-md border border-dark-border bg-dark-bg
                 text-skin-muted hover:text-skin-base hover:border-dark-border-hover transition-colors"
             >
               <span className="truncate max-w-[9rem]">{hubLabel(hubById.get(p.from))}</span>

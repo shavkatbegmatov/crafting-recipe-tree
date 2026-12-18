@@ -53,7 +53,7 @@ export default function ItemMarketPanel({ itemId }: { itemId: number }) {
       </div>
       <p className="text-[11px] text-skin-muted mb-3">{t('itemMarket.subtitle')}</p>
 
-      <div className={`grid gap-2 mb-4 ${route ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
+      <div className={`grid grid-cols-1 gap-2 mb-4 ${route ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
         <Tile
           label={t('itemMarket.bestSell')}
           hint={t('itemMarket.bestSellHint')}

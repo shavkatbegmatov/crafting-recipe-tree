@@ -90,7 +90,7 @@ export default function ContractEditor({ initial, onDone }: Props) {
     <form onSubmit={submit} className="panel p-4 space-y-4" aria-label={initial ? t('contracts.edit') : t('contracts.new')}>
       <h2 className="text-sm font-semibold text-skin-base">{initial ? t('contracts.edit') : t('contracts.new')}</h2>
 
-      <div className="grid sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
           <label className={labelCls} htmlFor="contract-corporation">{t('contracts.corporation')}</label>
           <input id="contract-corporation" value={corporation} maxLength={100} onChange={(e) => setCorporation(e.target.value)}

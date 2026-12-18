@@ -114,7 +114,7 @@ export default function ComparePage() {
           {t('compare.empty')}
         </div>
       ) : (
-        <div className={`grid gap-3 ${selected.length === 1 ? 'sm:grid-cols-1' : selected.length === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
+        <div className={`grid grid-cols-1 gap-3 ${selected.length === 1 ? 'sm:grid-cols-1' : selected.length === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
           {selected.map((id, idx) => {
             const item = itemOf(id)
             const res = rawResults[idx]

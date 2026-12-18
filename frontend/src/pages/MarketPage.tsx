@@ -626,7 +626,7 @@ export default function MarketPage() {
 
                   <div className="panel p-4">
                     <h3 className="text-xs text-skin-base mb-3">{t('market.orderBook')}</h3>
-                    <div className="grid sm:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <OrderList title={t('market.askLong')} color={SERIES_COLORS.ask} orders={selected.asks}
                         prev={prevSnap ? selectedPrev?.asks ?? [] : undefined} pieces={selected.pieces} locale={locale} />
                       <OrderList title={t('market.bidLong')} color={SERIES_COLORS.bid} orders={selected.bids}
