@@ -2,7 +2,7 @@
 
 Bu fayl loyihani boshqa kompyuterdan (masalan, ishxonadan) yoki boshqa agent bilan davom ettirish
 uchun yozilgan. Avval shuni o'qing, keyin [README.md](README.md) va `docs/` ni.
-Oxirgi yangilanish: **2026-12-17**.
+Oxirgi yangilanish: **2026-12-18**.
 
 ## Muloqot va uslub
 
@@ -25,6 +25,11 @@ bo'yicha), narx bildirishnomalari, xarita, chat va boshqalar.
 | Ops | Kunlik backup'ni Telegram'ga yuborish skripti | `scripts/`, `docs/backups.md` |
 
 - **Production:** sayt https://erz-online.uz, API https://api.erz-online.uz/api.
+- **Coolify paneli:** https://coolify.noesis.uz (domeni `noesis.uz`, `erz-online.uz` emas). Let's Encrypt
+  sertifikatini Coolify proksisi (Traefik) o'zi yangilaydi. Ishxonadan ham HTTPS orqali ochiladi,
+  eski `IP:8000` esa ishxona tarmog'idan javob bermaydi. Login'ni foydalanuvchi o'zi kiritadi.
+  - Ishxona kompyuterida ESET SSL filtri TLS sertifikatini o'zinikiga almashtiradi. Haqiqiy
+    sertifikatni tekshirish uchun Certificate Transparency jurnalidan (crt.sh, certspotter) foydalaning.
 - Prod'ni tekshirishda Windows'da Git Bash `curl` emas, PowerShell `Invoke-WebRequest` ishlating:
   curl bu yerda yolg'on xato beradi.
 
@@ -184,4 +189,3 @@ Oddiy kod o'zgarishlari (PR → CI → merge → avtomatik deploy) SSH'siz ham t
 Ochiq g'oyalar (foydalanuvchi hali so'ramagan):
 
 - Asosiy JS bundle hajmini kichraytirish (code splitting).
-- Coolify panelini HTTPS orqali ochish (avval domen kerak edi — holatini tekshiring).
