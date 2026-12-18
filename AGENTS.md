@@ -2,7 +2,7 @@
 
 Bu fayl loyihani boshqa kompyuterdan (masalan, ishxonadan) yoki boshqa agent bilan davom ettirish
 uchun yozilgan. Avval shuni o'qing, keyin [README.md](README.md) va `docs/` ni.
-Oxirgi yangilanish: **2026-12-18**.
+Oxirgi yangilanish: **2026-12-19**.
 
 ## Muloqot va uslub
 
@@ -159,10 +159,26 @@ Bot: **@erz_online_uz_bot**. U ikki vazifani bajaradi:
 Quyidagilar ishxonada mavjud bo'lmasligi mumkin — kerak bo'lsa foydalanuvchiga ayting:
 
 - prod serverga SSH kaliti (migratsiyadan oldingi backup, server loglari, cron/skriptni yangilash);
-- recorder: Windows Task Scheduler vazifasi sifatida ishlaydi, o'yin trafigini o'qiydi;
 - lokal baza va undagi haqiqiy dev ma'lumotlari.
 
 Oddiy kod o'zgarishlari (PR → CI → merge → avtomatik deploy) SSH'siz ham to'liq ishlaydi.
+
+## Recorder (uyda ham, ishxonada ham)
+
+- Recorder ikkala kompyuterda o'rnatilgan. U Windows Task Scheduler vazifasi
+  («ERZ Market Recorder») sifatida ishlaydi va o'yin trafigini o'qiydi.
+- Har kompyuterning o'z tokeni bor. Ikkalasi bir vaqtda ishlasa ham ziddiyat yo'q: har biri
+  faqat o'z kompyuteridagi o'yinni ko'radi.
+- Ishlab turgan recorder yangi kodni faqat qayta ishga tushganda oladi. `tools/erz-market-recorder/`
+  ga tegadigan PR merge bo'lgach, recorder ishlayotgan kompyuterda uni yangilang:
+  `git pull`, keyin vazifani qayta ishga tushiring. To'liq yo'riqnoma (git klon yoki ZIP, log
+  bilan tekshirish) — [tools/erz-market-recorder/README.md](tools/erz-market-recorder/README.md)
+  dagi «Yangilash» bo'limida.
+- Vazifa repo papkasidan ishlasa, papka doim `main` da tursin. Branch'da ishlab, `main` ga
+  qayting, aks holda recorder qayta ishga tushganda branch kodini oladi.
+- Recorder'ni Bash'dan ishga tushirmang. Faqat vazifa orqali, administrator PowerShell'da:
+  `Stop-ScheduledTask` / `Start-ScheduledTask -TaskName 'ERZ Market Recorder'`. Log —
+  `tools/erz-market-recorder/data/logs/recorder.log`.
 
 ## Oxirgi ishlar va ochiq g'oyalar
 
@@ -197,6 +213,7 @@ Oddiy kod o'zgarishlari (PR → CI → merge → avtomatik deploy) SSH'siz ham t
 | #161 | Bildirishnomalar paneli yotiq telefonda (ekran balandligi 360–412 px) sig'adi: ro'yxat balandligi qat'iy 320 px (`max-h-80`) o'rniga `min(20rem, 100dvh − 9rem)`, «Все уведомления →» ekranda qoladi (header `sticky`, panel ekrandan chiqsa unga surib yetib bo'lmasdi). Profil menyusi ham `100dvh` bilan cheklangan. Tik telefon va desktop'da ro'yxat avvalgidek 320 px |
 | #162 | Telefonda (375 px) sahifa tarkibi ekrandan kengaymaydi (`/trade`, `/profit`, `/market`, `/inventory`, item sahifasi 447–619 px gacha kengayardi). Asosiy sabab: `sr-only` (`position: absolute`) positioned bo'lmagan `overflow-x-auto` jadval scroll'idan qochib, sahifani kengaytirardi — `index.css` da `.sr-only { left: 0 }`. Breakpoint'siz grid'larga `grid-cols-1`: aks holda `auto` ustun eng keng kartaga cho'ziladi. Yangi grid ham `grid grid-cols-1 sm:grid-cols-N` deb yozilsin. Item sarlavhasidagi tugmalar va ombor qatorlari — `flex-wrap` |
 | #164 | Kraft rejasidagi «Купить» ro'yxati qatori telefonda sig'adi (`CraftPlanPanel`). Item omborda qisman bo'lsa va bozorda narxi topilsa, narx bilan hab («≈ 8 446 ₣ · Хаб «Марекс», Карпо», `shrink-0`) qatordan chiqib sahifani 378 px gacha kengaytirardi, item nomi esa 0 px gacha qisilardi (`/items/208`). Endi qator `flex-wrap`: nom `grow basis-24 min-w-0` (kamida 6rem), narx sig'masa keyingi qatorga o'ngga o'tadi (`ml-auto max-w-full truncate`). Bunday muammo ma'lumotga bog'liq — telefonda tekshirishda item sahifalarini login holatida, hammasini aylanib chiqing |
+| #166 | Recorder README'sida «Yangilash» bo'limi: vazifa papkasini aniqlash (`$dir`), git klon (`main` da, `pull --ff-only`) yoki saytdagi ZIP bilan yangilash (`data/` — token saqlanadi), vazifani qayta ishga tushirish va logdan tekshirish; administrator huquqisiz va `start-recorder.bat` bilan ishlatilganda nima qilish. Yuqoridagi «Recorder» bo'limi shunga havola qiladi |
 
 Ochiq g'oyalar (foydalanuvchi hali so'ramagan):
 
