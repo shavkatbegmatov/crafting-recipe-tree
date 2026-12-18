@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Client } from '@stomp/stompjs'
+import type { Client } from '@stomp/stompjs'
 import { getWsUrl } from '../utils/wsUrl'
 import type { MarketLiveUpdate } from '../api/market'
 import { useMarketLiveHandler } from './useMarket'
@@ -87,36 +87,46 @@ export function useNotificationSocket(enabled: boolean) {
 
     let cancelled = false
     let connectedBefore = false
-    const client = new Client({
-      brokerURL: getWsUrl(),
-      connectHeaders: { Authorization: `Bearer ${token}` },
-      reconnectDelay: 5000,
-      heartbeatIncoming: 10000,
-      heartbeatOutgoing: 10000,
-      onConnect: () => {
+    let client: Client | null = null
+    // STOMP kutubxonasi alohida chunk'da: tizimga kirmagan foydalanuvchiga u kerak emas
+    import('@stomp/stompjs')
+      .then(({ Client }) => {
         if (cancelled) return
-        client.subscribe('/user/queue/notifications', () => invalidate())
-        client.subscribe('/topic/market', (msg) => {
-          try {
-            onMarketRef.current(JSON.parse(msg.body) as MarketLiveUpdate)
-          } catch {
-            // buzilgan xabar — e'tiborsiz (davriy so'rov baribir yangilaydi)
-          }
+        const stomp = new Client({
+          brokerURL: getWsUrl(),
+          connectHeaders: { Authorization: `Bearer ${token}` },
+          reconnectDelay: 5000,
+          heartbeatIncoming: 10000,
+          heartbeatOutgoing: 10000,
+          onConnect: () => {
+            if (cancelled) return
+            stomp.subscribe('/user/queue/notifications', () => invalidate())
+            stomp.subscribe('/topic/market', (msg) => {
+              try {
+                onMarketRef.current(JSON.parse(msg.body) as MarketLiveUpdate)
+              } catch {
+                // buzilgan xabar — e'tiborsiz (davriy so'rov baribir yangilaydi)
+              }
+            })
+            // Uzilish paytida kelgan narxlar o'tkazib yuborilgan bo'lishi mumkin
+            if (connectedBefore) {
+              qc.invalidateQueries({
+                predicate: (q) => q.queryKey[0] === 'market' && ['bases', 'latest', 'history'].includes(String(q.queryKey[1])),
+              })
+            }
+            connectedBefore = true
+          },
         })
-        // Uzilish paytida kelgan narxlar o'tkazib yuborilgan bo'lishi mumkin
-        if (connectedBefore) {
-          qc.invalidateQueries({
-            predicate: (q) => q.queryKey[0] === 'market' && ['bases', 'latest', 'history'].includes(String(q.queryKey[1])),
-          })
-        }
-        connectedBefore = true
-      },
-    })
-    client.activate()
+        client = stomp
+        stomp.activate()
+      })
+      .catch(() => {
+        // chunk yuklanmadi (deploydan keyin eski tab) — utils/staleChunk sahifani yangilaydi
+      })
 
     return () => {
       cancelled = true
-      client.deactivate()
+      client?.deactivate()
     }
     // invalidate barqaror (useQueryClient) — qayta ulanishni faqat enabled boshqaradi
     // eslint-disable-next-line react-hooks/exhaustive-deps

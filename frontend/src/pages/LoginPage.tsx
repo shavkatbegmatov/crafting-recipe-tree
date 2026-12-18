@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, m } from 'framer-motion'
 import type { LucideIcon } from 'lucide-react'
 import {
   AlertCircle,
@@ -169,7 +169,7 @@ export default function LoginPage() {
 
       <div className="relative mx-auto flex min-h-screen w-full max-w-7xl items-center px-4 py-8 sm:px-6 lg:px-8">
         <div className="grid w-full items-center gap-6 lg:grid-cols-[1.15fr_0.85fr] xl:gap-8">
-          <motion.section
+          <m.section
             variants={cardVariants}
             initial="hidden"
             animate="visible"
@@ -188,7 +188,7 @@ export default function LoginPage() {
             <div className="absolute bottom-0 left-0 h-40 w-full bg-[linear-gradient(180deg,transparent,rgba(13,11,8,0.42))]" />
 
             <div className="relative flex h-full flex-col justify-between gap-8 p-6 sm:p-8 lg:p-10">
-              <motion.div
+              <m.div
                 custom={0}
                 variants={itemVariants}
                 initial="hidden"
@@ -226,7 +226,7 @@ export default function LoginPage() {
                   {statusItems.map((item, index) => {
                     const Icon = item.icon
                     return (
-                      <motion.div
+                      <m.div
                         key={item.labelKey}
                         custom={index + 1}
                         variants={itemVariants}
@@ -236,17 +236,17 @@ export default function LoginPage() {
                       >
                         <Icon size={14} className="text-dark-gold" />
                         <span>{t(item.labelKey)}</span>
-                      </motion.div>
+                      </m.div>
                     )
                   })}
                 </div>
-              </motion.div>
+              </m.div>
 
               <div className="grid gap-4 sm:grid-cols-3">
                 {featureItems.map((item, index) => {
                   const Icon = item.icon
                   return (
-                    <motion.div
+                    <m.div
                       key={item.titleKey}
                       custom={index + 4}
                       variants={itemVariants}
@@ -263,14 +263,14 @@ export default function LoginPage() {
                       <p className="mt-2 text-sm leading-6 text-[#8f7f66]">
                         {t(item.descriptionKey)}
                       </p>
-                    </motion.div>
+                    </m.div>
                   )
                 })}
               </div>
             </div>
-          </motion.section>
+          </m.section>
 
-          <motion.section
+          <m.section
             variants={cardVariants}
             initial="hidden"
             animate="visible"
@@ -283,7 +283,7 @@ export default function LoginPage() {
               <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.02),transparent_16%,transparent_84%,rgba(255,255,255,0.03))]" />
 
               <div className="relative p-6 sm:p-8">
-                <motion.div
+                <m.div
                   custom={0}
                   variants={itemVariants}
                   initial="hidden"
@@ -309,10 +309,10 @@ export default function LoginPage() {
                       <Boxes size={22} />
                     </div>
                   </div>
-                </motion.div>
+                </m.div>
 
                 <form onSubmit={handleSubmit} className="space-y-5">
-                  <motion.div
+                  <m.div
                     custom={1}
                     variants={itemVariants}
                     initial="hidden"
@@ -349,9 +349,9 @@ export default function LoginPage() {
                         required
                       />
                     </div>
-                  </motion.div>
+                  </m.div>
 
-                  <motion.div
+                  <m.div
                     custom={2}
                     variants={itemVariants}
                     initial="hidden"
@@ -394,18 +394,18 @@ export default function LoginPage() {
                         {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                       </button>
                     </div>
-                  </motion.div>
+                  </m.div>
 
                   <AnimatePresence mode="wait">
                     {errorContent && (
-                      <motion.div
+                      <m.div
                         variants={shakeVariants}
                         animate="shake"
                         initial={{ opacity: 0, height: 0 }}
                         exit={{ opacity: 0, height: 0 }}
                         className="overflow-hidden"
                       >
-                        <motion.div
+                        <m.div
                           initial={{ opacity: 0, y: -8 }}
                           animate={{ opacity: 1, y: 0 }}
                           exit={{ opacity: 0, y: -8 }}
@@ -422,18 +422,18 @@ export default function LoginPage() {
                               {errorContent.description}
                             </p>
                           </div>
-                        </motion.div>
-                      </motion.div>
+                        </m.div>
+                      </m.div>
                     )}
                   </AnimatePresence>
 
-                  <motion.div
+                  <m.div
                     custom={3}
                     variants={itemVariants}
                     initial="hidden"
                     animate="visible"
                   >
-                    <motion.button
+                    <m.button
                       type="submit"
                       disabled={isSubmitDisabled}
                       whileHover={{ scale: 1.01 }}
@@ -447,11 +447,11 @@ export default function LoginPage() {
                         <LogIn size={16} className="relative" />
                       )}
                       <span className="relative">{t('login.submit')}</span>
-                    </motion.button>
-                  </motion.div>
+                    </m.button>
+                  </m.div>
                 </form>
 
-                <motion.div
+                <m.div
                   custom={4}
                   variants={itemVariants}
                   initial="hidden"
@@ -466,9 +466,9 @@ export default function LoginPage() {
                       {t('login.or')}
                     </span>
                   </div>
-                </motion.div>
+                </m.div>
 
-                <motion.div
+                <m.div
                   custom={5}
                   variants={itemVariants}
                   initial="hidden"
@@ -484,10 +484,10 @@ export default function LoginPage() {
                     <span>{t('login.signUp')}</span>
                     <ArrowRight size={15} className="text-skin-muted" />
                   </Link>
-                </motion.div>
+                </m.div>
               </div>
             </div>
-          </motion.section>
+          </m.section>
         </div>
       </div>
     </div>

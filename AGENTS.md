@@ -67,6 +67,12 @@ bo'yicha), narx bildirishnomalari, xarita, chat va boshqalar.
 - O'yin versiyasi **5.9.0** bazada ataylab saqlangan (5.23.0 bilan bir xil) — o'chirmang.
 - Fayl oxirlari: ko'p fayllar CRLF. `.sh` va `.cron` doim LF (`.gitattributes`).
   Tahrirda mavjud oxirni saqlang.
+- Frontend bundle bo'laklarga bo'lingan — asosiy chunk'ni qayta og'irlashtirmang:
+  - sahifalar `App.tsx` da `lazy()`; yangi sahifa ham shunday qo'shiladi;
+  - brauzer faqat tanlangan tilni yuklaydi, zaxira til yo'q — yangi tarjima kaliti **4 ta tilda
+    ham** bo'lishi shart (`src/i18n/locales.test.ts` tekshiradi);
+  - animatsiyada `motion.div` emas, `m.div` (`LazyMotion`, `utils/motionFeatures.ts`);
+  - `vite.config.ts` dagi `manualChunks` ga faqat ilova ochilishida baribir kerak kutubxonalar.
 
 ## Lokal ishga tushirish
 
@@ -188,4 +194,4 @@ Oddiy kod o'zgarishlari (PR → CI → merge → avtomatik deploy) SSH'siz ham t
 
 Ochiq g'oyalar (foydalanuvchi hali so'ramagan):
 
-- Asosiy JS bundle hajmini kichraytirish (code splitting).
+- Hozircha yo'q.

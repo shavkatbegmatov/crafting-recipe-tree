@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { motion } from 'framer-motion'
+import { m } from 'framer-motion'
 import { AlarmClock, Bell, BellRing, Bot, CircleDollarSign, Gem, ShieldQuestion, ShieldCheck, XCircle, Check, AtSign, TrendingUp, TrendingDown } from 'lucide-react'
 import type { TFunction } from 'i18next'
 import {
@@ -244,7 +244,7 @@ export default function NotificationBell() {
 
       {/* Ochilish animatsiyali, yopilish darhol — backdrop bilan bir xil sabab. */}
       {open && (
-          <motion.div
+          <m.div
             key="notif-panel"
             initial={{ opacity: 0, y: -4, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -304,7 +304,7 @@ export default function NotificationBell() {
             >
               {t('notification.viewAll')}
             </Link>
-          </motion.div>
+          </m.div>
         )}
     </div>
 

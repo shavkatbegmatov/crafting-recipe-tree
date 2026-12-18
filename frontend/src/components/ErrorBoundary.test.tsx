@@ -64,4 +64,17 @@ describe('ErrorBoundary', () => {
     expect(tryReload).not.toHaveBeenCalled()
     expect(host.textContent).toContain('Something went wrong')
   })
+
+  it('sahifa chegarasi (inline): boshqa sahifaga o\'tilganda xato tozalanadi', () => {
+    const page = (path: string, child: JSX.Element) =>
+      act(() => {
+        root.render(<ErrorBoundary inline resetKey={path}>{child}</ErrorBoundary>)
+      })
+    page('/map', <Boom error={new Error('boom')} />)
+    expect(host.textContent).toContain('Something went wrong')
+    expect(host.querySelector('.min-h-screen')).toBeNull()
+
+    page('/trade', <p>trade page</p>)
+    expect(host.textContent).toBe('trade page')
+  })
 })

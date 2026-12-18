@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronRight, ChevronDown } from 'lucide-react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { m, AnimatePresence } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
 import type { RecipeTreeNode } from '../../api/types'
 import { useCategories } from '../../hooks/useItems'
@@ -130,7 +130,7 @@ export default function TreeNode({
 
       <AnimatePresence initial={false}>
         {isOpen && hasChildren && (
-          <motion.div
+          <m.div
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
@@ -148,7 +148,7 @@ export default function TreeNode({
                 inventory={inventory}
               />
             ))}
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </div>

@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useLayoutEffect, type KeyboardEvent, type ChangeEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { motion } from 'framer-motion'
+import { m } from 'framer-motion'
 import {
   MessageCircle, X, Send, Shield, Crown, Loader2, LogIn, Megaphone,
   Reply, Pencil, Trash2, CornerUpLeft, SmilePlus, Search, Paperclip,
@@ -171,7 +171,7 @@ function ChatRow({
   )
 
   return (
-    <motion.div
+    <m.div
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.18 }}
@@ -254,7 +254,7 @@ function ChatRow({
           <span className="text-[10px] text-skin-muted/70 mt-0.5 mx-1 select-none">{formatTime(msg.createdAt)}</span>
         )}
       </div>
-    </motion.div>
+    </m.div>
   )
 }
 
@@ -268,6 +268,16 @@ export default function ChatPanel({ open, onClose }: { open: boolean; onClose: (
     loadingHistory, loadingMore, hasMore, loadMore, onlineUsers, typingUsers,
   } = useChat(open)
   const { data: announcement } = useAnnouncement(open)
+
+  // Panel lazy yuklanadi va birinchi marta darhol ochiq holda mount bo'lishi mumkin. Surilib
+  // chiqish animatsiyasi ishlashi uchun avval yopiq holat hisoblanadi (offsetWidth), keyin ochiladi.
+  const drawerRef = useRef<HTMLDivElement>(null)
+  const [entered, setEntered] = useState(false)
+  useEffect(() => {
+    void drawerRef.current?.offsetWidth
+    setEntered(true)
+  }, [])
+  const shown = open && entered
 
   const [draft, setDraft] = useState('')
   const [replyingTo, setReplyingTo] = useState<ChatMessageDto | null>(null)
@@ -455,12 +465,13 @@ export default function ChatPanel({ open, onClose }: { open: boolean; onClose: (
       <div
         onClick={onClose}
         className={`fixed inset-x-0 bottom-0 top-14 z-30 bg-black/50 transition-opacity duration-200 lg:hidden ${
-          open ? 'opacity-100' : 'pointer-events-none opacity-0'
+          shown ? 'opacity-100' : 'pointer-events-none opacity-0'
         }`}
       />
       {/* Drawer — o'ngdan to'liq balandlik, header ostidan. Inline transform — ishonchli, reduced-motion-safe */}
       <div
-        style={{ transform: open ? 'translateX(0)' : 'translateX(100%)' }}
+        ref={drawerRef}
+        style={{ transform: shown ? 'translateX(0)' : 'translateX(100%)' }}
         className="fixed top-14 right-0 bottom-0 w-full max-w-96 z-40
                    bg-dark-card border-l border-dark-border shadow-2xl shadow-black/40
                    flex flex-col overflow-hidden transition-transform duration-300 ease-out"
