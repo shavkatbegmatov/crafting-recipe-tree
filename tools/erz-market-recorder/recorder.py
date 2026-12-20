@@ -588,6 +588,17 @@ def single_instance():
         sys.exit('Recorder allaqachon ishlayapti (boshqa oynada yoki Task Scheduler xizmati orqali).')
 
 
+def log_rebind(old_ip: str | None, new_ip: str) -> None:
+    """Qaysi tarmoq kartasi tinglanayotgani: kompyuter tarmog'i o'zgarganini logdan ko'rish uchun."""
+    stamp = _stamp(time.time())
+    if old_ip is None:
+        print(f'[{stamp}] Tarmoq kartasi: {new_ip}')
+    elif old_ip == new_ip:
+        print(f'[{stamp}] Tarmoq kartasi {new_ip} qayta ochildi (ulanish uzilib qolgan edi)')
+    else:
+        print(f'[{stamp}] Tarmoq o\'zgardi: {old_ip} → {new_ip}, tinglash yangi kartada davom etadi')
+
+
 def cmd_run(a):
     single_instance()
     db = open_db(a.db)
@@ -602,7 +613,7 @@ def cmd_run(a):
         pusher.start()
         live.start()
     try:
-        for pkt, ts in erz_capture.sniff(a.server):
+        for pkt, ts in erz_capture.sniff(a.server, on_rebind=log_rebind):
             demux.ip_packet(pkt, ts)
     except PermissionError:
         sys.exit('Administrator huquqi kerak (start-recorder.bat orqali ishga tushiring).')

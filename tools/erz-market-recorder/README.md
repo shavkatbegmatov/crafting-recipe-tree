@@ -298,6 +298,10 @@ o'z tokeni bilan yuborilgan botlarni ko'radi; saytda nuqtalar 30 kun saqlanadi.
 - Windows'ning `pktmon` vositasi Wi-Fi'da paketlarning katta qismini tashlab yuboradi — sinov uchun
   ham raw socket rejimi ishonchliroq.
 - Server IP'si o'zgarsa: `python recorder.py --server <ip> run`.
+- Recorder o'yin serveriga yo'l boradigan tarmoq kartasini tinglaydi va bu yo'lni har 15 soniyada
+  qayta tekshiradi. Kompyuter boshqa tarmoqqa o'tsa (Wi-Fi ↔ kabel, VPN) yoki karta uzilib qolsa,
+  tinglash o'zi joriy kartaga o'tadi — qayta ishga tushirish shart emas. Logda:
+  `Tarmoq kartasi: 192.168.1.10` (boshida), `Tarmoq o'zgardi: … → …` (o'tganda).
 - O'yin protokolini tahlil qilish o'yin foydalanish shartlariga zid bo'lishi mumkin; vosita faqat
   shaxsiy foydalanish uchun, serverga hech narsa yubormaydi.
 

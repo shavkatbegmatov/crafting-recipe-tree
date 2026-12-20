@@ -201,29 +201,99 @@ def local_ip_for(server: str) -> str:
         s.close()
 
 
-def sniff(servers=DEFAULT_SERVERS) -> Iterator[tuple[bytes, float]]:
-    """Raw socket orqali IP paketlarni beradi (Windows, administrator)."""
+ROUTE_CHECK_SECONDS = 15.0  # o'yin serveriga yo'l qaysi kartadan o'tishi shu oraliqda tekshiriladi
+_REOPEN_PAUSE = 1.0  # buzilgan socket'ni qayta ochishdan oldin
+
+
+def open_raw(ip: str) -> socket.socket:
+    """`ip` manzilli tarmoq kartasidagi barcha IP paketlar nusxasini o'qiydigan raw socket."""
     s = socket.socket(socket.AF_INET, socket.SOCK_RAW, socket.IPPROTO_IP)
-    s.bind((local_ip_for(servers[0]), 0))
-    s.setsockopt(socket.IPPROTO_IP, socket.IP_HDRINCL, 1)
     try:
-        s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 32 * 1024 * 1024)
+        s.bind((ip, 0))
+        s.setsockopt(socket.IPPROTO_IP, socket.IP_HDRINCL, 1)
+        try:
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 32 * 1024 * 1024)
+        except OSError:
+            pass
+        s.ioctl(socket.SIO_RCVALL, socket.RCVALL_ON)
+        s.settimeout(1.0)
+    except BaseException:
+        s.close()
+        raise
+    return s
+
+
+def close_raw(s) -> None:
+    try:
+        s.ioctl(socket.SIO_RCVALL, socket.RCVALL_OFF)
     except OSError:
-        pass
-    s.ioctl(socket.SIO_RCVALL, socket.RCVALL_ON)
-    s.settimeout(1.0)
+        pass  # karta allaqachon yo'q
+    finally:
+        s.close()
+
+
+def sniff(servers=DEFAULT_SERVERS, *, on_rebind: Callable[[str | None, str], None] | None = None,
+          route: Callable[[str], str] = local_ip_for, opener=open_raw, closer=close_raw,
+          clock: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep,
+          check_every: float = ROUTE_CHECK_SECONDS) -> Iterator[tuple[bytes, float]]:
+    """Raw socket orqali IP paketlarni beradi (Windows, administrator).
+
+    Socket o'yin serveriga yo'l boradigan tarmoq kartasiga bog'lanadi. Kompyuter boshqa
+    tarmoqqa o'tsa (Wi-Fi ↔ kabel, VPN), u eski kartada qolib, xatosiz jim turib qolardi.
+    Shuning uchun yo'l har `check_every` soniyada qayta tekshiriladi: karta o'zgarsa yoki socket
+    xato bersa, u joriy kartada qayta ochiladi. `on_rebind(eski, yangi)` — ochilganda (boshida
+    `eski` = None) xabar berish uchun. Birinchi ochilish xatosi (administrator huquqi yo'q)
+    chaqiruvchiga o'tadi; keyingilari esa keyingi tekshiruvda qayta urinib ko'riladi.
+    """
+    ip = route(servers[0])
+    s = opener(ip)
+    if on_rebind:
+        on_rebind(None, ip)
+    opened_at = clock()
+    next_check = opened_at + check_every
     try:
         while True:
-            try:
-                pkt = s.recv(65535)
-            except socket.timeout:
+            if s is None:
+                sleep(_REOPEN_PAUSE)
+            else:
+                try:
+                    pkt = s.recv(65535)
+                except socket.timeout:
+                    pkt = None
+                except OSError:
+                    # Karta o'chdi yoki manzili olib tashlandi — bu socket endi hech narsa olmaydi.
+                    closer(s)
+                    s = None
+                    pkt = None
+                    now = clock()
+                    # Yangi ochilgani ham darhol buzilsa — logni to'ldirmaslik uchun to'liq oraliq kutiladi.
+                    next_check = now + (check_every if now - opened_at < check_every else _REOPEN_PAUSE)
+                if pkt:
+                    yield pkt, time.time()
+            now = clock()
+            if now < next_check:
                 continue
-            yield pkt, time.time()
+            next_check = now + check_every
+            try:
+                new_ip = route(servers[0])
+            except OSError:
+                continue  # tarmoq hali yo'q — joriy socket qoladi, keyingi tekshiruvda yana
+            if s is not None and new_ip == ip:
+                continue
+            if s is not None:
+                closer(s)
+                s = None
+            try:
+                s = opener(new_ip)
+            except OSError:
+                continue  # karta hali tayyor emas — keyingi tekshiruvda yana urinadi
+            opened_at = clock()
+            if on_rebind:
+                on_rebind(ip, new_ip)
+            ip = new_ip
     finally:
-        try:
-            s.ioctl(socket.SIO_RCVALL, socket.RCVALL_OFF)
-        finally:
-            s.close()
+        if s is not None:
+            closer(s)
 
 
 def read_pcapng(path: str) -> Iterator[tuple[bytes, float]]:
