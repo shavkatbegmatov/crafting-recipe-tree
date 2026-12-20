@@ -889,6 +889,54 @@ def find_bot_positions(
             if s['pos'] is not None]
 
 
+def _parse_init_bot_entry(frame: bytes, p: int) -> tuple[dict, int] | None:
+    """Kirishdagi bot ro'yxati yozuvi: `uuid | u8 | i32 x | i32 y | dum` — joy bayroq 0 bo'lsa ham bor."""
+    if p + 25 > len(frame) or not _is_uuid4(frame, p) or frame[p + 16] not in (0, 1):
+        return None
+    x, y = struct.unpack_from('<ii', frame, p + 17)
+    if not (0 <= x < _MAX_CELL_COORD and 0 <= y < _MAX_CELL_COORD):
+        return None
+    tail = _parse_patch_tail(frame, p + 25)
+    if tail is None:
+        return None
+    telemetry, end = tail
+    return {'bot_id': str(uuid.UUID(bytes=bytes(frame[p:p + 16]))), 'pos': (x, y), **telemetry}, end
+
+
+def find_init_bot_states(frame: bytes, own_bots: set[str] | frozenset[str] | dict) -> list[dict]:
+    """O'yinga kirishdagi (SCInitGameplay, 8) bot ro'yxati: `u8 n | n × yozuv` — `find_bot_states` bilan bir xil.
+
+    Bot ro'yxati patch'i o'yin oynasi faol bo'lganda keladi; o'yin yig'ilgan yoki bot turib qolgan
+    bo'lsa, u haqida soatlab hech narsa kelmasligi mumkin. Kirishda esa server barcha botlarni joyi,
+    energiyasi va yuki bilan bir marta yuboradi. Patch'dan farqi: yozuvdagi bayroq 0 bo'lsa ham joy
+    (`x`, `y`) yoziladi. Ro'yxat to'liq o'qilsagina olinadi va faqat ma'lum o'z botlari qaytadi —
+    freymdagi boshqa ro'yxatlar (masalan, qazish tarixi) bilan adashmaslik uchun.
+    """
+    if not frame or frame[0] != TYPE_INIT_GAMEPLAY or not own_bots:
+        return []
+    out: dict[str, dict] = {}
+    for bot_id in own_bots:
+        key = uuid.UUID(bot_id).bytes
+        i = frame.find(key, 1)
+        while i >= 1:
+            n = frame[i - 1]
+            if 1 <= n <= _MAX_PATCH_BOTS:
+                entries: list[dict] = []
+                p = i
+                for _ in range(n):
+                    parsed = _parse_init_bot_entry(frame, p)
+                    if parsed is None:
+                        break
+                    entries.append(parsed[0])
+                    p = parsed[1]
+                if len(entries) == n:
+                    for e in entries:
+                        if e['bot_id'] in own_bots:
+                            out.setdefault(e['bot_id'], e)
+            i = frame.find(key, i + 1)
+    return list(out.values())
+
+
 def own_bot_ids(frame: bytes, known_bots: set[str] | frozenset[str] = frozenset()) -> set[str]:
     """O'yinchining o'z botlari id'lari.
 

@@ -36,7 +36,8 @@ import market_db
 import site_sync
 from erz_protocol import (BOT_NAME_FRAME_TYPES, ITEM_ID, TYPE_INIT_GAMEPLAY, TYPE_USER_BASE_INVENTORY,
                           find_base_inventories, find_bot_extractions, find_bot_inventories, find_bot_moves,
-                          find_bot_names, find_bot_states, find_map_chunks, find_market_deals_events,
+                          find_bot_names, find_bot_positions, find_bot_states, find_init_bot_states,
+                          find_map_chunks, find_market_deals_events,
                           find_market_messages, find_user_info, has_message_type, is_piece, message_starts,
                           own_bot_ids, parse_user_inventory)
 
@@ -290,6 +291,15 @@ class Recorder:
                 self.on_bot_names(find_bot_names(frame, list(self.own_bots)), ts)
         moves = find_bot_moves(frame)
         states = find_bot_states(frame, self.own_bots.keys())
+        if frame[0] == TYPE_INIT_GAMEPLAY:
+            # Kirishda barcha botlar joyi bilan keladi: turgan yoki energiyasi tugagan botlar haqida
+            # keyin soatlab hech narsa kelmasligi mumkin — saytda ular shu ro'yxatdan ko'rinadi.
+            init_states = find_init_bot_states(frame, self.own_bots.keys())
+            if init_states:
+                init_ids = {s['bot_id'] for s in init_states}
+                states = [s for s in states if s['bot_id'] not in init_ids] + init_states
+                names = ', '.join(self.own_bots.get(s['bot_id']) or s['bot_id'][:8] for s in init_states)
+                print(f'[{_stamp(ts)}] Kirishda botlar ro\'yxati: {names}')
         by_bot: dict[str, list[tuple[int, int, int, int]]] = {}
         for bot_id, x0, y0, x1, y1 in moves:
             by_bot.setdefault(bot_id, []).append((x0, y0, x1, y1))
@@ -897,6 +907,9 @@ def cmd_import_map(a):
                 for x0, y0, x1, y1 in bot_tracks.order_moves(steps, (cur[1], cur[2]) if cur else None):
                     pts += tracks.add(bot_id, ts, x0, y0, x1, y1)
             pts += [p for b, x, y in find_bot_positions(frame, own.keys()) for p in tracks.observe(b, ts, x, y)]
+            if frame[0] == TYPE_INIT_GAMEPLAY:
+                known = set(own) | set(market_db.own_bots(db))
+                pts += [p for s in find_init_bot_states(frame, known) for p in tracks.observe(s['bot_id'], ts, *s['pos'])]
             points += market_db.save_track_points(db, pts) if pts else 0
         db.commit()
         print(f'{path}: {n} chunk yozildi')
