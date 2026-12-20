@@ -283,7 +283,13 @@ o'z tokeni bilan yuborilgan botlarni ko'radi; saytda nuqtalar 30 kun saqlanadi.
 - **Joy** — bot ro'yxati patch'i (`SCBotListDynamicPatch`, tur 17; ko'pincha 75-turdagi to'plam freym
   ichida): `11 | u8 n | n × (uuid | 01 | i32 x | i32 y | u8 | f64 × 3 | u8 | u32)` — 55 baytlik yozuv.
   Har bir o'z boti uchun ~1 soniyada keladi, bot kamera ko'rmaydigan joyda bo'lsa ham. Shu xabarda
-  bor botlar — o'yinchining o'z botlari.
+  bor botlar — o'yinchining o'z botlari. Lekin o'yin oynasi faol bo'lmasa yoki bot turib qolgan bo'lsa
+  (masalan, energiyasi tugagan), u haqida soatlab hech narsa kelmasligi mumkin.
+- **Kirishdagi ro'yxat** — o'yinga kirishda (8-freym, `SCInitGameplay`) server barcha botlarni bir marta
+  yuboradi: `u8 n | n × yozuv`, yozuv patch'dagi bilan bir xil, faqat bayroq 0 bo'lsa ham `x`, `y` bor.
+  Recorder shundan har bir ma'lum o'z botining joyi, energiyasi va yukini oladi — saytda kirishdan keyin
+  barcha botlar ko'rinadi. Logda: `Kirishda botlar ro'yxati: Bot 0, Bot 1, …`. Recorder o'yinga
+  kirishdan oldin ishlab turishi kerak.
 - **Qadam** (`SCChunkingTickUpdateChunkUpdateInfo` ichidagi hodisa, tur 49): `31 00 n 04 u8 | uuid |
   i32 x0 | i32 y0 | 3 | 3 | i32 x1 | i32 y1 | 3 | 3 | f32 qadam vaqti`. Faqat kamera ko'rayotgan
   chunk'lar uchun keladi, lekin har hujayra.
