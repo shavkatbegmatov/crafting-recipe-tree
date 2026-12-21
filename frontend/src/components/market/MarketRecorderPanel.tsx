@@ -5,8 +5,40 @@ import { Check, ChevronDown, ChevronRight, Copy, Download, KeyRound, Plug, Trash
 import axios from 'axios'
 import { useCreateMarketToken, useMarketRecorders, useMarketTokens, useRevokeMarketToken } from '../../hooks/useMarket'
 import { RECORDER_ZIP_URL, type MarketRecorder } from '../../api/market'
+import type { RecorderHealth } from '../../api/recorderHealth'
 import { getErrorMessage } from '../../utils/errorMessage'
 import { intlLocale, relativeTime } from '../../utils/market'
+import TelegramConnect from './TelegramConnect'
+
+const HEALTH_STYLE: Record<RecorderHealth['status'], string> = {
+  online: 'border-emerald-500/40 text-emerald-400',
+  idle: 'border-dark-border text-skin-muted',
+  no_traffic: 'border-amber-500/40 text-amber-400',
+  offline: 'border-dark-border text-skin-dark',
+}
+
+/**
+ * Recorder holati (har daqiqadagi heartbeat'dan): ishlayapti, o'yinni kutyapti, o'yin ochiq,
+ * lekin trafikni ko'rmayapti yoki aloqada emas. Batafsili — `title` da.
+ */
+function HealthBadge({ health, locale }: { health: RecorderHealth; locale: string }) {
+  const { t } = useTranslation()
+  const ago = (iso: string | null) => (iso ? relativeTime(iso, locale) : t('market.recorder.health.noPackets'))
+  const detail = health.status === 'offline'
+    ? t('market.recorder.health.lastSignal', { ago: ago(health.heartbeatAt) })
+    : t('market.recorder.health.lastPacket', { ago: ago(health.lastPacketAt) })
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] ${HEALTH_STYLE[health.status]}`}
+      title={`${t(`market.recorder.health.hint_${health.status}`)} · ${detail}`}
+      data-testid="recorder-health"
+      data-status={health.status}
+    >
+      <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
+      {t(`market.recorder.health.${health.status}`)}
+    </span>
+  )
+}
 
 /** Sayt manzili — recorder shu manzilga yuboradi (frontend API'ga qaysi manzil orqali chiqsa). */
 function siteApiUrl(): string {
@@ -179,6 +211,7 @@ export default function MarketRecorderPanel({ defaultOpen, canRecord, isAdmin, u
                       <li key={tk.id} className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 ${tk.revokedAt ? 'opacity-50' : ''}`}>
                         <span className="text-skin-base">{tk.name}</span>
                         <code className="font-mono text-[11px]">{tk.prefix}…</code>
+                        {!tk.revokedAt && tk.health && <HealthBadge health={tk.health} locale={locale} />}
                         <span>{t('market.recorder.lastUsed')}: {fmt(tk.lastUsedAt)}</span>
                         {tk.revokedAt ? (
                           <span className="ml-auto">{t('market.recorder.revoked')}</span>
@@ -196,6 +229,12 @@ export default function MarketRecorderPanel({ defaultOpen, canRecord, isAdmin, u
                       </li>
                     ))}
                   </ul>
+                )}
+                {tokens && tokens.some((tk) => !tk.revokedAt) && (
+                  <div className="mt-1.5 space-y-1.5">
+                    <p className="text-skin-dark">{t('market.recorder.health.alertHint')}</p>
+                    <TelegramConnect compact type="RECORDER_ALERT" />
+                  </div>
                 )}
               </div>
             </>

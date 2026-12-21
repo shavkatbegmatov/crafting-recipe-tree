@@ -779,3 +779,88 @@ class LivePusher(threading.Thread):
                 self._failing = False
             self.mark_sent(bots, now)
             delay = LIVE_INTERVAL
+
+
+# --- recorder holati (heartbeat) ------------------------------------------------
+
+HEARTBEAT_PATH = '/api/market/recorder/heartbeat'
+HEARTBEAT_INTERVAL = 60.0
+LOCAL_STALL_WARN = 300.0  # o'yin ulangan, trafik shuncha soniya yo'q — logga ogohlantirish
+_HEARTBEAT_TIMEOUT = 10
+
+
+class HeartbeatPusher(threading.Thread):
+    """Har daqiqada saytga recorder holatini yuboradi: o'yin serverga ulanganmi va o'yin trafigi
+    oxirgi marta qachon ko'rilgan.
+
+    Sayt shundan egasini ogohlantiradi (saytda va Telegram'da): o'yin ulangan, lekin recorder
+    trafikni ko'rmayapti (masalan, tinglash noto'g'ri tarmoq kartasida qolgan). Heartbeat umuman
+    kelmasa, tokenlar ro'yxatida "aloqa yo'q" ko'rinadi. `last_packet` — o'yin serveridan oxirgi
+    paket vaqti (unix) yoki None, `game_connected` — True/False yoki None (aniqlab bo'lmadi).
+    """
+
+    def __init__(self, cfg: dict, last_packet, game_connected, clock=time.time,
+                 interval: float = HEARTBEAT_INTERVAL):
+        super().__init__(daemon=True, name='site-heartbeat')
+        self.cfg = cfg
+        self.last_packet = last_packet
+        self.game_connected = game_connected
+        self.clock = clock
+        self.interval = interval
+        self.started = clock()
+        self.stopped = False
+        self._failing = False
+        self._stalled = False
+
+    def payload(self, now: float) -> dict:
+        last = self.last_packet()
+        try:
+            connected = self.game_connected()
+        except Exception:  # noqa: BLE001 — holatni aniqlab bo'lmasa ham heartbeat ketsin
+            connected = None
+        # Paket hali bo'lmagan bo'lsa — recorder ishga tushgandan beri sanaladi
+        since = last if last is not None else self.started
+        return {
+            'startedAt': _iso_utc(self.started),
+            'gameConnected': connected,
+            'lastPacketAgo': max(0, int(now - since)),
+            'packetsSeen': last is not None,
+        }
+
+    def send_once(self, now: float) -> bool:
+        """Bitta heartbeat. False — token qabul qilinmadi, yuborishni to'xtatish kerak."""
+        p = self.payload(now)
+        stalled = p['gameConnected'] is True and p['lastPacketAgo'] >= LOCAL_STALL_WARN
+        if stalled != self._stalled:
+            self._stalled = stalled
+            if stalled:
+                print(f'[{_iso_utc(now)}] Diqqat: o\'yin serverga ulangan, lekin {p["lastPacketAgo"] // 60} '
+                      f'daqiqadan beri o\'yin trafigi ko\'rinmayapti')
+            else:
+                print(f'[{_iso_utc(now)}] O\'yin trafigi yana ko\'rinmoqda')
+        try:
+            push(self.cfg, p, HEARTBEAT_PATH, timeout=_HEARTBEAT_TIMEOUT)
+        except AuthError as e:
+            print(f'    [sayt] heartbeat: token qabul qilinmadi ({e}) — to\'xtatildi')
+            return False
+        except (Rejected, RetryLater) as e:
+            # 404 — saytning eski versiyasi; keyingi daqiqada yana
+            if not self._failing:
+                print(f'    [sayt] heartbeat yuborilmadi ({e}) — keyingi daqiqada qayta uriniladi')
+                self._failing = True
+            return True
+        if self._failing:
+            print('    [sayt] heartbeat yana yuborilmoqda')
+            self._failing = False
+        return True
+
+    def run(self):
+        while not self.stopped:
+            try:
+                if not self.send_once(self.clock()):
+                    return
+            except Exception as e:  # noqa: BLE001 — oqim o'lmasligi kerak
+                if not self._failing:
+                    print(f'    [sayt] heartbeat xatosi ({type(e).__name__}: {e})')
+                    self._failing = True
+            time.sleep(self.interval)

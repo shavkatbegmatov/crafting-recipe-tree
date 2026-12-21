@@ -6,6 +6,7 @@ import com.crafttree.service.GameStorageService;
 import com.crafttree.service.MarketDealService;
 import com.crafttree.service.MarketService;
 import com.crafttree.service.MarketTokenService;
+import com.crafttree.service.RecorderHealthService;
 import com.crafttree.service.WalletAlertService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -16,6 +17,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
@@ -30,6 +32,7 @@ import java.util.Map;
  *   <li>{@code POST /bases/seen} — recorder: market ochiq, narxlar o'zgarmagan (xuddi shu token).</li>
  *   <li>{@code POST /wallet} — recorder: o'yinchining joriy ₣ balansi (xuddi shu token).</li>
  *   <li>{@code POST /deals} — recorder: o'yinchining aniq market bitimlari (xuddi shu token).</li>
+ *   <li>{@code POST /recorder/heartbeat} — recorder holati har daqiqada (xuddi shu token).</li>
  *   <li>Qolgan GET'lar — saytga kirgan foydalanuvchilar uchun.</li>
  * </ul>
  */
@@ -46,6 +49,7 @@ public class MarketController {
     private final GameStorageService gameStorageService;
     private final WalletAlertService walletAlertService;
     private final MarketDealService marketDealService;
+    private final RecorderHealthService recorderHealthService;
 
     @PostMapping("/snapshots")
     @Operation(summary = "Recorder'dan market snapshoti qabul qilish (X-Market-Token)")
@@ -101,6 +105,17 @@ public class MarketController {
             @Valid @RequestBody MarketDealsRequest request) {
         User owner = tokenService.authenticate(token);
         return marketDealService.ingest(owner, request);
+    }
+
+    @PostMapping("/recorder/heartbeat")
+    @Operation(summary = "Recorder holati har daqiqada (X-Market-Token): o'yin ulangan, lekin trafik "
+            + "ko'rinmasa egasiga sayt va Telegram xabari")
+    public Map<String, Object> heartbeat(
+            @RequestHeader(value = TOKEN_HEADER, required = false) String token,
+            @Valid @RequestBody RecorderHeartbeatRequest request) {
+        MarketTokenService.RecorderAuth auth = tokenService.authenticateRecorder(token);
+        recorderHealthService.heartbeat(auth, request, Instant.now());
+        return Map.of("ok", true);
     }
 
     @GetMapping("/deals")

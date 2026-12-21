@@ -656,6 +656,20 @@
       "step4": "O'yinda istalgan habda marketni oching — narxlar bu yerda bir daqiqa ichida paydo bo'ladi.",
       "manual": "Qo'lda sozlash (recorder papkasida)",
       "forbidden": "Recorder huquqi yo'q — administratorga murojaat qiling.",
+      "health": {
+        "online": "ishlayapti",
+        "idle": "o'yinni kutyapti",
+        "no_traffic": "o'yinni ko'rmayapti",
+        "offline": "aloqa yo'q",
+        "hint_online": "Recorder o'yin trafigini ko'ryapti",
+        "hint_idle": "Recorder ishga tushgan, o'yin ochilmagan",
+        "hint_no_traffic": "O'yin serverga ulangan, lekin recorder uning trafigini ko'rmayapti — recorder'ni qayta ishga tushiring",
+        "hint_offline": "Recorder aloqaga chiqmayapti: o'chiq, kompyuter uxlayapti yoki internet yo'q",
+        "lastPacket": "o'yin trafigi: {{ago}}",
+        "lastSignal": "oxirgi signal: {{ago}}",
+        "noPackets": "yo'q",
+        "alertHint": "Recorder ochiq o'yinni 10 daqiqadan ko'p ko'rmasa, bildirishnoma keladi — saytda va Telegram'da."
+      },
       "recorders": {
         "title": "Kim ma'lumot yuboradi (7 kun)",
         "hint": "Huquq vilka tugmasi bilan beriladi:",
@@ -895,7 +909,9 @@
       "BOT_ALERT_ENERGY": "{{bot}}: energiya tugadi ({{coords}})",
       "MAP_DEPOSIT_BOT": "{{bot}} boy kon yonida: {{rock}} ({{place}}, {{coords}})",
       "MAP_DEPOSIT_CHUNK": "Yangi boy kon topildi: {{rock}} ({{place}}, {{coords}})",
-      "CONTRACT_DEADLINE": "«{{title}}» kontrakti muddati — {{timeLeft}} qoldi (bajarildi {{progress}}%)"
+      "CONTRACT_DEADLINE": "«{{title}}» kontrakti muddati — {{timeLeft}} qoldi (bajarildi {{progress}}%)",
+      "RECORDER_ALERT_NO_TRAFFIC": "«{{recorder}}» recorder'i {{minutes}} daqiqadan beri o'yinni ko'rmayapti — narxlar, omborlar va botlar saytga kelmayapti. Recorder'ni qayta ishga tushiring",
+      "RECORDER_ALERT_RESUMED": "«{{recorder}}» recorder'i o'yin trafigini yana ko'ryapti"
     },
     "priceAlertGeneric": "Narx bildirishnomasi ishladi",
     "routeAlertGeneric": "Foydali yo'llar paydo bo'ldi",
@@ -909,6 +925,7 @@
     "botAlertGeneric": "Bot holati haqida bildirishnoma",
     "mapDepositGeneric": "Xaritada boy kon topildi",
     "contractDeadlineGeneric": "Kontrakt muddati tugayapti",
+    "recorderAlertGeneric": "Recorder o'yinni ko'rmayapti",
     "viewAll": "Barcha bildirishnomalar →"
   },
   "chatAdmin": {
@@ -1839,6 +1856,7 @@
       "bots": "Botlar (to'xtash, trum, energiya)",
       "deposits": "Xaritadagi boy konlar",
       "contracts": "Kontrakt muddatlari",
+      "recorder": "Recorder nosozliklari",
       "mentions": "Chatda eslatishlar",
       "access": "Admin huquqi arizalari"
     },
@@ -1965,6 +1983,7 @@
     "cat_bots": "Botlar",
     "cat_deposits": "Konlar",
     "cat_contracts": "Kontraktlar",
+    "cat_recorder": "Recorder",
     "cat_chat": "Chat"
   }
 }

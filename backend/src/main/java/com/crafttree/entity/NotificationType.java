@@ -44,6 +44,12 @@ public final class NotificationType {
     /** Foydalanuvchiga: tugallanmagan kontrakt muddati yaqinlashdi (params — JSON). */
     public static final String CONTRACT_DEADLINE = "CONTRACT_DEADLINE";
 
+    /**
+     * Recorder egasiga: o'yin ochiq, lekin recorder trafikni ko'rmayapti; keyin — yana ishlayapti
+     * (params — JSON, {@code kind}: {@code no_traffic} / {@code resumed}).
+     */
+    public static final String RECORDER_ALERT = "RECORDER_ALERT";
+
     private NotificationType() {
         // utility klass — instansiya yaratilmaydi
     }
