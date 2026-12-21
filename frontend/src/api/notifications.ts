@@ -13,6 +13,7 @@ export type NotificationType =
   | 'BOT_ALERT'
   | 'MAP_DEPOSIT_ALERT'
   | 'CONTRACT_DEADLINE'
+  | 'RECORDER_ALERT'
 
 export interface AppNotification {
   id: number

@@ -308,6 +308,14 @@ o'z tokeni bilan yuborilgan botlarni ko'radi; saytda nuqtalar 30 kun saqlanadi.
   qayta tekshiradi. Kompyuter boshqa tarmoqqa o'tsa (Wi-Fi ↔ kabel, VPN) yoki karta uzilib qolsa,
   tinglash o'zi joriy kartaga o'tadi — qayta ishga tushirish shart emas. Logda:
   `Tarmoq kartasi: 192.168.1.10` (boshida), `Tarmoq o'zgardi: … → …` (o'tganda).
+- Recorder har daqiqada saytga o'z holatini yuboradi (`/api/market/recorder/heartbeat`): o'yin
+  serverga ulanganmi va o'yin trafigi oxirgi marta qachon ko'rilgan. Ulanish Windows'ning lokal TCP
+  jadvalidan o'qiladi (`GetTcpTable`) — o'yin serveriga hech narsa yuborilmaydi. O'yin ochiq, lekin
+  trafik 10 daqiqadan ko'p ko'rinmasa, sayt token egasiga bildirishnoma yuboradi (Telegram ulangan
+  bo'lsa — u yerga ham), trafik qaytganda — "yana ishlayapti". Market sahifasidagi tokenlar
+  ro'yxatida har recorder holati ko'rinadi: ishlayapti / o'yinni kutyapti / o'yinni ko'rmayapti /
+  aloqa yo'q. Logda 5 daqiqadan keyin: `Diqqat: o'yin serverga ulangan, lekin … o'yin trafigi
+  ko'rinmayapti`.
 - O'yin protokolini tahlil qilish o'yin foydalanish shartlariga zid bo'lishi mumkin; vosita faqat
   shaxsiy foydalanish uchun, serverga hech narsa yubormaydi.
 

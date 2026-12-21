@@ -294,7 +294,8 @@ class TelegramTextsTest {
                         : NotificationType.WALLET_INCOME.equals(type) ? WALLET_INCOME_PARAMS
                         : NotificationType.BOT_ALERT.equals(type) ? BOT_IDLE_PARAMS
                         : NotificationType.MAP_DEPOSIT_ALERT.equals(type) ? MAP_DEPOSIT_BOT_PARAMS
-                        : NotificationType.CONTRACT_DEADLINE.equals(type) ? CONTRACT_DEADLINE_PARAMS : null;
+                        : NotificationType.CONTRACT_DEADLINE.equals(type) ? CONTRACT_DEADLINE_PARAMS
+                        : NotificationType.RECORDER_ALERT.equals(type) ? RECORDER_NO_TRAFFIC_PARAMS : null;
                 assertThat(TelegramTexts.notification(lang, type, "pilot", params, null))
                         .as("%s / %s", lang, type).isNotBlank();
             }
@@ -386,5 +387,29 @@ class TelegramTextsTest {
                 .contains("2h 45m");
         assertThat(TelegramTexts.contractDeadline("ru", "bad", null)).isNull();
         assertThat(TelegramTexts.supports(NotificationType.CONTRACT_DEADLINE)).isTrue();
+    }
+
+    private static final String RECORDER_NO_TRAFFIC_PARAMS =
+            "{\"kind\":\"no_traffic\",\"tokenId\":5,\"recorder\":\"Ish <PC>\",\"minutes\":12}";
+
+    @Test
+    @DisplayName("recorder holati: trafik yo'q / yana ishlayapti, 4 til, ekranlash, noma'lum kind — null")
+    void recorderAlert() {
+        assertThat(TelegramTexts.notification("ru", NotificationType.RECORDER_ALERT, null,
+                RECORDER_NO_TRAFFIC_PARAMS, "https://erz-online.uz/market"))
+                .isEqualTo("📡 <b>Рекордер не видит игру</b>\n"
+                        + "<b>Ish &lt;PC&gt;</b>: игра подключена к серверу, но трафика нет уже <b>12 мин</b> — "
+                        + "цены, склады и боты на сайт не приходят. Перезапустите рекордер.\n"
+                        + "<a href=\"https://erz-online.uz/market\">Открыть на сайте</a>");
+        assertThat(TelegramTexts.recorderAlert("uz", RECORDER_NO_TRAFFIC_PARAMS, null))
+                .contains("Recorder o'yinni ko'rmayapti")
+                .contains("<b>12 daq</b> davomida");
+        String resumed = "{\"kind\":\"resumed\",\"tokenId\":5,\"recorder\":\"Uy\"}";
+        assertThat(TelegramTexts.recorderAlert("en", resumed, null))
+                .isEqualTo("✅ <b>Recorder is working again</b>\n<b>Uy</b> sees game traffic again.");
+        assertThat(TelegramTexts.recorderAlert("uz-cyr", resumed, null)).contains("Рекордер яна ишлаяпти");
+        assertThat(TelegramTexts.recorderAlert("ru", "{\"kind\":\"other\"}", null)).isNull();
+        assertThat(TelegramTexts.recorderAlert("ru", "bad", null)).isNull();
+        assertThat(TelegramTexts.supports(NotificationType.RECORDER_ALERT)).isTrue();
     }
 }

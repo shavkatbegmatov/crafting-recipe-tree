@@ -5,6 +5,7 @@ import com.crafttree.dto.MarketTokenCreatedDto;
 import com.crafttree.dto.MarketTokenDto;
 import com.crafttree.entity.User;
 import com.crafttree.service.MarketTokenService;
+import com.crafttree.service.RecorderHealthService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -14,6 +15,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -28,11 +30,15 @@ import java.util.List;
 public class MarketTokenController {
 
     private final MarketTokenService tokenService;
+    private final RecorderHealthService recorderHealthService;
 
     @GetMapping
-    @Operation(summary = "Mening tokenlarim")
+    @Operation(summary = "Mening tokenlarim — har biri bilan ishlayotgan recorder holati bilan")
     public List<MarketTokenDto> list(@AuthenticationPrincipal User user) {
-        return tokenService.list(user);
+        Instant now = Instant.now();
+        return tokenService.list(user).stream()
+                .map(t -> t.withHealth(t.revokedAt() == null ? recorderHealthService.health(t.id(), now) : null))
+                .toList();
     }
 
     @PostMapping

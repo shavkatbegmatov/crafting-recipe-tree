@@ -6,6 +6,7 @@ administrator huquqi kerak; qo'shimcha kutubxona talab qilinmaydi.
 """
 from __future__ import annotations
 
+import os
 import socket
 import struct
 import time
@@ -165,6 +166,8 @@ class Demux:
         self.servers = {socket.inet_aton(s) for s in servers}
         self.on_binary = on_binary
         self.streams: dict[tuple, WsStream] = {}
+        # O'yin serveridan oxirgi TCP paket (unix) — heartbeat: recorder trafikni ko'ryaptimi
+        self.last_packet: float | None = None
 
     def ip_packet(self, ip: bytes, ts: float):
         if len(ip) < 20 or ip[0] >> 4 != 4 or ip[9] != 6:
@@ -172,6 +175,7 @@ class Demux:
         src = ip[12:16]
         if src not in self.servers:
             return
+        self.last_packet = ts
         ihl = (ip[0] & 15) * 4
         tot = struct.unpack_from('>H', ip, 2)[0]
         if tot == 0 or tot > len(ip):  # coalesced (RSC/LSO) paketda 0 bo'lishi mumkin
@@ -294,6 +298,62 @@ def sniff(servers=DEFAULT_SERVERS, *, on_rebind: Callable[[str | None, str], Non
     finally:
         if s is not None:
             closer(s)
+
+
+_TCP_ESTABLISHED = 5          # MIB_TCP_STATE_ESTAB
+_ERROR_INSUFFICIENT_BUFFER = 122
+_TCP_ROW = struct.Struct('<IIIII')   # MIB_TCPROW: holat, lokal manzil/port, masofaviy manzil/port
+
+
+def parse_tcp_table(buf: bytes) -> list[tuple[int, bytes]]:
+    """`GetTcpTable` natijasi (MIB_TCPTABLE) -> [(holat, masofaviy IPv4 manzil — 4 bayt), ...]."""
+    if len(buf) < 4:
+        return []
+    n = struct.unpack_from('<I', buf, 0)[0]
+    rows = []
+    for i in range(n):
+        off = 4 + i * _TCP_ROW.size
+        if off + _TCP_ROW.size > len(buf):
+            break
+        state, _laddr, _lport, raddr, _rport = _TCP_ROW.unpack_from(buf, off)
+        rows.append((state, struct.pack('<I', raddr)))  # manzil tarmoq tartibida saqlangan
+    return rows
+
+
+def read_tcp_table() -> bytes | None:
+    """Windows'ning IPv4 TCP ulanishlar jadvali (`netstat` ko'rsatadigan). Boshqa OS'da None."""
+    if os.name != 'nt':
+        return None
+    import ctypes
+    from ctypes import wintypes
+    iphlp = ctypes.WinDLL('iphlpapi')
+    size = wintypes.DWORD(0)
+    buf = None
+    for _ in range(4):  # chaqiruvlar orasida jadval kattalashishi mumkin
+        ret = iphlp.GetTcpTable(buf, ctypes.byref(size), False)
+        if ret == 0 and buf is not None:
+            return bytes(buf)
+        if ret not in (0, _ERROR_INSUFFICIENT_BUFFER):
+            return None
+        buf = ctypes.create_string_buffer(size.value + 16 * _TCP_ROW.size)
+        size = wintypes.DWORD(len(buf))
+    return None
+
+
+def game_connected(servers=DEFAULT_SERVERS, table: Callable[[], bytes | None] = read_tcp_table) -> bool | None:
+    """O'yin serverga ochiq (ESTABLISHED) TCP ulanish bormi — ya'ni o'yin ochiq va serverga ulangan.
+
+    Faqat kompyuterning o'z ulanishlar jadvali o'qiladi, o'yin serveriga hech narsa yuborilmaydi.
+    None — aniqlab bo'lmadi (Windows emas yoki jadval o'qilmadi).
+    """
+    try:
+        buf = table()
+    except OSError:
+        return None
+    if buf is None:
+        return None
+    targets = {socket.inet_aton(s) for s in servers}
+    return any(state == _TCP_ESTABLISHED and addr in targets for state, addr in parse_tcp_table(buf))
 
 
 def read_pcapng(path: str) -> Iterator[tuple[bytes, float]]:

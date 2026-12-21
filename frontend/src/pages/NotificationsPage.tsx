@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import {
   AlarmClock, ArrowLeft, AtSign, Bell, BellRing, Bot, Check, CircleDollarSign, ExternalLink, Gem, LogIn,
-  Receipt, ShieldCheck, ShieldQuestion, TrendingDown, TrendingUp, XCircle,
+  Radio, Receipt, ShieldCheck, ShieldQuestion, TrendingDown, TrendingUp, XCircle,
 } from 'lucide-react'
 import type { NotificationType } from '../api/notifications'
 import Chip from '../components/ui/Chip'
@@ -34,6 +34,7 @@ const ICONS: Record<NotificationType, { Icon: typeof Bell; cls: string }> = {
   BOT_ALERT: { Icon: Bot, cls: 'text-amber-400' },
   MAP_DEPOSIT_ALERT: { Icon: Gem, cls: 'text-cyan-400' },
   CONTRACT_DEADLINE: { Icon: AlarmClock, cls: 'text-amber-400' },
+  RECORDER_ALERT: { Icon: Radio, cls: 'text-amber-400' },
 }
 
 type CategoryKey =
@@ -45,6 +46,7 @@ type CategoryKey =
   | 'bots'
   | 'deposits'
   | 'contracts'
+  | 'recorder'
   | 'chat'
 
 const CATEGORIES: { key: CategoryKey; types?: NotificationType[] }[] = [
@@ -56,6 +58,7 @@ const CATEGORIES: { key: CategoryKey; types?: NotificationType[] }[] = [
   { key: 'bots', types: ['BOT_ALERT'] },
   { key: 'deposits', types: ['MAP_DEPOSIT_ALERT'] },
   { key: 'contracts', types: ['CONTRACT_DEADLINE'] },
+  { key: 'recorder', types: ['RECORDER_ALERT'] },
   { key: 'chat', types: ['CHAT_MENTION'] },
 ]
 

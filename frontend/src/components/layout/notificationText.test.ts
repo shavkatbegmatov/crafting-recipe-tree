@@ -157,4 +157,18 @@ describe('notificationText', () => {
     expect(notificationText({ ...n, params: null }, i18n.t, 'ru-RU', getField))
       .toBe('Истекает срок контракта')
   })
+
+  it("RECORDER_ALERT: trafik yo'q (daqiqa bilan), yana ishlayapti va buzuq params", () => {
+    const n = { ...base, type: 'RECORDER_ALERT' as const, link: '/market' }
+    const noTraffic = JSON.stringify({ kind: 'no_traffic', tokenId: 5, recorder: 'Ишхона', minutes: 12 })
+    expect(notificationText({ ...n, params: noTraffic }, i18n.t, 'ru-RU', getField))
+      .toBe('Рекордер «Ишхона» не видит игру уже 12 мин — цены, склады и боты на сайт не приходят. Перезапустите рекордер')
+    const resumed = JSON.stringify({ kind: 'resumed', tokenId: 5, recorder: 'Ишхона' })
+    expect(notificationText({ ...n, params: resumed }, i18n.t, 'ru-RU', getField))
+      .toBe('Рекордер «Ишхона» снова видит трафик игры')
+    expect(notificationText({ ...n, params: '{"kind":"other"}' }, i18n.t, 'ru-RU', getField))
+      .toBe('Рекордер не видит игру')
+    expect(notificationText({ ...n, params: null }, i18n.t, 'ru-RU', getField))
+      .toBe('Рекордер не видит игру')
+  })
 })

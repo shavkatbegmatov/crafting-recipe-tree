@@ -656,6 +656,20 @@
       "step4": "Open the market at any hub in the game — prices appear here within a minute.",
       "manual": "Manual setup (in the recorder folder)",
       "forbidden": "No recorder access — ask an administrator.",
+      "health": {
+        "online": "working",
+        "idle": "waiting for game",
+        "no_traffic": "can't see game",
+        "offline": "no signal",
+        "hint_online": "The recorder sees game traffic",
+        "hint_idle": "The recorder is running, the game isn't open",
+        "hint_no_traffic": "The game is connected, but the recorder can't see its traffic — restart the recorder",
+        "hint_offline": "The recorder isn't checking in: it's stopped, the PC is asleep or offline",
+        "lastPacket": "game traffic: {{ago}}",
+        "lastSignal": "last signal: {{ago}}",
+        "noPackets": "none",
+        "alertHint": "If the recorder can't see the open game for more than 10 minutes, you'll get a notification — on the site and in Telegram."
+      },
       "recorders": {
         "title": "Who sends data (7 days)",
         "hint": "Access is granted with the plug button on the",
@@ -895,7 +909,9 @@
       "BOT_ALERT_ENERGY": "{{bot}}: out of energy ({{coords}})",
       "MAP_DEPOSIT_BOT": "{{bot}} near deposit: {{rock}} ({{place}}, {{coords}})",
       "MAP_DEPOSIT_CHUNK": "Rich deposit found: {{rock}} ({{place}}, {{coords}})",
-      "CONTRACT_DEADLINE": "Contract “{{title}}” deadline — {{timeLeft}} left ({{progress}}% done)"
+      "CONTRACT_DEADLINE": "Contract “{{title}}” deadline — {{timeLeft}} left ({{progress}}% done)",
+      "RECORDER_ALERT_NO_TRAFFIC": "Recorder “{{recorder}}” hasn't seen the game for {{minutes}} min — prices, storages and bots aren't reaching the site. Restart the recorder",
+      "RECORDER_ALERT_RESUMED": "Recorder “{{recorder}}” sees game traffic again"
     },
     "priceAlertGeneric": "A price alert fired",
     "routeAlertGeneric": "New profitable routes",
@@ -909,6 +925,7 @@
     "botAlertGeneric": "Bot alert triggered",
     "mapDepositGeneric": "Rich deposit found on map",
     "contractDeadlineGeneric": "Contract deadline approaching",
+    "recorderAlertGeneric": "Recorder can't see the game",
     "viewAll": "All notifications →"
   },
   "chatAdmin": {
@@ -1839,6 +1856,7 @@
       "bots": "Bots (idle, cargo, energy)",
       "deposits": "Rich map deposits",
       "contracts": "Contract deadlines",
+      "recorder": "Recorder problems",
       "mentions": "Chat mentions",
       "access": "Admin access requests"
     },
@@ -1965,6 +1983,7 @@
     "cat_bots": "Bots",
     "cat_deposits": "Deposits",
     "cat_contracts": "Contracts",
+    "cat_recorder": "Recorder",
     "cat_chat": "Chat"
   }
 }

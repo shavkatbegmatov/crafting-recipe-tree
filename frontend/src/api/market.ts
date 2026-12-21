@@ -1,4 +1,5 @@
 import client from './client'
+import type { RecorderHealth } from './recorderHealth'
 
 /** O'yindagi hab (market joylashgan baza). */
 export interface MarketBase {
@@ -134,6 +135,8 @@ export interface MarketToken {
   createdAt: string
   lastUsedAt: string | null
   revokedAt: string | null
+  /** Shu token bilan ishlayotgan recorder holati (heartbeat); null — hali xabar bermagan */
+  health?: RecorderHealth | null
 }
 
 export async function fetchMarketBases(): Promise<MarketBase[]> {

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import i18n from '../../i18n'
@@ -32,6 +32,10 @@ let host: HTMLDivElement
 
 beforeEach(async () => {
   await i18n.changeLanguage('ru')
+  // Seans taymeri "hozir" dan hisoblanadi — to'liq ishga tushirishda modul yuklanishi va render
+  // orasida bir necha soniya o'tadi, shuning uchun soat AT da to'xtatiladi
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(AT)
   host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)
@@ -40,6 +44,7 @@ beforeEach(async () => {
 afterEach(() => {
   act(() => root.unmount())
   host.remove()
+  vi.useRealTimers()
 })
 
 function render(open: boolean, onToggle = () => {}) {

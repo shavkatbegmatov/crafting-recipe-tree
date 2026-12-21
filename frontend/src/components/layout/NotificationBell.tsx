@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { m } from 'framer-motion'
-import { AlarmClock, Bell, BellRing, Bot, CircleDollarSign, Gem, ShieldQuestion, ShieldCheck, XCircle, Check, AtSign, TrendingUp, TrendingDown } from 'lucide-react'
+import { AlarmClock, Bell, BellRing, Bot, CircleDollarSign, Gem, Radio, ShieldQuestion, ShieldCheck, XCircle, Check, AtSign, TrendingUp, TrendingDown } from 'lucide-react'
 import type { TFunction } from 'i18next'
 import {
   useNotifications,
@@ -16,6 +16,7 @@ import type { AppNotification, NotificationType } from '../../api/notifications'
 import { parseBotAlertParams } from '../../api/botWatch'
 import { parseContractDeadlineParams } from '../../api/contracts'
 import { parseMapDepositAlertParams } from '../../api/map'
+import { parseRecorderAlertParams } from '../../api/recorderHealth'
 import { parsePriceAlertParams } from '../../api/priceAlerts'
 import { parseRouteAlertParams } from '../../api/routeAlerts'
 import { parseOrderFilledParams, parseOrderUndercutParams, parseWalletIncomeParams } from '../../api/orderWatch'
@@ -37,6 +38,7 @@ const ICONS: Record<NotificationType, { Icon: typeof Bell; cls: string }> = {
   BOT_ALERT: { Icon: Bot, cls: 'text-amber-400' },
   MAP_DEPOSIT_ALERT: { Icon: Gem, cls: 'text-cyan-400' },
   CONTRACT_DEADLINE: { Icon: AlarmClock, cls: 'text-amber-400' },
+  RECORDER_ALERT: { Icon: Radio, cls: 'text-amber-400' },
 }
 
 /**
@@ -173,6 +175,16 @@ export function notificationText(
         : t('contracts.timeShortHours', { hours })
       : t('contracts.timeShortMinutes', { minutes: mins })
     return t('notification.type.CONTRACT_DEADLINE', { title, timeLeft, progress: p.progressPct })
+  }
+  if (n.type === 'RECORDER_ALERT') {
+    const p = parseRecorderAlertParams(n.params)
+    if (!p) return t('notification.recorderAlertGeneric')
+    const recorder = p.recorder || 'Recorder'
+    if (p.kind === 'resumed') return t('notification.type.RECORDER_ALERT_RESUMED', { recorder })
+    return t('notification.type.RECORDER_ALERT_NO_TRAFFIC', {
+      recorder,
+      minutes: Math.max(1, Math.round(p.minutes ?? 1)),
+    })
   }
   return t(`notification.type.${n.type}`, { actor: n.actorUsername ?? '' })
 }

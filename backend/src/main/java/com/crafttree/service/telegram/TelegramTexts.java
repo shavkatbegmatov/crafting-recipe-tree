@@ -36,6 +36,7 @@ public final class TelegramTexts {
             NotificationType.BOT_ALERT,
             NotificationType.MAP_DEPOSIT_ALERT,
             NotificationType.CONTRACT_DEADLINE,
+            NotificationType.RECORDER_ALERT,
             NotificationType.CHAT_MENTION,
             NotificationType.ACCESS_REQUEST_SUBMITTED,
             NotificationType.ACCESS_REQUEST_APPROVED,
@@ -75,6 +76,10 @@ public final class TelegramTexts {
                     Map.entry("depositChunkTitle", "Найдена богатая жила"),
                     Map.entry("depositChunkLine", "<b>{rock}</b> ({place}, {coords})"),
                     Map.entry("openMap", "Открыть на карте"),
+                    Map.entry("recorderNoTrafficTitle", "Рекордер не видит игру"),
+                    Map.entry("recorderNoTrafficLine", "<b>{recorder}</b>: игра подключена к серверу, но трафика нет уже <b>{time}</b> — цены, склады и боты на сайт не приходят. Перезапустите рекордер."),
+                    Map.entry("recorderResumedTitle", "Рекордер снова работает"),
+                    Map.entry("recorderResumedLine", "<b>{recorder}</b> снова видит трафик игры."),
                     Map.entry("routeTitle", "Выгодные маршруты"),
                     Map.entry("routeLine", "{item}: {from} → {to} — <b>+{profit} ₣</b>"),
                     Map.entry("routeMore", "…и ещё {n}"),
@@ -195,6 +200,10 @@ public final class TelegramTexts {
                     Map.entry("depositChunkTitle", "Yangi boy kon topildi"),
                     Map.entry("depositChunkLine", "<b>{rock}</b> ({place}, {coords})"),
                     Map.entry("openMap", "Xaritada ochish"),
+                    Map.entry("recorderNoTrafficTitle", "Recorder o'yinni ko'rmayapti"),
+                    Map.entry("recorderNoTrafficLine", "<b>{recorder}</b>: o'yin serverga ulangan, lekin <b>{time}</b> davomida trafik yo'q — narxlar, omborlar va botlar saytga kelmayapti. Recorder'ni qayta ishga tushiring."),
+                    Map.entry("recorderResumedTitle", "Recorder yana ishlayapti"),
+                    Map.entry("recorderResumedLine", "<b>{recorder}</b> o'yin trafigini yana ko'ryapti."),
                     Map.entry("routeTitle", "Foydali yo'llar"),
                     Map.entry("routeLine", "{item}: {from} → {to} — <b>+{profit} ₣</b>"),
                     Map.entry("routeMore", "…yana {n} ta"),
@@ -315,6 +324,10 @@ public final class TelegramTexts {
                     Map.entry("depositChunkTitle", "Янги бой кон топилди"),
                     Map.entry("depositChunkLine", "<b>{rock}</b> ({place}, {coords})"),
                     Map.entry("openMap", "Харитада очиш"),
+                    Map.entry("recorderNoTrafficTitle", "Рекордер ўйинни кўрмаяпти"),
+                    Map.entry("recorderNoTrafficLine", "<b>{recorder}</b>: ўйин серверга уланган, лекин <b>{time}</b> давомида трафик йўқ — нархлар, омборлар ва ботлар сайтга келмаяпти. Рекордерни қайта ишга туширинг."),
+                    Map.entry("recorderResumedTitle", "Рекордер яна ишлаяпти"),
+                    Map.entry("recorderResumedLine", "<b>{recorder}</b> ўйин трафигини яна кўряпти."),
                     Map.entry("routeTitle", "Фойдали йўллар"),
                     Map.entry("routeLine", "{item}: {from} → {to} — <b>+{profit} ₣</b>"),
                     Map.entry("routeMore", "…яна {n} та"),
@@ -435,6 +448,10 @@ public final class TelegramTexts {
                     Map.entry("depositChunkTitle", "Rich deposit discovered"),
                     Map.entry("depositChunkLine", "<b>{rock}</b> ({place}, {coords})"),
                     Map.entry("openMap", "Open on map"),
+                    Map.entry("recorderNoTrafficTitle", "Recorder can't see the game"),
+                    Map.entry("recorderNoTrafficLine", "<b>{recorder}</b>: the game is connected, but there has been no traffic for <b>{time}</b> — prices, storages and bots aren't reaching the site. Restart the recorder."),
+                    Map.entry("recorderResumedTitle", "Recorder is working again"),
+                    Map.entry("recorderResumedLine", "<b>{recorder}</b> sees game traffic again."),
                     Map.entry("routeTitle", "Profitable routes"),
                     Map.entry("routeLine", "{item}: {from} → {to} — <b>+{profit} ₣</b>"),
                     Map.entry("routeMore", "…and {n} more"),
@@ -623,6 +640,7 @@ public final class TelegramTexts {
             case NotificationType.BOT_ALERT -> botAlert(l, params, url);
             case NotificationType.MAP_DEPOSIT_ALERT -> mapDepositAlert(l, params, url);
             case NotificationType.CONTRACT_DEADLINE -> contractDeadline(l, params, url);
+            case NotificationType.RECORDER_ALERT -> recorderAlert(l, params, url);
             case NotificationType.CHAT_MENTION ->
                     withLink(text(l, "chatMention", "actor", who) + quote(paramText(params, "text")), url, text(l, "openSite"));
             case NotificationType.ACCESS_REQUEST_SUBMITTED ->
@@ -1049,6 +1067,35 @@ public final class TelegramTexts {
                 "pct", pct,
                 "rem", rem);
         return withLink(html, url, text(l, "openContracts"));
+    }
+
+    /**
+     * Recorder holati haqida xabar ({@code RecorderHealthService} params JSON'idan): o'yin ulangan,
+     * lekin trafik yo'q ({@code no_traffic}) yoki yana ishlayapti ({@code resumed}).
+     *
+     * @param url recorder ulanishi bo'lgan sahifa (to'liq manzil) yoki null
+     */
+    public static String recorderAlert(String lang, String paramsJson, String url) {
+        JsonNode p;
+        try {
+            p = paramsJson == null ? null : JSON.readTree(paramsJson);
+        } catch (Exception e) {
+            return null;
+        }
+        if (p == null || !p.path("kind").isTextual()) {
+            return null;
+        }
+        String l = normalizeLang(lang);
+        String recorder = firstNonBlank(p.path("recorder").asText(null), "Recorder");
+        String body = switch (p.path("kind").asText()) {
+            case "no_traffic" -> "📡 <b>" + text(l, "recorderNoTrafficTitle") + "</b>\n" + text(l, "recorderNoTrafficLine",
+                    "recorder", esc(recorder),
+                    "time", esc(formatDurationMinutes(Math.max(1L, p.path("minutes").asLong(1L)), l)));
+            case "resumed" -> "✅ <b>" + text(l, "recorderResumedTitle") + "</b>\n" + text(l, "recorderResumedLine",
+                    "recorder", esc(recorder));
+            default -> null;
+        };
+        return body == null ? null : withLink(body, url, text(l, "openSite"));
     }
 
     /** Telegram "/" buyruqlar menyusi uchun ro'yxat. */

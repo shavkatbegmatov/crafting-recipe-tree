@@ -92,6 +92,19 @@ public class MarketTokenService {
      */
     @Transactional
     public User authenticate(String rawToken) {
+        return authenticateRecorder(rawToken).owner();
+    }
+
+    /** Tekshirilgan recorder: qaysi token (bir foydalanuvchining bir nechta kompyuteri bo'lishi mumkin) va egasi. */
+    public record RecorderAuth(Long tokenId, String tokenName, User owner) {
+    }
+
+    /**
+     * {@link #authenticate} kabi, lekin tokenning o'zini ham qaytaradi — recorder holati
+     * (heartbeat) har kompyuter uchun alohida kuzatiladi.
+     */
+    @Transactional
+    public RecorderAuth authenticateRecorder(String rawToken) {
         if (rawToken == null || !rawToken.startsWith(TOKEN_PREFIX) || rawToken.length() > 128) {
             throw unauthorized();
         }
@@ -106,7 +119,7 @@ public class MarketTokenService {
         if (token.getLastUsedAt() == null || token.getLastUsedAt().isBefore(now.minus(LAST_USED_PRECISION))) {
             token.setLastUsedAt(now);
         }
-        return owner;
+        return new RecorderAuth(token.getId(), token.getName(), owner);
     }
 
     static String hash(String token) {
@@ -135,7 +148,7 @@ public class MarketTokenService {
 
     private static MarketTokenDto toDto(MarketApiToken t) {
         return new MarketTokenDto(t.getId(), t.getName(), t.getTokenPrefix(),
-                instant(t.getCreatedAt()), instant(t.getLastUsedAt()), instant(t.getRevokedAt()));
+                instant(t.getCreatedAt()), instant(t.getLastUsedAt()), instant(t.getRevokedAt()), null);
     }
 
     /** Vaqt JVM soat mintaqasida yozilgan — brauzerga mintaqasiz LocalDateTime emas, aniq lahza. */

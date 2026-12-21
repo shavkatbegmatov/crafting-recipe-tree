@@ -622,6 +622,12 @@ def cmd_run(a):
         print(f'Saytga yuborish yoqilgan: {cfg["url"]}')
         pusher.start()
         live.start()
+        # Recorder holati: o'yin ochiq, lekin trafik kelmasa sayt egasini ogohlantiradi
+        site_sync.HeartbeatPusher(
+            cfg,
+            last_packet=lambda: demux.last_packet,
+            game_connected=lambda: erz_capture.game_connected(a.server),
+        ).start()
     try:
         for pkt, ts in erz_capture.sniff(a.server, on_rebind=log_rebind):
             demux.ip_packet(pkt, ts)
