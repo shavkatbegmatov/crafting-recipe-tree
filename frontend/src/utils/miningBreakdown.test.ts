@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { MiningBot } from '../api/map'
-import { ALL_ORES } from './mapDepositInfo'
-import { dropBreakdown, miningBotFor, skillChain } from './miningBreakdown'
+import { ALL_ORES, blockDrops } from './mapDepositInfo'
+import { dropBreakdown, dropsValue, miningBotFor, rankedBlocks, skillChain } from './miningBreakdown'
 
 const SKILLS = [
   { code: 'Mining', level: 135, mult: 2.0484 },
@@ -42,6 +42,28 @@ describe('miningBreakdown', () => {
     expect(skillChain('Salt')).toEqual(['Mining', 'Excavation', 'Filtration'])
     expect(skillChain('Xenotime')).toEqual(['Mining', 'Leaching'])
     for (const ore of ALL_ORES) expect(skillChain(ore).length, ore).toBeGreaterThan(1)
+  })
+
+  it("blokning puldagi qiymati: kg × ehtimol × narx, narxi yo'q ruda hisobga olinmaydi", () => {
+    const quartz = blockDrops(25, '2x2')
+    const prices: Record<string, number> = { Alumite: 10, Quartz: 100 }
+    const priceOf = (c: string) => prices[c] ?? null
+    // bazaviy: 0,05 кг · 20% · 10 ₣ + 0,08 кг · 25% · 100 ₣
+    expect(dropsValue(quartz, priceOf, null)).toBeCloseTo(0.1 + 2)
+    const bot = { ...BOT, items: [] }
+    const k = 1.1 * 2.0484 * 3.0881
+    expect(dropsValue(quartz, priceOf, { skills: SKILLS, bot, region: 2 })).toBeCloseTo(2 * k * (0.05 * 0.8 * 10 + 0.08 * 100))
+    expect(dropsValue(quartz, (c) => (c === 'Alumite' ? 10 : null), null)).toBeCloseTo(0.1)
+    expect(dropsValue(quartz, () => null, null)).toBeNull()
+    expect(dropsValue([], priceOf, null)).toBeNull()
+  })
+
+  it("bloklar qimmatidan; o'z rudasining narxi yo'q blok ro'yxatga kirmaydi", () => {
+    const prices: Record<string, number> = { Alumite: 10, Quartz: 100, Zircon: 2000, MeteoricIron: 5, Rhodium: 50 }
+    const top = rankedBlocks((c) => prices[c] ?? null, null)
+    expect(top.map((b) => b.ore.oreCode)).toEqual(['Zircon', 'Quartz', 'Rhodium'])
+    expect(top[0].value).toBeCloseTo(0.07 * 0.15 * 10 + 0.04 * 0.2 * 2000)
+    expect(rankedBlocks(() => null, null)).toEqual([])
   })
 
   it("bot: tanlangani, keyin kuzatilayotgani, keyin eng yaqini", () => {

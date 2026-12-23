@@ -1,5 +1,6 @@
 import type { MiningBot, MiningProfile } from '../api/map'
-import type { BlockDrop } from './mapDepositInfo'
+import { blockDrops, type BlockDrop } from './mapDepositInfo'
+import { BLOCK_ORES, type BlockOre } from './oreBlocks'
 
 /**
  * O'yindagi hujayra oynasidagi to'liq hisob: «базовый дроп» → ekstraktorlar → bur (faqat ehtimolga) →
@@ -67,6 +68,36 @@ export function dropBreakdown(
     else kg *= s.mult
   }
   return { stages, kg, pct: Math.min(100, pct) }
+}
+
+/** Blokdan bir marta qazishda o'rtacha tushum, ₣: Σ kg × ehtimol × narx. Hech birining narxi bo'lmasa — `null`. */
+export function dropsValue(
+  drops: readonly BlockDrop[], priceOf: (code: string) => number | null | undefined,
+  mining: { skills: MiningProfile['skills']; bot: MiningBot | null; region: number } | null,
+): number | null {
+  let sum = 0
+  let known = false
+  for (const d of drops) {
+    const price = priceOf(d.code)
+    if (price == null || !(price > 0)) continue
+    const total = mining ? dropBreakdown(d, mining.skills, mining.bot, mining.region) : d
+    sum += total.kg * (total.pct / 100) * price
+    known = true
+  }
+  return known ? sum : null
+}
+
+/** Ruda bloklari bir marta qazishdagi tushumi bo'yicha, qimmatidan (narxi yo'qlari tushib qoladi). */
+export function rankedBlocks(
+  priceOf: (code: string) => number | null | undefined,
+  mining: { skills: MiningProfile['skills']; bot: MiningBot | null; region: number } | null,
+): { ore: BlockOre; value: number }[] {
+  return BLOCK_ORES
+    .flatMap((ore) => {
+      const value = dropsValue(blockDrops(ore.rockCode, ore.shape), priceOf, mining)
+      return value != null && priceOf(ore.oreCode) ? [{ ore, value }] : []
+    })
+    .sort((a, b) => b.value - a.value)
 }
 
 /**

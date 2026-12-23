@@ -4,7 +4,8 @@ import { Check, X } from 'lucide-react'
 import ItemImageIcon from '../ui/ItemImageIcon'
 import type { MiningBot, MiningProfile } from '../../api/map'
 import type { BlockDrop } from '../../utils/mapDepositInfo'
-import { dropBreakdown, type DropStage } from '../../utils/miningBreakdown'
+import { dropBreakdown, dropsValue, type DropStage } from '../../utils/miningBreakdown'
+import { formatPrice } from '../../utils/market'
 
 /** Xaritadagi o'ng tugma oynasida ko'rsatiladigan hujayra (yoki blok) ma'lumoti. */
 export interface CellMenuInfo {
@@ -41,6 +42,8 @@ interface Props {
   onToggleMark: () => void
   onClose: () => void
   itemLabel: (code: string) => { name: string; imageUrl?: string | null }
+  /** Bozordagi eng yaxshi xarid narxi, ₣/kg — blokning puldagi qiymati uchun. */
+  priceOf?: (code: string) => number | null
   locale: string
 }
 
@@ -53,7 +56,7 @@ const EDGE = 8
  * Escape bosilsa yopiladi.
  */
 export default function MapCellMenu({
-  cell, info, mining = null, anchor, size, marked, onToggleMark, onClose, itemLabel, locale,
+  cell, info, mining = null, anchor, size, marked, onToggleMark, onClose, itemLabel, priceOf, locale,
 }: Props) {
   const { t } = useTranslation()
   const ref = useRef<HTMLDivElement>(null)
@@ -100,6 +103,8 @@ export default function MapCellMenu({
   const amount = (kg: number, pct: number) => t('map.menu.dropLine', { kg: num(kg, 2, 2), pct: num(pct, 0, 1) })
 
   const bot = mining?.bots.find((b) => b.id === mining.botId) ?? null
+  const value = priceOf ? dropsValue(info.drops, priceOf,
+    mining && { skills: mining.skills, bot: bot?.mining ?? null, region: mining.region }) : null
   const stageLabel = (s: DropStage): string => {
     if (s.kind === 'skill') return t(`map.menu.skill.${s.code}`)
     if (s.kind === 'drill') return t(`map.menu.drill.${s.code ?? 'Drill'}`)
@@ -166,6 +171,15 @@ export default function MapCellMenu({
                 </div>
               )
             })}
+            {value != null && (
+              <div
+                className="mt-2 flex items-baseline justify-between gap-2 border-t border-dashed border-[#d9b978] pt-1.5"
+                title={t('map.menu.valueHint')}
+              >
+                <span className="min-w-0 break-words">{t('map.menu.value')}</span>
+                <span className="shrink-0 font-semibold tabular-nums">≈ {formatPrice(value, locale)} ₣</span>
+              </div>
+            )}
             {info.drops.length > 0 && !mining && (
               <div className="mt-1.5 italic text-[11px] text-[#7a5a20]">{t('map.menu.baseDrop')}</div>
             )}

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, ChevronRight, Compass, Copy, Crosshair, X } from 'lucide-react'
-import type { MapOverview } from '../../api/map'
+import type { MapOverview, MiningProfile } from '../../api/map'
 import { useOreBlocks } from '../../hooks/useMap'
 import { isBotLive, formatCoord } from '../../utils/mapBots'
 import { codesMask, nearColor, rgbCss, type CellGroup } from '../../utils/mapCells'
@@ -13,7 +13,8 @@ import {
   SATELLITES, satelliteAt, satelliteAtCell, satelliteBounds, satelliteName, type Satellite,
 } from '../../utils/mapSatellites'
 import type { TileShape } from '../../utils/mapTiling'
-import { humanizeCode } from '../../utils/market'
+import { formatPrice, humanizeCode } from '../../utils/market'
+import { rankedBlocks } from '../../utils/miningBreakdown'
 import { BLOCK_ORES, toOreBlocks, type BlockOre, type OreBlock } from '../../utils/oreBlocks'
 import { toast } from '../../utils/toast'
 import type { CanvasBot } from './GameMapCanvas'
@@ -22,6 +23,8 @@ import OreBlockList from './OreBlockList'
 const STORAGE_OPEN = 'map.depositsOpen'
 const INITIAL_VISIBLE = 8
 const MAX_RESULTS = 15
+/** «Выгоднее копать» — shuncha eng qimmat blok. */
+const TOP_BLOCKS = 6
 
 interface Props {
   chunks: MapOverview['chunks']
@@ -38,6 +41,9 @@ interface Props {
   onSelectBlock?: (block: OreBlock, ore: BlockOre, rockGroup: CellGroup, originBot: CanvasBot | null) => void
   /** Topilgan bloklar — xaritada belgilash uchun; qidiruv yopilsa `null`. */
   onBlocks?: (blocks: readonly OreBlock[] | null) => void
+  /** Qazish ko'paytmalari va bozor narxi (₣/kg) — qaysi blokni qazish foydaliroq. */
+  miningProfile?: MiningProfile
+  priceOf?: (code: string) => number | null
 }
 
 function readOpen(): boolean {
@@ -66,6 +72,8 @@ export default function DepositFinderPanel({
   onClearTarget,
   onSelectBlock,
   onBlocks,
+  miningProfile,
+  priceOf,
 }: Props) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(readOpen)
@@ -196,6 +204,22 @@ export default function DepositFinderPanel({
     onBlocks?.(blocksShown ? blocks : null)
   }, [onBlocks, blocksShown, blocks])
   useEffect(() => () => onBlocks?.(null), [onBlocks])
+
+  // Tanlangan hududda uchraydigan jinslarning eng qimmat bloklari — shu botning modullari va ko'nikmalarim bilan
+  const topBlocks = useMemo(() => {
+    if (!priceOf) return []
+    const sat = SATELLITES.find((e) => e.id === effectiveSatId)
+    let mask = 0
+    for (const c of chunks) if (!sat || satelliteAt(c[0], c[1]) === sat) mask |= c[4]
+    const mining = miningProfile?.capturedAt ? {
+      skills: miningProfile.skills,
+      bot: miningProfile.bots.find((b) => b.id === originBot?.id) ?? null,
+      region: sat?.rockMining ?? 1,
+    } : null
+    return rankedBlocks(priceOf, mining)
+      .filter(({ ore: o }) => (mask & codesMask([o.rockCode])) !== 0)
+      .slice(0, TOP_BLOCKS)
+  }, [chunks, effectiveSatId, miningProfile, originBot?.id, priceOf])
 
   const toggleOpen = () => {
     setOpen((prev) => {
@@ -381,6 +405,33 @@ export default function DepositFinderPanel({
               </div>
             )}
           </div>
+
+          {topBlocks.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]" data-testid="top-blocks">
+              <span className="text-skin-muted" title={t('map.deposits.topBlocksHint')}>
+                {t('map.deposits.topBlocks')}:
+              </span>
+              {topBlocks.map(({ ore: o, value }) => {
+                const active = o.oreCode === ore?.oreCode
+                return (
+                  <button
+                    key={o.oreCode}
+                    type="button"
+                    aria-pressed={active}
+                    title={`${t(`map.formation.${o.kindKey}`)} · ${t('map.deposits.topBlocksHint')}`}
+                    onClick={() => pickOre(active ? '' : o.oreCode)}
+                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border transition-colors ${active
+                      ? 'bg-dark-gold/20 border-dark-gold/50'
+                      : 'bg-dark-card border-dark-border hover:border-dark-gold/40'}`}
+                  >
+                    <span className="text-skin-base/90">{itemName(o.oreCode)}</span>
+                    <span className="text-dark-gold font-mono text-[10px]">{o.shape.replace('x', '×')}</span>
+                    <span className="text-green-300 tabular-nums">≈ {formatPrice(value, locale)} ₣</span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
 
           {rockInfo && (
             <div className="flex flex-wrap items-center gap-1.5 text-[11px] rounded-lg border border-dark-border/60 bg-dark-bg/50 px-2.5 py-1.5">

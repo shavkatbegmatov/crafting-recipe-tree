@@ -262,6 +262,7 @@ export default function MapPage() {
     }
     return m
   }, [market.hubs])
+  const priceOf = useCallback((code: string) => bestBidByCode.get(code.toLowerCase()) ?? null, [bestBidByCode])
   const trackFrom = botsData ? Date.parse(botsData.from) : 0
 
   const clearHighlight = () => setParams((p) => {
@@ -564,6 +565,7 @@ export default function MapPage() {
                 blocks={time == null ? blockRects : undefined}
                 itemLabel={itemLabel}
                 miningProfile={mining.data}
+                priceOf={priceOf}
               />
               <MapTimeline
                 index={index}
@@ -885,6 +887,8 @@ export default function MapPage() {
           onClearTarget={() => setSelectedDeposit(null)}
           onSelectBlock={selectBlock}
           onBlocks={setOreBlocks}
+          miningProfile={mining.data}
+          priceOf={priceOf}
         />
       )}
 

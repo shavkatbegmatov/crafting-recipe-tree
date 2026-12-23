@@ -78,6 +78,8 @@ interface Props {
   itemLabel?: (code: string) => { name: string; imageUrl?: string | null }
   /** Qazish ko'paytmalari; kelmagan bo'lsa oynada faqat bazaviy drop. */
   miningProfile?: MiningProfile
+  /** Bozordagi eng yaxshi xarid narxi, ₣/kg. */
+  priceOf?: (code: string) => number | null
 }
 
 export interface MapTarget {
@@ -188,7 +190,7 @@ function pill(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h:
 export default function GameMapCanvas({
   overview, mode, highlight, initialView, home, focus, onViewChange, bots = NO_BOTS, trackFrom = 0,
   areaLabels = NO_LABELS, tileAt, trackTo, historyBadge, statusBadge, follow = null, onFollowCancel,
-  target = null, blocks, itemLabel, miningProfile,
+  target = null, blocks, itemLabel, miningProfile, priceOf,
 }: Props) {
   const { t, i18n } = useTranslation()
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -733,7 +735,8 @@ export default function GameMapCanvas({
         title,
         ores: dep && oresLine([dep.mainOre, ...dep.formations.map((f) => f.oreCode)]),
         sub: chunkLine,
-        menu: { ...plain, title, note: t('map.zoomForDetail') },
+        // yaqin masshtabda hujayralar shunchaki hali yuklanmoqda
+        menu: { ...plain, title, note: t(detail ? 'map.loading' : 'map.zoomForDetail') },
       }
     }
     const i = (hy - cy * CHUNK) * CHUNK + (hx - cx * CHUNK)
@@ -913,6 +916,7 @@ export default function GameMapCanvas({
           onToggleMark={toggleMenuMark}
           onClose={closeMenu}
           itemLabel={itemLabel ?? ((code) => ({ name: humanizeCode(code) }))}
+          priceOf={priceOf}
           locale={intlLocale(i18n.language)}
         />
       )}
