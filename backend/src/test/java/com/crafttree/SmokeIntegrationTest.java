@@ -2,7 +2,9 @@ package com.crafttree;
 
 import com.crafttree.dto.MarketHubStatsDto;
 import com.crafttree.dto.MarketItemStatsDto;
+import com.crafttree.migration.V48__Map_chunk_summaries;
 import com.crafttree.service.MarketService;
+import org.flywaydb.core.api.migration.Context;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -14,13 +16,18 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import javax.sql.DataSource;
+import java.sql.Connection;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Arrays;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * Kontekstni to'liq ko'taradigan yagona integratsiya testi — real PostgreSQL (Testcontainers) bilan.
@@ -47,6 +54,12 @@ class SmokeIntegrationTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    DataSource dataSource;
+
+    @Autowired
+    V48__Map_chunk_summaries migration;
 
     @Test
     void contextLoads() {
@@ -139,6 +152,38 @@ class SmokeIntegrationTest {
         assertThat(zircon.hours()).isBetween(143.9, 144.1);
         assertThat(zircon.askMoves()).isEqualTo(1);
         assertThat(zircon.bidMoves()).isZero();
+    }
+
+    /** V48: eski kodlar bilan yozilgan ustunlar real PostgreSQL'da hujayralardan qayta hisoblanadi. */
+    @Test
+    void mapSummariesAreRecomputed() throws Exception {
+        byte[] terrain = new byte[1024];
+        byte[] visible = new byte[1024];
+        Arrays.fill(terrain, (byte) 24);
+        Arrays.fill(visible, (byte) 24);
+        Arrays.fill(visible, 0, 256, (byte) 1);
+        Instant at = Instant.parse("2026-12-20T10:00:00.123456Z");
+        for (int cx = 9000; cx < 9002; cx++) {
+            jdbc.update("INSERT INTO game_map_chunks (cx, cy, terrain, visible, dominant, explored, rocks, captured_at) "
+                    + "VALUES (?, 1, ?, ?, 0, 75, 0, ?)", cx, terrain, visible, ts(at));
+            jdbc.update("INSERT INTO game_map_chunk_versions (cx, cy, captured_at, terrain, visible, dominant, explored, "
+                    + "rocks) VALUES (?, 1, ?, ?, ?, 0, 75, 0)", cx, ts(at), terrain, visible);
+        }
+        assertThat(jdbc.queryForObject("SELECT count(version) FROM flyway_schema_history WHERE version = '48' AND success",
+                Integer.class)).isEqualTo(1);
+
+        try (Connection db = dataSource.getConnection()) {
+            db.setAutoCommit(false);
+            Context ctx = mock(Context.class);
+            when(ctx.getConnection()).thenReturn(db);
+            migration.migrate(ctx);
+            db.commit();
+        }
+
+        for (String table : new String[]{"game_map_chunks", "game_map_chunk_versions"}) {
+            assertThat(jdbc.queryForList("SELECT dominant || ',' || explored || ',' || rocks FROM " + table
+                    + " WHERE cx IN (9000, 9001) AND cy = 1", String.class)).containsExactly("24,25,512", "24,25,512");
+        }
     }
 
     private long snapshot(String base, Instant at) {

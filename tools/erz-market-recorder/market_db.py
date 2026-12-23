@@ -70,7 +70,7 @@ CREATE TABLE IF NOT EXISTS map_chunks (
     cx            INTEGER NOT NULL,
     cy            INTEGER NOT NULL,
     terrain       BLOB    NOT NULL,     -- 1024 bayt, Cell kodlari
-    visible       BLOB    NOT NULL,     -- 1024 bayt, o'yinchi ko'rgan qatlam
+    visible       BLOB    NOT NULL,     -- 1024 bayt: hozir turgan narsa (1 = bo'sh, 7 = qorong'i)
     captured_unix REAL    NOT NULL,
     content_hash  TEXT    NOT NULL,
     pushed_unix   REAL,                 -- saytga yuborilgan holatning captured_unix'i
@@ -128,7 +128,20 @@ def connect(path: str) -> sqlite3.Connection:
             db.execute(f'ALTER TABLE snapshots ADD COLUMN {col} {typ}')
     db.commit()
     _upgrade_units(db)
+    _resend_map(db)
     return db
+
+
+# Oshirilsa, har recorder o'zidagi butun xaritani saytga bir marta qayta yuboradi.
+# 2: sayt qazib olingan (bo'sh) hujayrani "ko'rilmagan" deb, o'rniga eski jinsni qaytarib qo'yardi.
+MAP_SEND_VERSION = 2
+
+
+def _resend_map(db: sqlite3.Connection):
+    if int(get_meta(db, 'map_send') or 1) >= MAP_SEND_VERSION:
+        return
+    db.execute('UPDATE map_chunks SET pushed_unix = NULL')
+    set_meta(db, 'map_send', str(MAP_SEND_VERSION))
 
 
 def _upgrade_units(db: sqlite3.Connection):

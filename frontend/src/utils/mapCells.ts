@@ -14,7 +14,7 @@ export const DARKNESS = 7
 /** `terrain` qatlamida jinssiz fon (Back). */
 export const SPACE = 11
 /** Overview'dagi `rocks` maskasi: bit = kod - MASK_FIRST. */
-export const MASK_FIRST = 14
+export const MASK_FIRST = 15
 
 export type Rgb = readonly [number, number, number]
 
@@ -141,6 +141,7 @@ export function decodeBase64(s: string): Uint8Array {
   return out
 }
 
+/** `explored` — faqat hali turgan jins (nomi eski havolalar `?mode=explored` uchun qolgan). */
 export type MapMode = 'geology' | 'explored'
 
 export interface PaintOptions {
@@ -190,8 +191,8 @@ function muted(c: Rgb): [number, number, number] {
 
 /**
  * Bitta hujayraning chizish rangi (RGBA uchun RGB + ko'rinadimi).
- * Geologiya rejimida o'yindagidek: jins o'z rangida, bo'sh hujayra — tunnel tubi; "ochilgan joylar"
- * rejimida bo'sh hujayra — tuman. Ajratilgan jinslar yorqin, qolgani (qazib bo'linganlari ham) kulrang.
+ * Geologiya rejimida o'yindagidek: jins o'z rangida, bo'sh hujayra — tunnel tubi; "qolgan jins"
+ * (`explored`) rejimida bo'sh hujayra — tuman. Ajratilgan jinslar yorqin, qolgani (qazib bo'linganlari ham) kulrang.
  */
 export function paintColor(terrain: number, visible: number, opts: PaintOptions): Rgb | null {
   const code = knownCell(terrain, visible)
@@ -251,11 +252,11 @@ export function paintChunk(
 }
 
 /**
- * Uzoqdan ko'rinishda bitta chunk rangi: asosiy jins, `explored` (jins turgan hujayralar ulushi, %) va
+ * Uzoqdan ko'rinishda bitta chunk rangi: asosiy jins, `hollow` (bo'sh hujayralar ulushi, %) va
  * ajratish hisobga olinadi. Bo'shagan qismi tunnel tubi rangida — yaqindagi o'rtacha rang bilan bir xil.
  */
 export function overviewColor(
-  dominant: number, explored: number, rocks: number, opts: PaintOptions, highlightMask: number,
+  dominant: number, hollow: number, rocks: number, opts: PaintOptions, highlightMask: number,
 ): Rgb {
   if (highlightMask) {
     const hit = rocks & highlightMask
@@ -266,8 +267,7 @@ export function overviewColor(
   }
   if (isSpace(dominant)) return SPACE_COLOR
   const base = cellColor(dominant) ?? FOG
-  if (opts.mode === 'explored') return mix(base, FOG, 1 - Math.min(100, explored) / 100)
-  return mix(base, floorColor(dominant), 1 - Math.min(100, explored) / 100)
+  return mix(base, opts.mode === 'explored' ? FOG : floorColor(dominant), Math.min(100, hollow) / 100)
 }
 
 export function rgbCss(c: Rgb): string {

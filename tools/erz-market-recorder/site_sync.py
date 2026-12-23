@@ -124,13 +124,15 @@ _MAP_MAX_BATCHES = 50  # bitta sync chaqiruvida ko'pi bilan
 def build_map_payload(rows: list[dict]) -> dict:
     """Xarita chunk'lari -> /api/market/map/chunks so'rovi (hujayralar base64).
 
-    Paketning vaqti — undagi eng kech holat; sayt o'zidagi yangiroq chunk'ni almashtirmaydi.
+    Har chunk o'z vaqti bilan ketadi: sayt o'zidagi yangiroq chunk'ni almashtirmaydi. Paketning vaqti —
+    undagi eng kech holat.
     """
     return {
         'capturedAt': _iso_utc(max(r['captured_unix'] for r in rows)),
         'chunks': [{'x': r['x'], 'y': r['y'],
                     'terrain': base64.b64encode(r['terrain']).decode('ascii'),
-                    'visible': base64.b64encode(r['visible']).decode('ascii')} for r in rows],
+                    'visible': base64.b64encode(r['visible']).decode('ascii'),
+                    'capturedAt': _iso_utc(r['captured_unix'])} for r in rows],
     }
 
 

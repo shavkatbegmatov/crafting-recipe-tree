@@ -32,6 +32,7 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -59,11 +60,11 @@ class MapDepositAlertServiceTest {
     @DisplayName("onNewChunks — yirik noyob kon topilganda bir marta xabar, sovish paytida takror yo'q")
     void notifiesOnNewRichChunksWithCooldown() throws Exception {
         byte[] dense = fill(11);
-        Arrays.fill(dense, 0, 200, (byte) 23); // DenseOre = 23 (>= 120)
-        byte[] hidden = fill(GameMapService.UNEXPLORED);
+        Arrays.fill(dense, 0, 200, (byte) 24); // DenseOre = 24 (>= 120)
+        byte[] hidden = fill(GameMapService.DARKNESS);
 
         byte[] proto = fill(11);
-        Arrays.fill(proto, 0, 12, (byte) 44); // Protofluid = 44 (>= 8)
+        Arrays.fill(proto, 0, 12, (byte) 45); // Protofluid = 45 (>= 8)
 
         List<MapDepositAlertService.ChunkSummary> chunks = List.of(
                 new MapDepositAlertService.ChunkSummary(10, 10, dense, hidden),
@@ -91,10 +92,10 @@ class MapDepositAlertServiceTest {
         byte[] silicate = fill(16);
         for (int dy = -1; dy <= 1; dy++) {
             for (int dx = -1; dx <= 1; dx++) {
-                silicate[(16 + dy) * 32 + (16 + dx)] = 24; // SilicateRock
+                silicate[(16 + dy) * 32 + (16 + dx)] = 25; // SilicateRock
             }
         }
-        byte[] hidden = fill(GameMapService.UNEXPLORED);
+        byte[] hidden = fill(GameMapService.DARKNESS);
         ResultSet rs = mock(ResultSet.class);
         when(rs.getBytes(1)).thenReturn(silicate);
         when(rs.getBytes(2)).thenReturn(hidden);
@@ -128,5 +129,30 @@ class MapDepositAlertServiceTest {
         assertThat(p.get("botName").asText()).isEqualTo("Bot 1");
         assertThat(p.get("rockKey").asText()).isEqualTo("silicateRock");
         assertThat(p.get("satellite").asText()).isEqualTo("callirrhoe");
+    }
+
+    @Test
+    @DisplayName("qazib olingan joy kon emas: tunnel tubidagi jins va BackWorn haqida xabar yo'q")
+    void ignoresMinedOutCells() {
+        // yarmi qazib olingan zich ruda (tubi — 24), turgani — oddiy regolit
+        byte[] visible = fill(17);
+        Arrays.fill(visible, 0, 512, (byte) GameMapService.EMPTY);
+        // tubi BackWorn (44) — ilgari "Protofluid" deb xabar berilardi
+        assertThat(service.onNewChunks(owner, List.of(
+                new MapDepositAlertService.ChunkSummary(10, 10, fill(24), visible),
+                new MapDepositAlertService.ChunkSummary(30, 10, fill(44), visible)), NOW)).isZero();
+        verifyNoInteractions(notificationService);
+    }
+
+    @Test
+    @DisplayName("jins kodlari o'yindagi Cell enum bilan bir xil")
+    void rockCodes() {
+        assertThat(MapDepositAlertService.rockKey(24)).isEqualTo("denseOre");
+        assertThat(MapDepositAlertService.rockKey(25)).isEqualTo("silicateRock");
+        assertThat(MapDepositAlertService.rockKey(29)).isEqualTo("cryoIce");
+        assertThat(MapDepositAlertService.rockKey(30)).isEqualTo("pressurizedIce");
+        assertThat(MapDepositAlertService.rockKey(31)).isEqualTo("reactiveSulfide");
+        assertThat(MapDepositAlertService.rockKey(45)).isEqualTo("protofluid");
+        assertThat(MapDepositAlertService.rockKey(44)).isNull();
     }
 }

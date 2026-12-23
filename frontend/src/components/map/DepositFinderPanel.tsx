@@ -401,8 +401,8 @@ export default function DepositFinderPanel({
                               </span>
                             )}
                             <span>{t('map.deposits.chunksCount', { count: d.chunks })}</span>
-                            <span className={d.avgExplored <= 10 ? 'text-green-400' : ''}>
-                              {t('map.deposits.exploredPct', { pct: d.avgExplored })}
+                            <span className={d.avgHollow <= 10 ? 'text-green-400' : ''}>
+                              {t('map.deposits.exploredPct', { pct: d.avgHollow })}
                             </span>
                           </div>
                         </div>

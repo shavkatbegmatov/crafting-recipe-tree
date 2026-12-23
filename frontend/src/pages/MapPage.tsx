@@ -304,26 +304,26 @@ export default function MapPage() {
     () => (data ? { clusters: mapClusters(data.chunks), areas: mapAreas(data.chunks) } : null),
     [data],
   )
-  // Jinslar soni va ochilgan ulush — ko'rsatilayotgan paytdagi xaritadan
+  // Jinslar soni va bo'sh joy ulushi — ko'rsatilayotgan paytdagi xaritadan
   const statsChunks = useThrottledValue(shown?.chunks, 400)
   const stats = useMemo(() => {
     if (!statsChunks || !geo) return null
     const counts = new Map<string, number>()
     let landChunks = 0
-    let exploredSum = 0
+    let hollowSum = 0
     for (const c of statsChunks) {
       for (const g of CELL_GROUPS) {
         if (c[4] & codesMask(g.codes)) counts.set(g.key, (counts.get(g.key) ?? 0) + 1)
       }
       if (!isSpace(c[2])) {
         landChunks++
-        exploredSum += c[3]
+        hollowSum += c[3]
       }
     }
     return {
       counts,
       chunks: statsChunks.length,
-      explored: landChunks ? Math.round(exploredSum / landChunks) : 0,
+      hollow: landChunks ? Math.round(hollowSum / landChunks) : 0,
       clusters: geo.clusters,
       areas: geo.areas,
     }
@@ -424,7 +424,7 @@ export default function MapPage() {
             </div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-skin-muted">
               <span>{t('map.chunks', { count: stats.chunks })}</span>
-              <span>{t('map.exploredPct', { pct: stats.explored })}</span>
+              <span>{t('map.exploredPct', { pct: stats.hollow })}</span>
               {data.updatedAt && (
                 <span title={new Date(data.updatedAt).toLocaleString(intlLocale(i18n.language))}>
                   {t('map.updated', { time: relativeTime(data.updatedAt, intlLocale(i18n.language)) })}

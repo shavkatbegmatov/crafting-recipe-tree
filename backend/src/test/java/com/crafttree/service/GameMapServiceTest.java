@@ -5,6 +5,7 @@ import com.crafttree.dto.MapChunksIngestRequest.Chunk;
 import com.crafttree.dto.MapHistoryDto;
 import com.crafttree.dto.MapIngestResultDto;
 import com.crafttree.entity.User;
+import com.fasterxml.jackson.databind.json.JsonMapper;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import org.junit.jupiter.api.DisplayName;
@@ -25,6 +26,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -55,44 +57,55 @@ class GameMapServiceTest {
         return b;
     }
 
-    @Test
-    @DisplayName("asosiy jins: fazo ko'p bo'lsa ham tog' jinsi tanlanadi; jins yo'q bo'lsa — fazo")
-    void dominant() {
-        byte[] hidden = fill(GameMapService.UNEXPLORED);
-        byte[] t = fill(GameMapService.SPACE);
-        Arrays.fill(t, 0, 300, (byte) 23);      // DenseOre
-        Arrays.fill(t, 300, 400, (byte) 26);    // WaterIce
-        assertThat(GameMapService.dominant(t, hidden)).isEqualTo(23);
-        assertThat(GameMapService.dominant(fill(GameMapService.SPACE), hidden)).isEqualTo(GameMapService.SPACE);
-        // ochilgan hujayrada o'yinchi ko'rgan qiymat ustun: 300 ta DenseOre aslida Regolith ekan
-        byte[] v = fill(GameMapService.UNEXPLORED);
-        Arrays.fill(v, 0, 300, (byte) 16);
-        assertThat(GameMapService.dominant(t, v)).isEqualTo(16);
+    private static Chunk chunk(int x, int y, byte[] terrain, byte[] visible) {
+        return new Chunk(x, y, terrain, visible, null);
     }
 
     @Test
-    @DisplayName("jinslar maskasi: bit (kod - 14), fazo va xizmat kodlari kirmaydi")
+    @DisplayName("asosiy jins: turgan jinslardan eng ko'pi; qolmagan bo'lsa — tunnel tubidagi, u ham yo'q — fazo")
+    void dominant() {
+        byte[] t = fill(GameMapService.SPACE);
+        byte[] v = fill(GameMapService.DARKNESS);
+        Arrays.fill(t, 0, 400, (byte) 24);      // DenseOre
+        Arrays.fill(v, 0, 300, (byte) GameMapService.EMPTY);    // ...ko'pi qazib olingan
+        Arrays.fill(v, 300, 400, (byte) 24);
+        Arrays.fill(v, 400, 550, (byte) 27);    // WaterIce turibdi
+        assertThat(GameMapService.dominant(t, v)).isEqualTo(27);
+        // hammasi qazib olingan — tubidagi jins
+        assertThat(GameMapService.dominant(fill(24), fill(GameMapService.EMPTY))).isEqualTo(24);
+        assertThat(GameMapService.dominant(fill(GameMapService.SPACE), fill(GameMapService.DARKNESS)))
+                .isEqualTo(GameMapService.SPACE);
+        // chegaradagi jinslar ham hisobda: TectonicMass va ReactiveSulfide
+        assertThat(GameMapService.dominant(fill(15), fill(15))).isEqualTo(15);
+        assertThat(GameMapService.dominant(fill(31), fill(31))).isEqualTo(31);
+    }
+
+    @Test
+    @DisplayName("jinslar maskasi: faqat turgani, bit (kod - 15), Protofluid ham sig'adi")
     void rocks() {
         byte[] t = fill(GameMapService.SPACE);
-        t[0] = 23;                              // DenseOre (yashirin)
-        t[1] = 26;                              // WaterIce, lekin o'yinchi uni CryoIce deb ko'rgan
-        t[2] = 44;                              // Protofluid
-        byte[] v = fill(GameMapService.UNEXPLORED);
-        v[1] = 28;
-        assertThat(GameMapService.rocks(t, v)).isEqualTo((1 << 9) | (1 << 14) | (1 << 30));
-        assertThat(GameMapService.rocks(fill(GameMapService.SPACE), fill(GameMapService.UNEXPLORED))).isZero();
+        byte[] v = fill(GameMapService.DARKNESS);
+        v[0] = 24;                              // DenseOre
+        t[1] = 27;                              // WaterIce qazib olingan — kirmaydi
+        v[1] = GameMapService.EMPTY;
+        v[2] = 45;                              // Protofluid
+        v[3] = 15;                              // TectonicMass
+        assertThat(GameMapService.rocks(t, v)).isEqualTo((1 << 9) | (1 << 30) | 1);
+        assertThat(GameMapService.rocks(fill(GameMapService.SPACE), fill(GameMapService.DARKNESS))).isZero();
     }
 
     @Test
-    @DisplayName("ochilgan ulush fazodan tashqari hujayralar bo'yicha hisoblanadi")
-    void explored() {
+    @DisplayName("bo'sh joy ulushi fazodan tashqari hujayralar bo'yicha hisoblanadi")
+    void hollow() {
         byte[] t = fill(GameMapService.SPACE);
-        Arrays.fill(t, 0, 512, (byte) 16);      // yarmi — Regolith, yarmi — fazo
-        byte[] v = fill(GameMapService.UNEXPLORED);
-        Arrays.fill(v, 0, 256, (byte) 16);      // jinsning yarmi ochilgan
-        Arrays.fill(v, 512, 1024, (byte) GameMapService.HIDDEN_EMPTY);
-        assertThat(GameMapService.explored(t, v)).isEqualTo(50);
-        assertThat(GameMapService.explored(fill(GameMapService.SPACE), v)).isZero();
+        Arrays.fill(t, 0, 512, (byte) 17);      // yarmi — Regolith, yarmi — fazo
+        byte[] v = fill(GameMapService.DARKNESS);
+        Arrays.fill(v, 0, 128, (byte) GameMapService.EMPTY);    // jinsning choragi qazib olingan
+        Arrays.fill(v, 128, 512, (byte) 17);
+        Arrays.fill(v, 512, 600, (byte) GameMapService.EMPTY);  // ochiq fazo — bo'sh joy emas
+        assertThat(GameMapService.hollow(t, v)).isEqualTo(25);
+        assertThat(GameMapService.hollow(fill(17), fill(GameMapService.EMPTY))).isEqualTo(100);
+        assertThat(GameMapService.hollow(fill(GameMapService.SPACE), fill(GameMapService.DARKNESS))).isZero();
     }
 
     /** Bazada turgan chunk: {@code jdbc.query(... FOR UPDATE)} shu qatorni beradi. */
@@ -112,9 +125,9 @@ class GameMapServiceTest {
         }).when(jdbc).query(startsWith("SELECT cx, cy, terrain, visible"), any(RowCallbackHandler.class), any(Object[].class));
     }
 
-    /** Birinchi {@code n} hujayrasi ochilgan (jins 16), qolgani ochilmagan "visible" qatlami. */
+    /** {@code from..to} hujayralarida jins (16) ko'rilgan, qolgani qorong'i "visible" qatlami. */
     private static byte[] opened(int from, int to) {
-        byte[] v = fill(GameMapService.UNEXPLORED);
+        byte[] v = fill(GameMapService.DARKNESS);
         Arrays.fill(v, from, to, (byte) 16);
         return v;
     }
@@ -132,11 +145,88 @@ class GameMapServiceTest {
         byte[] base = opened(0, 10);
         byte[] other = opened(5, 20);
         other[0] = 23;
-        byte[] out = GameMapService.merge(base, other);
+        base[1] = GameMapService.EMPTY;
+        other[1] = 16;
+        byte[] out = GameMapService.merge(base, other, base, other);
         assertThat(out[0]).isEqualTo((byte) 16);           // asosniki qoldi
+        assertThat(out[1]).isEqualTo((byte) GameMapService.EMPTY);  // qazib olingan joy jinsga qaytmaydi
         assertThat(out[15]).isEqualTo((byte) 16);          // boshqasidan qo'shildi
-        assertThat(out[25]).isEqualTo((byte) GameMapService.UNEXPLORED);
-        assertThat(base[15]).isEqualTo((byte) GameMapService.UNEXPLORED);   // asl massiv o'zgarmaydi
+        assertThat(out[25]).isEqualTo((byte) GameMapService.DARKNESS);
+        assertThat(base[15]).isEqualTo((byte) GameMapService.DARKNESS);   // asl massiv o'zgarmaydi
+        // orqa qatlam ham "visible" bo'yicha tanlanadi: ko'rilmagan joyning tubi boshqasidan
+        assertThat(GameMapService.merge(base, other, fill(11), fill(20))[15]).isEqualTo((byte) 20);
+        assertThat(GameMapService.merge(base, other, fill(11), fill(20))[0]).isEqualTo((byte) 11);
+    }
+
+    /** {@code from..to} hujayralari qazib olingan, qolgani jins (16). */
+    private static byte[] mined(int from, int to) {
+        byte[] v = fill(16);
+        Arrays.fill(v, from, to, (byte) GameMapService.EMPTY);
+        return v;
+    }
+
+    @Test
+    @DisplayName("ingest: qazib olingan joy yangi chunk'da bo'sh bo'lsa, bazadagi jins qaytmaydi")
+    void ingestNewerMinesOut() {
+        stored(164, 558, fill(16), fill(16), Instant.now().minusSeconds(60), 2L);
+        var req = new MapChunksIngestRequest(Instant.now().minusSeconds(5), List.of(
+                chunk(164, 558, fill(16), mined(0, 512))));
+
+        assertThat(service.ingest(uploader, req)).isEqualTo(new MapIngestResultDto(1, 0));
+        Object[] row = written().get(0);
+        assertThat((byte[]) row[3]).isEqualTo(mined(0, 512));
+        assertThat(row[5]).isEqualTo(50);
+    }
+
+    @Test
+    @DisplayName("ingest: eski xato bilan yozilgan chunk'da eskiroq holatdagi bo'sh joy tiklanadi, yangisida — yo'q")
+    void ingestOlderHealsMinedOut() {
+        Instant dirty = GameMapService.MERGE_FIXED.minus(Duration.ofDays(3));
+        stored(164, 558, fill(16), fill(16), dirty, 2L);
+        var req = new MapChunksIngestRequest(dirty.minusSeconds(60), List.of(
+                chunk(164, 558, fill(16), mined(0, 100))));
+
+        assertThat(service.ingest(uploader, req)).isEqualTo(new MapIngestResultDto(1, 0));
+        Object[] row = written().get(0);
+        assertThat((byte[]) row[3]).isEqualTo(mined(0, 100));
+        assertThat(((Timestamp) row[7]).toInstant()).isEqualTo(dirty);
+        assertThat(row[8]).isEqualTo(2L);
+
+        byte[] v = fill(16);
+        v[0] = 33;                              // qurilma qazib olingan jins emas — qoladi
+        v[1] = GameMapService.DARKNESS;
+        assertThat(GameMapService.dug(v, fill(GameMapService.EMPTY)))
+                .startsWith(33, GameMapService.DARKNESS, GameMapService.EMPTY);
+    }
+
+    @Test
+    @DisplayName("ingest: chunk'ning o'z vaqti bo'lsa paketnikidan ustun — eski holat yangisini bosmaydi")
+    void ingestChunkTime() {
+        Instant at = Instant.now().minusSeconds(60);
+        stored(164, 558, fill(16), mined(0, 100), at, 2L);
+        var req = new MapChunksIngestRequest(Instant.now().minusSeconds(5), List.of(
+                new Chunk(164, 558, fill(16), fill(16), at.minusSeconds(600))));
+
+        assertThat(service.ingest(uploader, req)).isEqualTo(new MapIngestResultDto(0, 1));
+        verify(jdbc, never()).batchUpdate(anyString(), anyList());
+        var future = new MapChunksIngestRequest(Instant.now(), List.of(
+                new Chunk(1, 2, fill(16), fill(1), Instant.now().plus(Duration.ofHours(1)))));
+        assertThatThrownBy(() -> service.ingest(uploader, future)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("JSON: chunk vaqti ixtiyoriy — eski recorder ham, yangisi ham o'qiladi")
+    void json() throws Exception {
+        String cells = Base64.getEncoder().encodeToString(fill(16));
+        String body = """
+                {"capturedAt": "2026-12-20T10:00:00Z", "chunks": [
+                  {"x": 1, "y": 2, "terrain": "%1$s", "visible": "%1$s"},
+                  {"x": 3, "y": 4, "terrain": "%1$s", "visible": "%1$s", "capturedAt": "2026-12-19T10:00:00Z"}]}
+                """.formatted(cells);
+        var req = JsonMapper.builder().findAndAddModules().build().readValue(body, MapChunksIngestRequest.class);
+        assertThat(req.chunks()).extracting(req::capturedAt).containsExactly(
+                Instant.parse("2026-12-20T10:00:00Z"), Instant.parse("2026-12-19T10:00:00Z"));
+        assertThat(req.chunks().get(1).visible()).isEqualTo(fill(16));
     }
 
     @Test
@@ -145,7 +235,7 @@ class GameMapServiceTest {
         Instant old = Instant.now().minusSeconds(60);
         stored(164, 558, fill(16), opened(0, 100), old, 2L);
         var req = new MapChunksIngestRequest(Instant.now().minusSeconds(5), List.of(
-                new Chunk(164, 558, fill(16), opened(0, 10))));
+                chunk(164, 558, fill(16), opened(0, 10))));
 
         assertThat(service.ingest(uploader, req)).isEqualTo(new MapIngestResultDto(1, 0));
         Object[] row = written().get(0);
@@ -160,7 +250,7 @@ class GameMapServiceTest {
         Instant newer = Instant.now().minusSeconds(5);
         stored(164, 558, fill(16), opened(0, 100), newer, 2L);
         var req = new MapChunksIngestRequest(Instant.now().minusSeconds(60), List.of(
-                new Chunk(164, 558, fill(16), opened(100, 200))));
+                chunk(164, 558, fill(16), opened(100, 200))));
 
         assertThat(service.ingest(uploader, req)).isEqualTo(new MapIngestResultDto(1, 0));
         Object[] row = written().get(0);
@@ -174,7 +264,7 @@ class GameMapServiceTest {
     void ingestOlderNothingNew() {
         stored(164, 558, fill(16), opened(0, 100), Instant.now().minusSeconds(5), 2L);
         var req = new MapChunksIngestRequest(Instant.now().minusSeconds(60), List.of(
-                new Chunk(164, 558, fill(16), opened(10, 50))));
+                chunk(164, 558, fill(16), opened(10, 50))));
 
         assertThat(service.ingest(uploader, req)).isEqualTo(new MapIngestResultDto(0, 1));
         verify(jdbc, never()).batchUpdate(anyString(), anyList());
@@ -184,7 +274,7 @@ class GameMapServiceTest {
     @DisplayName("ingest: yangi chunk'lar yoziladi")
     void ingest() {
         var req = new MapChunksIngestRequest(Instant.now().minusSeconds(5), List.of(
-                new Chunk(164, 558, fill(16), fill(1)), new Chunk(165, 558, fill(23), fill(23))));
+                chunk(164, 558, fill(16), fill(1)), chunk(165, 558, fill(24), fill(24))));
 
         MapIngestResultDto res = service.ingest(uploader, req);
 
@@ -194,8 +284,8 @@ class GameMapServiceTest {
         verify(jdbc).batchUpdate(startsWith("INSERT INTO game_map_chunks"), rows.capture());
         Object[] second = rows.getValue().get(1);
         assertThat(second[0]).isEqualTo(165);
-        assertThat(second[4]).isEqualTo(23);    // dominant
-        assertThat(second[5]).isEqualTo(100);   // hammasi ochilgan
+        assertThat(second[4]).isEqualTo(24);    // dominant
+        assertThat(second[5]).isEqualTo(0);     // bo'sh joy yo'q
         assertThat(second[6]).isEqualTo(1 << 9);
         assertThat(second[8]).isEqualTo(1L);
     }
@@ -204,11 +294,11 @@ class GameMapServiceTest {
     @DisplayName("ingest: takror chunk va kelajakdagi vaqt rad etiladi")
     void ingestRejects() {
         var dup = new MapChunksIngestRequest(Instant.now(), List.of(
-                new Chunk(1, 2, fill(16), fill(1)), new Chunk(1, 2, fill(16), fill(1))));
+                chunk(1, 2, fill(16), fill(1)), chunk(1, 2, fill(16), fill(1))));
         assertThatThrownBy(() -> service.ingest(uploader, dup)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Duplicate");
         var future = new MapChunksIngestRequest(Instant.now().plus(Duration.ofHours(1)),
-                List.of(new Chunk(1, 2, fill(16), fill(1))));
+                List.of(chunk(1, 2, fill(16), fill(1))));
         assertThatThrownBy(() -> service.ingest(uploader, future)).isInstanceOf(IllegalArgumentException.class);
         verifyNoInteractions(jdbc);
     }
@@ -234,7 +324,7 @@ class GameMapServiceTest {
     @DisplayName("tarix: yangi chunk versiya sifatida yoziladi")
     void historyNewChunk() {
         var req = new MapChunksIngestRequest(Instant.now().minusSeconds(5), List.of(
-                new Chunk(164, 558, fill(23), fill(23))));
+                chunk(164, 558, fill(23), fill(23))));
 
         service.ingest(uploader, req);
 
@@ -252,12 +342,12 @@ class GameMapServiceTest {
         Instant old = Instant.now().minusSeconds(60);
         stored(164, 558, fill(16), opened(0, 100), old, 2L);
         var same = new MapChunksIngestRequest(Instant.now().minusSeconds(5), List.of(
-                new Chunk(164, 558, fill(16), opened(0, 100))));
+                chunk(164, 558, fill(16), opened(0, 100))));
         service.ingest(uploader, same);
         verify(jdbc, never()).batchUpdate(startsWith("INSERT INTO game_map_chunk_versions"), anyList());
 
         var more = new MapChunksIngestRequest(Instant.now().minusSeconds(4), List.of(
-                new Chunk(164, 558, fill(16), opened(0, 150))));
+                chunk(164, 558, fill(16), opened(0, 150))));
         service.ingest(uploader, more);
         Object[] v = versionsWritten().get(0);
         assertThat((byte[]) v[4]).isEqualTo(opened(0, 150));
@@ -270,7 +360,7 @@ class GameMapServiceTest {
         Instant newer = Instant.now().minusSeconds(5);
         stored(164, 558, fill(16), opened(0, 100), newer, 2L);
         service.ingest(uploader, new MapChunksIngestRequest(Instant.now().minusSeconds(60), List.of(
-                new Chunk(164, 558, fill(16), opened(100, 200)))));
+                chunk(164, 558, fill(16), opened(100, 200)))));
 
         Object[] v = versionsWritten().get(0);
         assertThat(((Timestamp) v[2]).toInstant()).isEqualTo(newer);
@@ -283,7 +373,7 @@ class GameMapServiceTest {
     void historyThinnedHourly() {
         for (int i = 0; i < 3; i++) {
             service.ingest(uploader, new MapChunksIngestRequest(Instant.now().minusSeconds(5), List.of(
-                    new Chunk(164 + i, 558, fill(16), fill(1)))));
+                    chunk(164 + i, 558, fill(16), fill(1)))));
         }
         // bitta siyraklashtirish — ikkita DELETE (soatlik va eskirgan)
         verify(jdbc, times(2)).update(startsWith("DELETE FROM game_map_chunk_versions"), any(Object[].class));
@@ -358,9 +448,9 @@ class GameMapServiceTest {
     @DisplayName("validatsiya: hujayra massivi aynan 1024 bayt bo'lishi shart")
     void validation() {
         Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
-        var ok = new MapChunksIngestRequest(Instant.now(), List.of(new Chunk(1, 2, fill(16), fill(1))));
+        var ok = new MapChunksIngestRequest(Instant.now(), List.of(chunk(1, 2, fill(16), fill(1))));
         assertThat(validator.validate(ok)).isEmpty();
-        var bad = new MapChunksIngestRequest(Instant.now(), List.of(new Chunk(1, 2, new byte[1023], fill(1))));
+        var bad = new MapChunksIngestRequest(Instant.now(), List.of(chunk(1, 2, new byte[1023], fill(1))));
         assertThat(validator.validate(bad)).isNotEmpty();
     }
 }

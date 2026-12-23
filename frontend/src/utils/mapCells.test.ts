@@ -39,17 +39,19 @@ describe('mapCells', () => {
     expect(knownCell(11, 7)).toBe(11)
   })
 
-  it('maska: bit = kod - 14, qaytarib olish', () => {
-    expect(codesMask([14])).toBe(1)
-    expect(codesMask([23, 44, 11, 7])).toBe((1 << 9) | (1 << 30))
-    expect(maskCodes(codesMask([16, 28, 44]))).toEqual([16, 28, 44])
+  it('maska: bit = kod - 15 (backend bilan bir xil), Protofluid ham sig\'adi, qaytarib olish', () => {
+    expect(codesMask([15])).toBe(1)
+    expect(codesMask([24, 45, 11, 7])).toBe((1 << 9) | (1 << 30))
+    expect(maskCodes(codesMask([17, 29, 45]))).toEqual([17, 29, 45])
+    // legendadagi har bir jins maskaga sig'adi
+    for (const g of CELL_GROUPS) expect(codesMask(g.codes)).toBeGreaterThan(0)
   })
 
   it('base64 dekodlash', () => {
     expect([...decodeBase64('AQIDBA==')]).toEqual([1, 2, 3, 4])
   })
 
-  it('bo\'sh hujayra geologiyada tunnel tubi, "ochilgan" rejimida tuman', () => {
+  it('bo\'sh hujayra geologiyada tunnel tubi, "qolgan jins" rejimida tuman', () => {
     const rock = paintColor(24, 24, geology)
     const tunnel = paintColor(24, 1, geology)
     const fog = paintColor(24, 1, { mode: 'explored', highlight: new Set() })
@@ -119,9 +121,12 @@ describe('mapCells', () => {
   it('overview: ajratilgan jins bor chunk shu jins rangida', () => {
     const mask = codesMask([26])
     expect(overviewColor(24, 50, codesMask([24, 26]), geology, mask)).toEqual(vividColor(cellColor(26)!))
-    expect(overviewColor(24, 100, codesMask([24]), geology, 0)).toEqual(DENSE)
+    expect(overviewColor(24, 0, codesMask([24]), geology, 0)).toEqual(DENSE)
     // hammasi qazib olingan chunk — tunnel tubi rangida
-    expect(overviewColor(24, 0, codesMask([24]), geology, 0)).toEqual(floorColor(24))
+    expect(overviewColor(24, 100, 0, geology, 0)).toEqual(floorColor(24))
+    // eng katta bit (Protofluid) ham ajratiladi
+    const proto = codesMask([45])
+    expect(overviewColor(24, 50, proto, geology, proto)).toEqual(vividColor(cellColor(45)!))
   })
 })
 

@@ -2,8 +2,8 @@ import client from './client'
 
 /**
  * Xaritaning umumiy ko'rinishi. Har chunk — `[x, y, dominant, explored, rocks]`:
- * chunk koordinatasi, eng ko'p jins kodi, ochilgan ulush (%) va jinslar bit maskasi
- * (bit = kod - 14).
+ * chunk koordinatasi, eng ko'p jins kodi, bo'sh joy (tunnel, g'or) ulushi (%) va turgan jinslar bit
+ * maskasi (bit = kod - 15).
  */
 export interface MapOverview {
   chunkSize: number
@@ -11,7 +11,7 @@ export interface MapOverview {
   chunks: [number, number, number, number, number][]
 }
 
-/** Bitta chunk hujayralari (base64): `terrain` — geologiya, `visible` — o'yinchi ko'rgan qatlam. */
+/** Bitta chunk hujayralari (base64): `terrain` — orqa qatlam (tunnel tubi), `visible` — old qatlam. */
 export interface MapChunkRaw {
   x: number
   y: number
