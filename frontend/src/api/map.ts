@@ -192,6 +192,8 @@ export interface MapDepositAlertParams {
   y: number
   satellite?: string | null
   cells?: number
+  /** Protofluid o'rnida paydo bo'lishi kutiladigan jinslar (`map.cell.*` kalitlari). */
+  likely?: string[]
 }
 
 export function parseMapDepositAlertParams(raw: string | null | undefined): MapDepositAlertParams | null {
@@ -209,6 +211,7 @@ export function parseMapDepositAlertParams(raw: string | null | undefined): MapD
       y: p.y,
       satellite: typeof p.satellite === 'string' && p.satellite ? p.satellite : null,
       cells: typeof p.cells === 'number' ? p.cells : undefined,
+      likely: Array.isArray(p.likely) ? p.likely.filter((k: unknown): k is string => typeof k === 'string') : undefined,
     }
   } catch {
     return null

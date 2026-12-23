@@ -911,6 +911,7 @@
       "MAP_DEPOSIT_CHUNK": "Yangi boy kon topildi: {{rock}} ({{place}}, {{coords}})",
       "MAP_PROTOFLUID_BOT": "Protoflyuid: bu yerda yangi jins hosil bo'lmoqda, {{bot}} yonida ({{place}}, {{coords}})",
       "MAP_PROTOFLUID_CHUNK": "Protoflyuid: bu yerda yangi jins hosil bo'lmoqda ({{place}}, {{coords}})",
+      "MAP_PROTOFLUID_LIKELY": "{{text}}. Katta ehtimol bilan paydo bo'ladi: {{rocks}}",
       "CONTRACT_DEADLINE": "«{{title}}» kontrakti muddati — {{timeLeft}} qoldi (bajarildi {{progress}}%)",
       "RECORDER_ALERT_NO_TRAFFIC": "«{{recorder}}» recorder'i {{minutes}} daqiqadan beri o'yinni ko'rmayapti — narxlar, omborlar va botlar saytga kelmayapti. Recorder'ni qayta ishga tushiring",
       "RECORDER_ALERT_RESUMED": "«{{recorder}}» recorder'i o'yin trafigini yana ko'ryapti"
@@ -1375,7 +1376,8 @@
       "mark": "Belgi qo'yish",
       "unmark": "Belgini olib tashlash",
       "value": "Pulda, bir martada",
-      "valueHint": "Blokni bir marta qazishda o'rtacha, bozordagi eng yaxshi xarid narxida"
+      "valueHint": "Blokni bir marta qazishda o'rtacha, bozordagi eng yaxshi xarid narxida",
+      "protofluidForecast": "Bu yerda katta ehtimol bilan paydo bo'ladi: {{rocks}}."
     },
     "formation": {
       "alumiteBlock": "Alyumit bloki",

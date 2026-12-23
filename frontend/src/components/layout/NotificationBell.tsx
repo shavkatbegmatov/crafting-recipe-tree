@@ -158,11 +158,11 @@ export function notificationText(
     const coords = formatCoord(p.x, p.y)
     // protofluid qazilmaydi — o'rnida keyin yangi jins paydo bo'ladi, matni alohida
     const kind = p.rockKey === 'protofluid' ? 'MAP_PROTOFLUID' : 'MAP_DEPOSIT'
-    if (p.trigger === 'bot') {
-      const bot = p.botName || (p.botId ? `Bot ${p.botId.slice(0, 8)}` : 'Bot')
-      return t(`notification.type.${kind}_BOT`, { bot, rock, place, coords })
-    }
-    return t(`notification.type.${kind}_CHUNK`, { rock, place, coords })
+    const bot = p.botName || (p.botId ? `Bot ${p.botId.slice(0, 8)}` : 'Bot')
+    const text = t(`notification.type.${kind}_${p.trigger === 'bot' ? 'BOT' : 'CHUNK'}`, { bot, rock, place, coords })
+    if (kind !== 'MAP_PROTOFLUID' || !p.likely?.length) return text
+    const rocks = p.likely.map((k) => t(`map.cell.${k}`, { defaultValue: humanizeCode(k) })).join(', ')
+    return t('notification.type.MAP_PROTOFLUID_LIKELY', { text, rocks })
   }
   if (n.type === 'CONTRACT_DEADLINE') {
     const p = parseContractDeadlineParams(n.params)

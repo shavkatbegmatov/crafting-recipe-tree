@@ -149,6 +149,10 @@ describe('notificationText', () => {
       .toBe('Протофлюид: здесь формируется новая порода, рядом Bot 1 (Гималия, 5 201 : 21 968)')
     expect(notificationText({ ...n, params: chunkParams.replace('denseOre', 'protofluid') }, i18n.t, 'ru-RU', getField).replace(/\s/g, ' '))
       .toBe('Протофлюид: здесь формируется новая порода (Корда, 1 040 : 1 040)')
+    const likely = JSON.stringify({ ...JSON.parse(chunkParams), rockKey: 'protofluid', likely: ['carbonaceousRock', 'regolith'] })
+    expect(notificationText({ ...n, params: likely }, i18n.t, 'ru-RU', getField).replace(/\s/g, ' '))
+      .toBe('Протофлюид: здесь формируется новая порода (Корда, 1 040 : 1 040). '
+        + 'Скорее всего появится: Углистая порода, Реголит')
 
     expect(notificationText({ ...n, params: null }, i18n.t, 'ru-RU', getField)).toBe('Найдена богатая жила на карте')
   })

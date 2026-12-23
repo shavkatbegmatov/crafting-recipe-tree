@@ -270,9 +270,10 @@ jinslari bo'yicha ko'rsatadi: uzoqdan — har chunk asosiy jins rangida, yaqinla
 - **Chunk xabari** (`SCFieldChunkFullData`, tur 46; odatda 44-tur `SCCameraMove` freymi ichida keladi):
   `2e | u16 cx | u16 cy | 80 08 + 1024 bayt (visible) | 80 08 + 1024 bayt (terrain)`. Chunk 32 × 32
   hujayra; dunyo hujayrasi = `(cx * 32 + i % 32, cy * 32 + i // 32)`.
-- Qiymatlar — o'yindagi `Cell` enum kodlari (`Regolith = 16` … `ReactiveSulfide = 30`, `DenseOre = 23`,
-  `WaterIce = 26`, `BackBurning = 11` — ochiq fazo). `terrain` — geologiya, o'yin uni hali ochilmagan
-  joylar uchun ham yuboradi; `visible` — o'yinchi ko'rgan qatlam (`1` = ochilmagan, `7` = bo'sh fazo).
+- Qiymatlar — o'yindagi `Cell` enum kodlari (`Regolith = 17` … `ReactiveSulfide = 31`, `DenseOre = 24`,
+  `WaterIce = 27`, `Back = 11` — jinssiz fon, `Protofluid = 45`). `terrain` — geologiya, o'yin uni hali
+  ochilmagan joylar uchun ham yuboradi; `visible` — o'yinchi ko'rgan qatlam (`1` = bo'sh joy: tunnel yoki g'or,
+  `7` = qorong'ilik, ya'ni hali ko'rilmagan). To'liq ro'yxat — `frontend/src/utils/mapCells.ts`.
   Ochilgan hujayrada `visible` qiymati aniqroq.
 - Recorder har chunkning faqat oxirgi holatini saqlaydi; o'zgarmagan chunk qayta yuborilmaydi.
   Sayt ham eskiroq holatni yangisining ustiga yozmaydi.
