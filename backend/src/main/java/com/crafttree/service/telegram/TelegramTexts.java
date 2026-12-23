@@ -972,6 +972,7 @@ public final class TelegramTexts {
         return withLink(body, url, text(l, "openMap"));
     }
 
+    /** Jins nomi, qavsda — rudalari (reaktiv sulfid va siqilgan muz uchun o'yin qoidalarida ruda yo'q). */
     private static String depositRockLabel(String key, String lang) {
         boolean cyr = "ru".equals(lang) || "uz-cyr".equals(lang);
         return switch (key) {
@@ -982,10 +983,10 @@ public final class TelegramTexts {
                 default -> "Протофлюид (Инертные газы)";
             };
             case "reactiveSulfide" -> switch (lang) {
-                case "uz" -> "Reaktiv sulfid (Mis · Kobaltit, Vismut)";
-                case "uz-cyr" -> "Реактив сульфид (Мис · Кобальтит, Висмут)";
-                case "en" -> "Reactive Sulfide (Chalcopyrite · Cobaltite, Bismuth)";
-                default -> "Реактивный сульфид (Медь · Кобальтит, Висмут)";
+                case "uz" -> "Reaktiv sulfid";
+                case "uz-cyr" -> "Реактив сульфид";
+                case "en" -> "Reactive Sulfide";
+                default -> "Реактивный сульфид";
             };
             case "denseOre" -> switch (lang) {
                 case "uz" -> "Zich ruda (Magnit massa · Koltan, Volframit, Uraninit)";
@@ -1006,10 +1007,10 @@ public final class TelegramTexts {
                 default -> "Криолёд (CO₂ · Аммиак, Метан, Инертные газы)";
             };
             case "pressurizedIce" -> switch (lang) {
-                case "uz" -> "Siqilgan muz (Suv · Tuz, Metan)";
-                case "uz-cyr" -> "Сиқилган муз (Сув · Туз, Метан)";
-                case "en" -> "Pressurized Ice (Water · Salt, Methane)";
-                default -> "Сжатый лёд (Вода · Соль, Метан)";
+                case "uz" -> "Siqilgan muz";
+                case "uz-cyr" -> "Сиқилган муз";
+                case "en" -> "Pressurized Ice";
+                default -> "Сжатый лёд";
             };
             default -> cyr ? key : humanizeCode(key);
         };
