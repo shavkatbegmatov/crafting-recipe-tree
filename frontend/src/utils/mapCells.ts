@@ -27,29 +27,31 @@ export interface CellGroup {
   key: string
   codes: number[]
   color: Rgb
+  /** Yaqindan ko'rinishdagi yorqin rang, skrinshotda o'lchangan bo'lsa (aks holda `nearColor` hisoblaydi). */
+  near?: Rgb
 }
 
 /**
  * Legendadagi tartib: avval jinslar (o'yindagi tartibda), keyin qolganlari.
  * <p>
- * Ranglar o'yindagidek. "o'lchangan" — o'yin skrinshotida shu hujayralarning (teksturaning
- * yorug' qismi) rangi; qolganlari — o'yinning o'z `cellColors` rangi, yaqin ko'rinish yorug'ligiga (~0,6) tushirilgan.
+ * Ranglar o'yindagidek. "o'lchangan" — o'yin skrinshotida shu hujayralarning o'rtacha rangi,
+ * `near` — o'sha teksturaning yorug' qismi (70–95-protsentil); qolganlari — o'yinning o'z `cellColors` rangi, yaqin ko'rinish yorug'ligiga (~0,6) tushirilgan.
  */
 export const CELL_GROUPS: CellGroup[] = [
   { key: 'regolith', codes: [17], color: [72, 67, 59] },
   { key: 'chondrite', codes: [18], color: [72, 72, 44] },
   { key: 'breccia', codes: [19], color: [94, 80, 52] },
-  { key: 'sinterCrust', codes: [20], color: [107, 73, 57] }, // o'lchangan
-  { key: 'sulfideRock', codes: [21], color: [99, 87, 51] }, // o'lchangan
+  { key: 'sinterCrust', codes: [20], color: [107, 73, 57], near: [137, 95, 75] }, // o'lchangan
+  { key: 'sulfideRock', codes: [21], color: [99, 87, 51], near: [151, 132, 74] }, // o'lchangan
   { key: 'metallicRock', codes: [22], color: [80, 83, 81] }, // o'lchangan
   { key: 'phosphateRock', codes: [23], color: [60, 96, 118] },
-  { key: 'denseOre', codes: [24], color: [75, 63, 52] }, // o'lchangan
-  { key: 'silicateRock', codes: [25], color: [107, 101, 87] }, // o'lchangan
+  { key: 'denseOre', codes: [24], color: [75, 63, 52], near: [87, 78, 67] }, // o'lchangan
+  { key: 'silicateRock', codes: [25], color: [107, 101, 87], near: [155, 150, 137] }, // o'lchangan
   { key: 'consolidatedRock', codes: [26], color: [118, 72, 22] },
   { key: 'waterIce', codes: [27], color: [108, 137, 150] }, // o'lchangan
   { key: 'carbonaceousRock', codes: [28], color: [42, 43, 46] },
   { key: 'cryoIce', codes: [29], color: [86, 52, 86] },
-  { key: 'pressurizedIce', codes: [30], color: [54, 121, 116] }, // o'lchangan
+  { key: 'pressurizedIce', codes: [30], color: [54, 121, 116], near: [66, 148, 142] }, // o'lchangan
   { key: 'reactiveSulfide', codes: [31], color: [71, 71, 25] }, // o'lchangan
   { key: 'tectonicMass', codes: [15], color: [84, 78, 66] },
   { key: 'metallicCrust', codes: [16], color: [51, 51, 55] }, // o'lchangan
@@ -87,6 +89,36 @@ export function cellKey(code: number): string {
 /** Hujayra rangi; `null` — chizilmaydi (noma'lum / tuman). */
 export function cellColor(code: number): Rgb | null {
   return BY_CODE.get(code)?.color ?? null
+}
+
+/** O'lchanmagan jinslar uchun: yorug' qism o'rtachadan shuncha yorqin (o'lchanganlarining o'rtachasi). */
+const NEAR_GAIN = 1.4
+/** Shundan yorqin qilinmaydi — aks holda och ranglar oqarib, qirralar yo'qoladi. */
+const NEAR_MAX = 200
+
+/**
+ * Yaqindan ko'rinishdagi rang. O'yinda yaqinlashgan sari tekstura ochiladi va ko'z uning o'rtacha
+ * emas, yorug' rangini ko'radi; bir tekis hujayrada o'rtacha rang xira tuyuladi. Tusi o'sha.
+ */
+export function nearColor(g: CellGroup): Rgb {
+  if (g.near) return g.near
+  const k = Math.max(1, Math.min(NEAR_GAIN, NEAR_MAX / Math.max(...g.color)))
+  return [Math.round(g.color[0] * k), Math.round(g.color[1] * k), Math.round(g.color[2] * k)]
+}
+
+/** Jins ranglari `near` darajasi bo'yicha (darajalar oz — `nearLevel`), har hujayrada hisoblanmasin. */
+const nearPalettes = new Map<number, Map<number, Rgb>>()
+function nearPalette(near: number): Map<number, Rgb> {
+  let p = nearPalettes.get(near)
+  if (!p) {
+    p = new Map()
+    for (const g of CELL_GROUPS) {
+      const c = mix(g.color, nearColor(g), near)
+      for (const code of g.codes) p.set(code, c)
+    }
+    nearPalettes.set(near, p)
+  }
+  return p
 }
 
 /** Bo'sh hujayra tubining rangi (`terrain` — orqa qatlamdagi jins). */
@@ -153,6 +185,8 @@ export interface PaintOptions {
    * tubiga uning soyasi tushadi), qorong'ilikka qaragani biroz to'q. Ranglar (legenda) o'sha.
    */
   relief?: boolean
+  /** 0…1 — jinslar qanchalik yorqin (`nearLevel`): 0 — o'rtacha rang, 1 — yaqindan ko'rinish. */
+  near?: number
 }
 
 /** Relyef uchun hujayra turi: jins, bo'sh joy (tunnel, teshik) yoki qorong'ilik. */
@@ -167,10 +201,14 @@ function reliefKind(visible: number): number {
 /** Tunnelga yuqori/chap va pastki/o'ng qirrasi bilan qaragan jins (skrinshotda ×1,2…1,7). */
 const RIM_TOP = 1.4
 const RIM_BOTTOM = 1.28
+/** Yorug' qirraning eng kuchli kanali shundan oshmaydi — muz kabi och jinslar oqarib, tusini yo'qotmasin. */
+const RIM_MAX = 225
 /** Qorong'ilikka qaragan jins. */
 const RIM_DARK = 0.88
 const CAST = 0.72
 const GRAIN = 0.16
+/** Yaqindan tekstura ham kuchliroq bilinadi. */
+const GRAIN_NEAR = 0.26
 
 /** Hujayra uchun barqaror shovqin 0..1 (koordinatadan; har chizishda bir xil). */
 function grain(x: number, y: number): number {
@@ -206,7 +244,8 @@ export function paintColor(terrain: number, visible: number, opts: PaintOptions)
   if (visible === EMPTY && cellColor(terrain)) {
     return opts.mode === 'explored' && !isSpace(terrain) ? FOG : floorColor(terrain)
   }
-  return isSpace(code) ? SPACE_COLOR : cellColor(code)
+  if (isSpace(code)) return SPACE_COLOR
+  return (opts.near ? nearPalette(opts.near).get(code) : null) ?? cellColor(code)
 }
 
 /**
@@ -218,6 +257,7 @@ export function paintChunk(
   terrain: Uint8Array, visible: Uint8Array, opts: PaintOptions,
 ): void {
   let kind: Uint8Array | null = null
+  const texture = opts.near && !opts.highlight.size ? GRAIN + (GRAIN_NEAR - GRAIN) * opts.near : GRAIN
   if (opts.relief) {
     kind = new Uint8Array(CELLS)
     for (let i = 0; i < CELLS; i++) kind[i] = reliefKind(visible[i])
@@ -229,15 +269,15 @@ export function paintChunk(
     const cy = i >> 5
     let k = 1
     if (kind) {
-      k = 1 - GRAIN / 2 + grain(ox + cx, oy + cy) * GRAIN
+      k = 1 - texture / 2 + grain(ox + cx, oy + cy) * texture
       // chunk chetidagi qo'shnisi noma'lum — u tomonda qirra chizilmaydi
       const up = cy > 0 ? kind[i - CHUNK] : kind[i]
       const left = cx > 0 ? kind[i - 1] : kind[i]
       const down = cy < CHUNK - 1 ? kind[i + CHUNK] : kind[i]
       const right = cx < CHUNK - 1 ? kind[i + 1] : kind[i]
       if (kind[i] === SOLID) {
-        if (up === HOLLOW || left === HOLLOW) k *= RIM_TOP
-        else if (down === HOLLOW || right === HOLLOW) k *= RIM_BOTTOM
+        const rim = up === HOLLOW || left === HOLLOW ? RIM_TOP : down === HOLLOW || right === HOLLOW ? RIM_BOTTOM : 0
+        if (rim) k = Math.min(k * rim, RIM_MAX / Math.max(c[0], c[1], c[2], 1))
         else if (up === DARK || left === DARK || down === DARK || right === DARK) k *= RIM_DARK
       } else if (up === SOLID || left === SOLID) {
         k *= CAST // jins qirrasi tagida soya

@@ -11,6 +11,10 @@ export const MIN_SCALE = 0.004
 export const MAX_SCALE = 24
 /** Shu masshtabdan boshlab hujayralar (chunk ma'lumoti) yuklanadi — undan pastda faqat overview. */
 export const DETAIL_SCALE = 0.75
+/** Shu masshtablar orasida jins ranglari asta-sekin yorqinlashadi (`nearLevel`). */
+const NEAR_FROM = 2
+const NEAR_FULL = 6
+const NEAR_STEPS = 4
 /** Bitta so'rovdagi chunk kvadrati tomoni: 16 × 16 = 256 chunk (backend chegarasi 400). */
 export const TILE = 16
 /** Bir vaqtda yuklanadigan tile'lar chegarasi. */
@@ -18,6 +22,15 @@ export const MAX_TILES = 36
 
 export function clampScale(s: number): number {
   return Math.min(MAX_SCALE, Math.max(MIN_SCALE, s))
+}
+
+/**
+ * Yaqindan ko'rinish darajasi 0…1 (`PaintOptions.near`). Pog'onali: tile rasmlari har masshtabda emas,
+ * faqat pog'ona almashganda qayta chiziladi.
+ */
+export function nearLevel(s: number): number {
+  const t = Math.log(s / NEAR_FROM) / Math.log(NEAR_FULL / NEAR_FROM)
+  return Math.round(Math.min(1, Math.max(0, t)) * NEAR_STEPS) / NEAR_STEPS
 }
 
 /**

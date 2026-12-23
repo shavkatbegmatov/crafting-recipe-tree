@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { ChevronDown, ChevronRight, Compass, Copy, Crosshair, X } from 'lucide-react'
 import type { MapOverview } from '../../api/map'
 import { isBotLive, formatCoord } from '../../utils/mapBots'
-import { codesMask, rgbCss, type CellGroup } from '../../utils/mapCells'
+import { codesMask, nearColor, rgbCss, type CellGroup } from '../../utils/mapCells'
 import { rockDepositInfoByKey } from '../../utils/mapDepositInfo'
 import {
   COMPASS_ARROW, ROCK_GROUPS, findDeposits, type DepositCluster, type DepositSort,
@@ -214,7 +214,7 @@ export default function DepositFinderPanel({
             <label className="flex items-center gap-1.5 text-skin-muted">
               <span
                 className="w-3 h-3 rounded-sm shrink-0 ring-1 ring-white/25"
-                style={{ backgroundColor: rgbCss(rockGroup.color) }}
+                style={{ backgroundColor: rgbCss(nearColor(rockGroup)) }}
                 aria-hidden="true"
               />
               <span className="sr-only">{t('map.deposits.rock')}</span>

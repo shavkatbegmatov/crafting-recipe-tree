@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import {
   BACKGROUND, CELLS, CELL_GROUPS, SPACE_COLOR, cellColor, cellKey, codesMask, decodeBase64, floorColor,
-  knownCell, maskCodes, overviewColor, paintChunk, paintColor, vividColor,
+  knownCell, maskCodes, nearColor, overviewColor, paintChunk, paintColor, vividColor,
 } from './mapCells'
 import {
-  clampScale, fitBounds, fitView, mapClusters, MAX_SCALE, occupiedTiles, parseView, scaleBar, visibleTiles,
+  clampScale, fitBounds, fitView, mapClusters, MAX_SCALE, nearLevel, occupiedTiles, parseView, scaleBar, visibleTiles,
   zoomAt,
 } from './mapView'
 
@@ -83,6 +83,40 @@ describe('mapCells', () => {
     }
   })
 
+  it('yaqindan: jins yorqinroq (tusi o\'sha), tunnel, qorong\'ilik va ajratish o\'zgarmaydi', () => {
+    const near = { ...geology, near: 1 }
+    for (const g of CELL_GROUPS) {
+      const n = nearColor(g)
+      n.forEach((ch, i) => expect(ch).toBeGreaterThanOrEqual(g.color[i]))
+      expect(Math.max(...n)).toBeLessThanOrEqual(200)
+      // eng kuchli kanal o'sha qoladi — jins boshqa jinsga o'xshab qolmaydi
+      expect(g.color[n.indexOf(Math.max(...n))]).toBe(Math.max(...g.color))
+      for (const code of g.codes) expect(paintColor(code, code, near)).toEqual(n)
+    }
+    const half = paintColor(25, 25, { ...geology, near: 0.5 })!
+    expect(half[0]).toBeGreaterThan(cellColor(25)![0])
+    expect(half[0]).toBeLessThan(paintColor(25, 25, near)![0])
+    expect(paintColor(25, 25, { ...geology, near: 0 })).toEqual(cellColor(25))
+    expect(paintColor(24, 1, near)).toEqual(floorColor(24))
+    expect(paintColor(11, 7, near)).toEqual(SPACE_COLOR)
+    const hl = { ...geology, highlight: new Set([24]) }
+    for (const c of [24, 25]) expect(paintColor(c, c, { ...hl, near: 1 })).toEqual(paintColor(c, c, hl))
+  })
+
+  it('och jins qirrasi oqarmaydi: yorug\', lekin tusi saqlanadi', () => {
+    const terrain = new Uint8Array(CELLS).fill(27)
+    const visible = new Uint8Array(CELLS).fill(27)
+    visible[5 * 32 + 5] = 1
+    const out = new Uint8ClampedArray(CELLS * 4)
+    paintChunk(out, 32, 0, 0, terrain, visible, { ...geology, relief: true, near: 1 })
+    const [r, g, b] = out.slice((4 * 32 + 5) * 4)            // bo'sh hujayraning tepasidagi qirra
+    const base = nearColor(CELL_GROUPS.find((x) => x.key === 'waterIce')!)
+    expect(b).toBeGreaterThan(base[2] * 1.05)
+    expect(b).toBeLessThanOrEqual(225)
+    expect(r / b).toBeCloseTo(base[0] / base[2], 1)
+    expect(g / b).toBeCloseTo(base[1] / base[2], 1)
+  })
+
   it('chunk piksellari to\'g\'ri joyga yoziladi', () => {
     const terrain = new Uint8Array(CELLS).fill(11)
     const visible = new Uint8Array(CELLS).fill(7)
@@ -133,6 +167,14 @@ describe('mapCells', () => {
 describe('mapView', () => {
   it('masshtab chegarasi', () => {
     expect(clampScale(1000)).toBe(MAX_SCALE)
+  })
+
+  it('yaqindan ko\'rinish darajasi: uzoqda 0, yaqinda 1, orasida pog\'onali o\'sadi', () => {
+    for (const s of [0.004, 0.75, 2]) expect(nearLevel(s)).toBe(0)
+    for (const s of [6, 15.3, MAX_SCALE]) expect(nearLevel(s)).toBe(1)
+    const levels = Array.from({ length: 50 }, (_, i) => nearLevel(2 + i * 0.08))
+    expect(levels).toEqual([...levels].sort((a, b) => a - b))
+    expect(new Set(levels).size).toBeLessThanOrEqual(5)
   })
 
   it('masshtab chizg\'ichi: 1·2·5 × 10ⁿ, 130 px dan oshmaydi, eng yaqinida kamida 5', () => {

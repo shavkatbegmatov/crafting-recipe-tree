@@ -23,7 +23,7 @@ import {
   OverviewCursor, PLAY_DURATION_MS, botAt, buildHistoryIndex, tileVersionAt,
 } from '../utils/mapHistory'
 import Spinner from '../components/ui/Spinner'
-import { CELL_GROUPS, CHUNK, SPACE_COLOR, codesMask, isSpace, rgbCss, vividColor, type CellGroup } from '../utils/mapCells'
+import { CELL_GROUPS, CHUNK, SPACE_COLOR, codesMask, isSpace, nearColor, rgbCss, vividColor, type CellGroup } from '../utils/mapCells'
 import type { MapMode } from '../utils/mapCells'
 import {
   BOT_PERIODS, DEFAULT_BOT_PERIOD, botCargoValue, botColor, botFocus, botIdleMinutes, botLabel,
@@ -785,7 +785,7 @@ export default function MapPage() {
                       >
                         <span
                           className="w-3 h-3 rounded-sm shrink-0 ring-1 ring-white/25"
-                          style={{ backgroundColor: rgbCss(g.color) }}
+                          style={{ backgroundColor: rgbCss(nearColor(g)) }}
                         />
                         <span className="flex-1 truncate" title={t(`map.cell.${g.key}`)}>{t(`map.cell.${g.key}`)}</span>
                         <span className="text-[10px] text-skin-dark tabular-nums" title={t('map.chunkCountTitle')}>

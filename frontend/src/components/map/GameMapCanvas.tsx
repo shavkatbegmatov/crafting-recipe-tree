@@ -17,7 +17,7 @@ import {
 } from '../../utils/mapBots'
 import { humanizeCode, intlLocale, relativeTime } from '../../utils/market'
 import {
-  DETAIL_SCALE, TILE, fitBounds, fitView, occupiedTiles, scaleBar, screenToWorld, visibleTiles, zoomAt,
+  DETAIL_SCALE, TILE, fitBounds, fitView, nearLevel, occupiedTiles, scaleBar, screenToWorld, visibleTiles, zoomAt,
 } from '../../utils/mapView'
 import type { ChunkBounds, MapView } from '../../utils/mapView'
 import Spinner from '../ui/Spinner'
@@ -351,7 +351,8 @@ export default function GameMapCanvas({
 
       const sx = (wx: number) => Math.floor((wx - left) * s)
       const sy = (wy: number) => Math.floor((wy - top) * s)
-      const opts = { mode, highlight, relief: true }
+      const near = nearLevel(s)
+      const opts = { mode, highlight, relief: true, near }
       const hlMask = codesMask(highlight)
 
       for (const c of overview.chunks) {
@@ -367,7 +368,7 @@ export default function GameMapCanvas({
       if (detail) {
         const cache = tileCanvases.current
         for (const tile of tiles) {
-          const sig = `${tile.loadedAt}|${mode}|${hlKey}`
+          const sig = `${tile.loadedAt}|${mode}|${hlKey}|${near}`
           let entry = cache.get(tile.key)
           if (!entry || entry.sig !== sig) {
             const tc = entry?.canvas ?? document.createElement('canvas')
