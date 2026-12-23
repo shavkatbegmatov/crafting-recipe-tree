@@ -18,6 +18,7 @@ import org.springframework.jdbc.core.RowMapper;
 
 import java.sql.ResultSet;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
@@ -56,6 +57,19 @@ class MapDepositAlertServiceTest {
         return b;
     }
 
+    /** Bazadagi istalgan chunk — shu jinslar, hech qayeri qazilmagan. */
+    @SuppressWarnings("unchecked")
+    private void stubChunk(byte[] terrain) throws Exception {
+        ResultSet rs = mock(ResultSet.class);
+        when(rs.getBytes(1)).thenReturn(terrain);
+        when(rs.getBytes(2)).thenReturn(fill(GameMapService.DARKNESS));
+        when(jdbc.query(anyString(), any(RowMapper.class), anyInt(), anyInt()))
+                .thenAnswer(inv -> {
+                    RowMapper<?> rm = inv.getArgument(1);
+                    return List.of(rm.mapRow(rs, 0));
+                });
+    }
+
     @Test
     @DisplayName("onNewChunks — yirik noyob kon topilganda bir marta xabar, sovish paytida takror yo'q")
     void notifiesOnNewRichChunksWithCooldown() throws Exception {
@@ -63,12 +77,12 @@ class MapDepositAlertServiceTest {
         Arrays.fill(dense, 0, 200, (byte) 24); // DenseOre = 24 (>= 120)
         byte[] hidden = fill(GameMapService.DARKNESS);
 
-        byte[] proto = fill(11);
-        Arrays.fill(proto, 0, 12, (byte) 45); // Protofluid = 45 (>= 8)
+        byte[] cryo = fill(11);
+        Arrays.fill(cryo, 0, 150, (byte) 29); // CryoIce = 29 (>= 120)
 
         List<MapDepositAlertService.ChunkSummary> chunks = List.of(
                 new MapDepositAlertService.ChunkSummary(10, 10, dense, hidden),
-                new MapDepositAlertService.ChunkSummary(11, 10, proto, hidden));
+                new MapDepositAlertService.ChunkSummary(11, 10, cryo, hidden));
 
         assertThat(service.onNewChunks(owner, chunks, NOW)).isEqualTo(2);
         // Xuddi shu tile uchun sovish ichida qayta xabar yo'q
@@ -81,13 +95,12 @@ class MapDepositAlertServiceTest {
                 anyString(), params.capture());
         JsonNode first = new ObjectMapper().readTree(params.getAllValues().get(0));
         assertThat(first.get("trigger").asText()).isEqualTo("chunk");
-        assertThat(first.get("rockKey").asText()).isEqualTo("protofluid");
+        assertThat(first.get("rockKey").asText()).isEqualTo("denseOre");
         assertThat(first.get("satellite").asText()).isEqualTo("corda");
     }
 
     @Test
     @DisplayName("checkLiveBots — bot boy kon yonida bo'lsa xabar, bazada tursa jim")
-    @SuppressWarnings("unchecked")
     void notifiesWhenLiveBotNearDepositAndSkipsDocked() throws Exception {
         byte[] silicate = fill(16);
         for (int dy = -1; dy <= 1; dy++) {
@@ -95,15 +108,7 @@ class MapDepositAlertServiceTest {
                 silicate[(16 + dy) * 32 + (16 + dx)] = 25; // SilicateRock
             }
         }
-        byte[] hidden = fill(GameMapService.DARKNESS);
-        ResultSet rs = mock(ResultSet.class);
-        when(rs.getBytes(1)).thenReturn(silicate);
-        when(rs.getBytes(2)).thenReturn(hidden);
-        when(jdbc.query(anyString(), any(RowMapper.class), anyInt(), anyInt()))
-                .thenAnswer(inv -> {
-                    RowMapper<?> rm = inv.getArgument(1);
-                    return List.of(rm.mapRow(rs, 0));
-                });
+        stubChunk(silicate);
 
         UUID bot1 = UUID.fromString("3f09f548-7377-4210-8211-8f1b1ac15c80");
         UUID bot2 = UUID.fromString("4f09f548-7377-4210-8211-8f1b1ac15c81");
@@ -142,6 +147,43 @@ class MapDepositAlertServiceTest {
                 new MapDepositAlertService.ChunkSummary(10, 10, fill(24), visible),
                 new MapDepositAlertService.ChunkSummary(30, 10, fill(44), visible)), NOW)).isZero();
         verifyNoInteractions(notificationService);
+    }
+
+    @Test
+    @DisplayName("protofluid haqida ham xabar bor, lekin yonidagi haqiqiy kon undan ustun")
+    void protofluidYieldsToRealDeposits() throws Exception {
+        byte[] pool = fill(11);
+        Arrays.fill(pool, 0, 600, (byte) 45);
+        byte[] dense = fill(11);
+        Arrays.fill(dense, 0, 200, (byte) 24);
+        byte[] hidden = fill(GameMapService.DARKNESS);
+        assertThat(service.onNewChunks(owner, List.of(
+                new MapDepositAlertService.ChunkSummary(81, 95, pool, hidden),
+                new MapDepositAlertService.ChunkSummary(82, 95, dense, hidden)), NOW)).isEqualTo(2);
+
+        // botning chap tomoni protofluid, o'ng tomoni silikat (5×5 doirada)
+        byte[] mixed = fill(45);
+        for (int y = 0; y < 32; y++) {
+            Arrays.fill(mixed, y * 32 + 16, y * 32 + 32, (byte) 25);
+        }
+        stubChunk(mixed);
+        UUID id = UUID.fromString("3f09f548-7377-4210-8211-8f1b1ac15c80");
+        long t = NOW.toEpochMilli();
+        int x = 81 * 32;
+        int y = 95 * 32 + 16;
+        assertThat(service.checkLiveBots(owner, List.of(
+                new MapBotsLiveDto.Bot(id, "Bot 1", t, x + 15, y, List.of(), null)), NOW)).isEqualTo(1);
+        assertThat(service.checkLiveBots(owner, List.of(
+                new MapBotsLiveDto.Bot(id, "Bot 1", t, x + 5, y, List.of(), null)), NOW)).isEqualTo(1);
+
+        ArgumentCaptor<String> params = ArgumentCaptor.forClass(String.class);
+        verify(notificationService, times(4)).notifyUser(eq(owner), eq(NotificationType.MAP_DEPOSIT_ALERT), isNull(),
+                anyString(), params.capture());
+        List<String> rocks = new ArrayList<>();
+        for (String json : params.getAllValues()) {
+            rocks.add(new ObjectMapper().readTree(json).get("rockKey").asText());
+        }
+        assertThat(rocks).containsExactly("denseOre", "protofluid", "silicateRock", "protofluid");
     }
 
     @Test

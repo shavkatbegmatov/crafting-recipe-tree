@@ -156,11 +156,13 @@ export function notificationText(
       : locale.startsWith('uz') ? 'uz' : locale.startsWith('en') ? 'en' : 'ru'
     const place = sat ? satelliteName(sat, lang) : '—'
     const coords = formatCoord(p.x, p.y)
+    // protofluid qazilmaydi — o'rnida keyin yangi jins paydo bo'ladi, matni alohida
+    const kind = p.rockKey === 'protofluid' ? 'MAP_PROTOFLUID' : 'MAP_DEPOSIT'
     if (p.trigger === 'bot') {
       const bot = p.botName || (p.botId ? `Bot ${p.botId.slice(0, 8)}` : 'Bot')
-      return t('notification.type.MAP_DEPOSIT_BOT', { bot, rock, place, coords })
+      return t(`notification.type.${kind}_BOT`, { bot, rock, place, coords })
     }
-    return t('notification.type.MAP_DEPOSIT_CHUNK', { rock, place, coords })
+    return t(`notification.type.${kind}_CHUNK`, { rock, place, coords })
   }
   if (n.type === 'CONTRACT_DEADLINE') {
     const p = parseContractDeadlineParams(n.params)

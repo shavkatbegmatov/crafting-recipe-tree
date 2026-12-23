@@ -75,6 +75,9 @@ public final class TelegramTexts {
                     Map.entry("depositBotLine", "<b>{bot}</b>: <b>{rock}</b> ({place}, {coords})"),
                     Map.entry("depositChunkTitle", "Найдена богатая жила"),
                     Map.entry("depositChunkLine", "<b>{rock}</b> ({place}, {coords})"),
+                    Map.entry("protofluidTitle", "Протофлюид: здесь формируется новая порода"),
+                    Map.entry("protofluidBotLine", "<b>{bot}</b> рядом ({place}, {coords})"),
+                    Map.entry("protofluidChunkLine", "{place}, {coords}"),
                     Map.entry("openMap", "Открыть на карте"),
                     Map.entry("recorderNoTrafficTitle", "Рекордер не видит игру"),
                     Map.entry("recorderNoTrafficLine", "<b>{recorder}</b>: игра подключена к серверу, но трафика нет уже <b>{time}</b> — цены, склады и боты на сайт не приходят. Перезапустите рекордер."),
@@ -199,6 +202,9 @@ public final class TelegramTexts {
                     Map.entry("depositBotLine", "<b>{bot}</b>: <b>{rock}</b> ({place}, {coords})"),
                     Map.entry("depositChunkTitle", "Yangi boy kon topildi"),
                     Map.entry("depositChunkLine", "<b>{rock}</b> ({place}, {coords})"),
+                    Map.entry("protofluidTitle", "Protoflyuid: bu yerda yangi jins hosil bo'lmoqda"),
+                    Map.entry("protofluidBotLine", "<b>{bot}</b> yonida ({place}, {coords})"),
+                    Map.entry("protofluidChunkLine", "{place}, {coords}"),
                     Map.entry("openMap", "Xaritada ochish"),
                     Map.entry("recorderNoTrafficTitle", "Recorder o'yinni ko'rmayapti"),
                     Map.entry("recorderNoTrafficLine", "<b>{recorder}</b>: o'yin serverga ulangan, lekin <b>{time}</b> davomida trafik yo'q — narxlar, omborlar va botlar saytga kelmayapti. Recorder'ni qayta ishga tushiring."),
@@ -323,6 +329,9 @@ public final class TelegramTexts {
                     Map.entry("depositBotLine", "<b>{bot}</b>: <b>{rock}</b> ({place}, {coords})"),
                     Map.entry("depositChunkTitle", "Янги бой кон топилди"),
                     Map.entry("depositChunkLine", "<b>{rock}</b> ({place}, {coords})"),
+                    Map.entry("protofluidTitle", "Протофлюид: бу ерда янги жинс ҳосил бўлмоқда"),
+                    Map.entry("protofluidBotLine", "<b>{bot}</b> ёнида ({place}, {coords})"),
+                    Map.entry("protofluidChunkLine", "{place}, {coords}"),
                     Map.entry("openMap", "Харитада очиш"),
                     Map.entry("recorderNoTrafficTitle", "Рекордер ўйинни кўрмаяпти"),
                     Map.entry("recorderNoTrafficLine", "<b>{recorder}</b>: ўйин серверга уланган, лекин <b>{time}</b> давомида трафик йўқ — нархлар, омборлар ва ботлар сайтга келмаяпти. Рекордерни қайта ишга туширинг."),
@@ -447,6 +456,9 @@ public final class TelegramTexts {
                     Map.entry("depositBotLine", "<b>{bot}</b>: <b>{rock}</b> ({place}, {coords})"),
                     Map.entry("depositChunkTitle", "Rich deposit discovered"),
                     Map.entry("depositChunkLine", "<b>{rock}</b> ({place}, {coords})"),
+                    Map.entry("protofluidTitle", "Protofluid: new rock is forming here"),
+                    Map.entry("protofluidBotLine", "<b>{bot}</b> is nearby ({place}, {coords})"),
+                    Map.entry("protofluidChunkLine", "{place}, {coords}"),
                     Map.entry("openMap", "Open on map"),
                     Map.entry("recorderNoTrafficTitle", "Recorder can't see the game"),
                     Map.entry("recorderNoTrafficLine", "<b>{recorder}</b>: the game is connected, but there has been no traffic for <b>{time}</b> — prices, storages and bots aren't reaching the site. Restart the recorder."),
@@ -955,9 +967,17 @@ public final class TelegramTexts {
         String coords = formatCoord(p.path("x").asLong(), p.path("y").asLong());
         String sat = satelliteLabel(p.path("satellite").asText(null), l);
         String place = sat != null ? sat : "—";
+        boolean byBot = "bot".equals(p.path("trigger").asText());
+        String botName = firstNonBlank(p.path("botName").asText(null), shortId(p.path("botId").asText(null)), "Bot");
         String body;
-        if ("bot".equals(p.path("trigger").asText())) {
-            String botName = firstNonBlank(p.path("botName").asText(null), shortId(p.path("botId").asText(null)), "Bot");
+        if ("protofluid".equals(p.path("rockKey").asText())) {
+            // o'zi qazilmaydi — o'rnida keyin yangi jins paydo bo'ladi
+            body = "🌋 <b>" + text(l, "protofluidTitle") + "</b>\n"
+                    + text(l, byBot ? "protofluidBotLine" : "protofluidChunkLine",
+                    "bot", esc(botName),
+                    "place", esc(place),
+                    "coords", esc(coords));
+        } else if (byBot) {
             body = "💎 <b>" + text(l, "depositBotTitle") + "</b>\n" + text(l, "depositBotLine",
                     "bot", esc(botName),
                     "rock", esc(rock),
@@ -976,12 +996,6 @@ public final class TelegramTexts {
     private static String depositRockLabel(String key, String lang) {
         boolean cyr = "ru".equals(lang) || "uz-cyr".equals(lang);
         return switch (key) {
-            case "protofluid" -> switch (lang) {
-                case "uz" -> "Protoflyuid (Inert gazlar)";
-                case "uz-cyr" -> "Протофлюид (Инерт газлар)";
-                case "en" -> "Protofluid (Noble Gases)";
-                default -> "Протофлюид (Инертные газы)";
-            };
             case "reactiveSulfide" -> switch (lang) {
                 case "uz" -> "Reaktiv sulfid";
                 case "uz-cyr" -> "Реактив сульфид";

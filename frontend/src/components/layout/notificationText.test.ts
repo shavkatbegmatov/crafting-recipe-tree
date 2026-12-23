@@ -144,6 +144,12 @@ describe('notificationText', () => {
     expect(notificationText({ ...n, params: chunkParams }, i18n.t, 'ru-RU', getField).replace(/\s/g, ' '))
       .toBe('Найдена богатая жила: Плотная руда (Корда, 1 040 : 1 040)')
 
+    // protofluid — kon emas: o'rnida keyin yangi jins paydo bo'ladi
+    expect(notificationText({ ...n, params: botParams.replace('silicateRock', 'protofluid') }, i18n.t, 'ru-RU', getField).replace(/\s/g, ' '))
+      .toBe('Протофлюид: здесь формируется новая порода, рядом Bot 1 (Гималия, 5 201 : 21 968)')
+    expect(notificationText({ ...n, params: chunkParams.replace('denseOre', 'protofluid') }, i18n.t, 'ru-RU', getField).replace(/\s/g, ' '))
+      .toBe('Протофлюид: здесь формируется новая порода (Корда, 1 040 : 1 040)')
+
     expect(notificationText({ ...n, params: null }, i18n.t, 'ru-RU', getField)).toBe('Найдена богатая жила на карте')
   })
 

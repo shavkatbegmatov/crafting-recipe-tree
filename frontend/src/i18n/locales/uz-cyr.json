@@ -909,6 +909,8 @@
       "BOT_ALERT_ENERGY": "{{bot}}: энергия тугади ({{coords}})",
       "MAP_DEPOSIT_BOT": "{{bot}} бой кон ёнида: {{rock}} ({{place}}, {{coords}})",
       "MAP_DEPOSIT_CHUNK": "Янги бой кон топилди: {{rock}} ({{place}}, {{coords}})",
+      "MAP_PROTOFLUID_BOT": "Протофлюид: бу ерда янги жинс ҳосил бўлмоқда, {{bot}} ёнида ({{place}}, {{coords}})",
+      "MAP_PROTOFLUID_CHUNK": "Протофлюид: бу ерда янги жинс ҳосил бўлмоқда ({{place}}, {{coords}})",
       "CONTRACT_DEADLINE": "«{{title}}» контракти муддати — {{timeLeft}} қолди (бажарилди {{progress}}%)",
       "RECORDER_ALERT_NO_TRAFFIC": "«{{recorder}}» рекордери {{minutes}} дақиқадан бери ўйинни кўрмаяпти — нархлар, омборлар ва ботлар сайтга келмаяпти. Рекордерни қайта ишга туширинг",
       "RECORDER_ALERT_RESUMED": "«{{recorder}}» рекордери ўйин трафигини яна кўряпти"
@@ -1204,7 +1206,7 @@
       "reactiveSulfide": "Реактив сульфид",
       "tectonicMass": "Эгидоскала",
       "metallicCrust": "Импактит",
-      "protofluid": "Протосуюқлик",
+      "protofluid": "Протофлюид",
       "structure": "Қурилма",
       "road": "Йўл",
       "fedRoad": "Федерация йўли",

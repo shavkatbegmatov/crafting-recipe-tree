@@ -909,6 +909,8 @@
       "BOT_ALERT_ENERGY": "{{bot}}: закончилась энергия ({{coords}})",
       "MAP_DEPOSIT_BOT": "{{bot}} у жилы: {{rock}} ({{place}}, {{coords}})",
       "MAP_DEPOSIT_CHUNK": "Найдена богатая жила: {{rock}} ({{place}}, {{coords}})",
+      "MAP_PROTOFLUID_BOT": "Протофлюид: здесь формируется новая порода, рядом {{bot}} ({{place}}, {{coords}})",
+      "MAP_PROTOFLUID_CHUNK": "Протофлюид: здесь формируется новая порода ({{place}}, {{coords}})",
       "CONTRACT_DEADLINE": "Срок контракта «{{title}}» — осталось {{timeLeft}} (выполнено {{progress}}%)",
       "RECORDER_ALERT_NO_TRAFFIC": "Рекордер «{{recorder}}» не видит игру уже {{minutes}} мин — цены, склады и боты на сайт не приходят. Перезапустите рекордер",
       "RECORDER_ALERT_RESUMED": "Рекордер «{{recorder}}» снова видит трафик игры"
