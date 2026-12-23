@@ -10,7 +10,7 @@ import {
 } from '../../utils/mapCells'
 import type { MapMode } from '../../utils/mapCells'
 import { botMining, formatMiningDuration, formatMiningRate, miningElapsed } from '../../utils/botMining'
-import { detectPatchFormation, rockDepositInfo } from '../../utils/mapDepositInfo'
+import { rockBlockAt, rockDepositInfo } from '../../utils/mapDepositInfo'
 import {
   botHeading, botIdleMinutes, buildAnimPath, formatBotCargo, formatCoord, isBotLive, polylineAt, trackAlpha,
   trackSegments,
@@ -642,7 +642,7 @@ export default function GameMapCanvas({
   const oreName = (code: string) => (itemLabel ? itemLabel(code).name : humanizeCode(code))
 
   // Hover ma'lumoti: bot belgisi ustida — bot, aks holda hujayra
-  let info: { title: string; formation?: string | null; ores?: string | null; sub: string | null } | null = null
+  let info: { title: string; rock?: string | null; ores?: string | null; sub: string | null } | null = null
   const nearBot = hover && view
     ? bots.find((b) => b.pos && Math.max(Math.abs(b.pos[0] - hover[0]), Math.abs(b.pos[1] - hover[1]))
       <= Math.max(0, (BOT_RADIUS + 3) / view.s))
@@ -687,38 +687,39 @@ export default function GameMapCanvas({
     } else {
       const cells = detail ? chunkIndex.get(`${cx},${cy}`) : undefined
       const chunkLine = t('map.chunkInfo', { x: cx, y: cy, pct: ov[3] })
-      const formatOres = (dep: ReturnType<typeof rockDepositInfo>) => {
-        if (!dep) return null
-        const rare = [...new Set(dep.formations.map((f) => f.oreCode).filter((o) => o !== dep.mainOre))]
-        const list = [dep.mainOre, ...rare].map(oreName).join(', ')
-        return t('map.deposits.oresLine', { ores: list })
-      }
+      const oresLine = (codes: string[]) =>
+        t('map.deposits.oresLine', { ores: [...new Set(codes)].map(oreName).join(', ') })
       if (cells) {
         const lx = hx - cx * CHUNK
         const ly = hy - cy * CHUNK
         const i = ly * CHUNK + lx
         const code = knownCell(cells.terrain[i], cells.visible[i])
         const name = t(`map.cell.${cellKey(code)}`)
-        // bo'sh hujayrada qaziladigan narsa yo'q — kon va rudalar faqat jins turgan joyda
+        // bo'sh hujayrada qaziladigan narsa yo'q — blok va rudalar faqat jins turgan joyda
         const solid = isSolid(cells.visible[i])
         const dep = solid ? rockDepositInfo(code) : null
-        const f = solid ? detectPatchFormation(cells.terrain, cells.visible, lx, ly) : null
+        // blok qo'shni chunk'ga ham o'tishi mumkin
+        const block = solid
+          ? rockBlockAt((x, y) => {
+            const c = chunkIndex.get(`${Math.floor(x / CHUNK)},${Math.floor(y / CHUNK)}`)
+            return c ? c.visible[(y & (CHUNK - 1)) * CHUNK + (x & (CHUNK - 1))] : null
+          }, hx, hy)
+          : null
         const state = t(cells.visible[i] === EMPTY ? 'map.empty' : 'map.unexplored')
         info = {
-          title: solid
-            ? name
-            : isSpace(code) ? state.charAt(0).toUpperCase() + state.slice(1) : `${name} · ${state}`,
-          formation: f
-            ? `${t(`map.formation.${f.kindKey}`)} (${f.shape.replace('x', '×')}) · ${oreName(f.oreCode)}`
-            : null,
-          ores: formatOres(dep),
+          // sarlavha o'yindagidek: aniq blok nomi («Кварцевый массив»), jins nomi — ostida
+          title: block
+            ? `${t(`map.formation.${block.kindKey}`)}${block.w * block.h > 1 ? ` (${block.shape.replace('x', '×')})` : ''}`
+            : solid ? name : isSpace(code) ? state.charAt(0).toUpperCase() + state.slice(1) : `${name} · ${state}`,
+          rock: block ? name : null,
+          ores: block ? oresLine(block.ores) : dep && oresLine([dep.mainOre]),
           sub: chunkLine,
         }
       } else {
         const dep = rockDepositInfo(ov[2])
         info = {
           title: `${t(`map.cell.${cellKey(ov[2])}`)} · ${t('map.mainRock')}`,
-          ores: formatOres(dep),
+          ores: dep && oresLine([dep.mainOre, ...dep.formations.map((f) => f.oreCode)]),
           sub: chunkLine,
         }
       }
@@ -793,8 +794,8 @@ export default function GameMapCanvas({
           bg-dark-card/90 border border-dark-border pointer-events-none space-y-0.5 shadow-panel">
           <div className="font-mono text-[11px] text-dark-gold/90 tabular-nums">{formatCoord(hover[0], hover[1])}</div>
           <div className="text-skin-base">{info.title}</div>
-          {info.formation && <div className="text-[11px] text-amber-300 font-medium">{info.formation}</div>}
-          {info.ores && <div className="text-[11px] text-skin-muted">{info.ores}</div>}
+          {info.rock && <div className="text-[11px] text-skin-muted">{info.rock}</div>}
+          {info.ores && <div className="text-[11px] text-amber-300 font-medium">{info.ores}</div>}
           {info.sub && <div className="text-[11px] text-skin-dark">{info.sub}</div>}
         </div>
       )}

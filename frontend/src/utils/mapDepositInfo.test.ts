@@ -1,55 +1,88 @@
 import { describe, it, expect } from 'vitest'
-import { CHUNK } from './mapCells'
-import { detectPatchFormation, rockDepositInfo, rockDepositInfoByKey } from './mapDepositInfo'
+import { CELL_GROUPS } from './mapCells'
+import ru from '../i18n/locales/ru.json'
+import { rockBlockAt, rockDepositInfo, rockDepositInfoByKey } from './mapDepositInfo'
+import { resolveTile, tilingLuts, type TileShape } from './mapTiling'
 
-function emptyLayer(v = 11): Uint8Array {
-  return new Uint8Array(CHUNK * CHUNK).fill(v)
-}
+const ALL = new Set<TileShape>(['2x1', '2x2', '3x2', '4x3'])
+const solid = (code: number) => () => code
+/** Hamma joyda `code`, faqat `holes` dagi hujayralar bo'sh (qazib olingan). */
+const dug = (code: number, ...holes: [number, number][]) => (x: number, y: number) =>
+  holes.some(([hx, hy]) => hx === x && hy === y) ? 1 : code
 
-function fillRect(buf: Uint8Array, x0: number, y0: number, w: number, h: number, code: number) {
-  for (let dy = 0; dy < h; dy++) {
-    for (let dx = 0; dx < w; dx++) {
-      buf[(y0 + dy) * CHUNK + (x0 + dx)] = code
+describe('mapTiling', () => {
+  it('jadval o\'yindagi bilan aynan bir xil', () => {
+    // GameAssembly.dll dagi jadvaldan shu qoida bilan hisoblangan FNV-1a
+    let h = 0x811c9dc5
+    for (const lut of tilingLuts()) {
+      for (const v of lut) for (const b of [v & 255, v >> 8]) h = Math.imul(h ^ b, 0x01000193) >>> 0
     }
-  }
-}
-
-describe('mapDepositInfo', () => {
-  it('kod va kalit bo\'yicha ruda va jila ma\'lumotlarini qaytaradi', () => {
-    const sil = rockDepositInfo(25)
-    expect(sil?.key).toBe('silicateRock')
-    expect(sil?.mainOre).toBe('Alumite')
-    expect(sil?.formations.map((f) => `${f.shape}:${f.oreCode}`)).toEqual([
-      '2x1:Alumite',
-      '2x2:Quartz',
-      '3x2:Beryl',
-      '4x3:Zircon',
-    ])
-    expect(rockDepositInfoByKey('denseOre')?.mainOre).toBe('MagneticMass')
-    expect(rockDepositInfo(11)).toBeNull()
+    expect(h).toBe(4235722297)
   })
 
-  it('tutash hujayralardan eng yuqori mos kon to\'rtburchagini (2x1..4x3) aniqlaydi', () => {
-    const vis = emptyLayer(1)
-    const ter = emptyLayer(17) // Regolith
-    // 2x1 alumite vein at (4, 4)-(5, 4)
-    fillRect(ter, 4, 4, 2, 1, 25)
-    expect(detectPatchFormation(ter, vis, 4, 4)).toEqual({
-      shape: '2x1',
-      kindKey: 'alumiteVein',
-      oreCode: 'Alumite',
-    })
+  it('bloklar ustma-ust tushmaydi, 2×1 hamma joyni qoplaydi', () => {
+    const covered = tilingLuts().map((lut) => lut.reduce((n, v) => n + (v ? 1 : 0), 0))
+    expect(covered).toEqual([165 * 12, 1569 * 6, 2489 * 4, 128 * 128])
+  })
 
-    // 4x3 rare alumite zircon bed at (10, 10)
-    fillRect(ter, 10, 10, 4, 3, 25)
-    expect(detectPatchFormation(ter, vis, 12, 11)).toEqual({
-      shape: '4x3',
-      kindKey: 'alumiteBed',
-      oreCode: 'Zircon',
-    })
+  it('namuna har 128 hujayrada takrorlanadi, chetidan o\'tgan blok ham butun', () => {
+    for (const [ox, oy] of [[0, 0], [128, 256], [-128, 1280]]) {
+      expect(resolveTile(solid(25), ox, oy + 116, ALL)).toEqual({ shape: '4x3', x: ox - 2, y: oy + 116, w: 4, h: 3 })
+      expect(resolveTile(solid(25), ox + 4, oy, ALL)).toEqual({ shape: '4x3', x: ox + 4, y: oy - 2, w: 3, h: 4 })
+    }
+  })
+})
 
-    // Single isolated cell gives null
-    ter[20 * CHUNK + 20] = 25
-    expect(detectPatchFormation(ter, vis, 20, 20)).toBeNull()
+describe('mapDepositInfo', () => {
+  it('4801:20888 — o\'yindagidek «Кварцевый массив» 2×2', () => {
+    // atrofi butunlay silikat bo'lsa ham bu joyda 4×3 yoki 3×2 blok yo'q
+    const block = rockBlockAt(solid(25), 4801, 20888)!
+    expect(block).toEqual({
+      shape: '2x2', x: 4800, y: 20887, w: 2, h: 2, kindKey: 'quartzMass', ores: ['Alumite', 'Quartz'],
+    })
+    expect(ru.map.formation.quartzMass).toBe('Кварцевый массив')
+    // blokning to'rttala hujayrasi ham o'sha blok
+    for (const [x, y] of [[4800, 20887], [4801, 20887], [4800, 20888]]) {
+      expect(rockBlockAt(solid(25), x, y)).toEqual(block)
+    }
+  })
+
+  it('blokning bir hujayrasi qazilsa, qolgani maydaroq bloklarga bo\'linadi', () => {
+    const cells = dug(25, [4800, 20887])
+    expect(rockBlockAt(cells, 4801, 20888)).toMatchObject({ shape: '2x1', kindKey: 'alumiteVein', ores: ['Alumite'] })
+    const alone = dug(25, [4800, 20887], [4801, 20887])
+    expect(rockBlockAt(alone, 4801, 20888)).toMatchObject({ shape: '1x1', kindKey: 'alumiteBlock', ores: ['Alumite'] })
+    // qo'shni chunk yuklanmagan — blok to'liqligi noma'lum
+    expect(rockBlockAt((x) => (x < 4801 ? null : 25), 4801, 20888)).toMatchObject({ shape: '2x1', x: 4801 })
+  })
+
+  it('muz va uglerodda faqat 3×2 va 4×3 bloklar bor', () => {
+    expect(rockBlockAt(solid(27), 4801, 20888)).toMatchObject({ shape: '1x1', kindKey: 'iceBlock', ores: ['Water'] })
+    expect(rockBlockAt(solid(28), 0, 116)).toMatchObject({ shape: '4x3', kindKey: 'diamondKimberlite' })
+  })
+
+  it('rudalar o\'yin qoidalaridagi lootByShape bilan bir xil', () => {
+    const list = (key: string) => rockDepositInfoByKey(key)!.formations.map((f) => `${f.shape}:${f.oreCode}`)
+    expect(list('silicateRock')).toEqual(['2x1:Alumite', '2x2:Quartz', '3x2:Beryl', '4x3:Zircon'])
+    expect(list('sulfideRock')).toEqual(['2x1:Chalcopyrite', '2x2:Molybdenite', '3x2:Cobaltite', '4x3:Bismuth'])
+    expect(list('phosphateRock')).toEqual(['2x1:Apatite', '2x2:Triphylite', '3x2:Xenotime', '4x3:Monazite'])
+    expect(list('waterIce')).toEqual(['3x2:Salt', '4x3:Borate'])
+    for (const code of [17, 18, 19, 20, 26]) expect(rockDepositInfo(code)?.mainOre).toBe('WasteRock')
+    for (const code of [11, 15, 16, 30, 31, 45]) {
+      expect(rockDepositInfo(code)).toBeNull()
+      expect(rockBlockAt(solid(code), 4801, 20888)).toBeNull()
+    }
+    expect(rockBlockAt(solid(20), 4801, 20888)).toBeNull()
+  })
+
+  it('jadvaldagi kod va kalitlar legendadagi bilan mos, har blokning nomi bor', () => {
+    const names = new Set<string>()
+    for (const g of CELL_GROUPS) {
+      const info = rockDepositInfoByKey(g.key)
+      if (!info) continue
+      expect(rockDepositInfo(g.codes[0])).toBe(info)
+      for (const k of [info.singleKey, ...info.formations.map((f) => f.kindKey)]) if (k) names.add(k)
+    }
+    expect([...names].sort()).toEqual(Object.keys(ru.map.formation).sort())
   })
 })
