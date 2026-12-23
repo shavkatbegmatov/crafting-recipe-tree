@@ -1318,6 +1318,22 @@
       "focusHint": "Locate deposit on map",
       "oresLine": "Ores: {{ores}}"
     },
+    "menu": {
+      "rock": "Rock",
+      "cell": "Cell",
+      "walkable": "Passable",
+      "notWalkable": "Impassable",
+      "diggable": "Diggable",
+      "notDiggable": "Not diggable",
+      "drop": "Yield:",
+      "dropShape": "Yield ({{shape}}):",
+      "dropLine": "{{kg}} kg · {{pct}}% chance",
+      "baseDrop": "Base drop, without bot modules",
+      "noDrop": "No ore",
+      "protofluidNote": "Vanishes under a passing bot. New rock appears here later.",
+      "mark": "Place mark",
+      "unmark": "Remove mark"
+    },
     "formation": {
       "alumiteBlock": "Alumite Block",
       "alumiteVein": "Alumite Vein",

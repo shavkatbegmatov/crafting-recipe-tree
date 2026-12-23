@@ -147,6 +147,18 @@ export function isSolid(visible: number): boolean {
   return visible !== EMPTY && visible !== DARKNESS
 }
 
+/** O'yin qoidalaridagi `cellProps`: bot ustidan yura oladigan va qaziladigan hujayralar. */
+const WALKABLE: ReadonlySet<number> = new Set([1, 4, 9, 10, 11, 12, 13, 14, 42, 43, 44, 45])
+const DIGGABLE: ReadonlySet<number> = new Set([
+  5, 6, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 33, 34, 35, 36, 37, 38, 39, 40, 41,
+])
+
+/** Old qatlam kodi bo'yicha «проходимое» / «копаемое»; `null` — joy hali ko'rilmagan. */
+export function cellFlags(visible: number): { walkable: boolean; diggable: boolean } | null {
+  if (visible === DARKNESS) return null
+  return { walkable: WALKABLE.has(visible), diggable: DIGGABLE.has(visible) }
+}
+
 /** Old qatlam (`visible`) ma'lum bo'lsa — o'sha, bo'sh yoki qorong'i joyda — orqa qatlam (backend bilan bir xil). */
 export function knownCell(terrain: number, visible: number): number {
   return isSolid(visible) ? visible : terrain

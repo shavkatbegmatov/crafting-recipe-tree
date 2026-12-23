@@ -101,6 +101,92 @@ export function rockDepositInfoByKey(key: string): RockDepositInfo | null {
   return BY_KEY.get(key) ?? null
 }
 
+/** Blokdan bir urinishda chiqadigan ruda: miqdori (kg) va ehtimoli (%). */
+export interface BlockDrop {
+  code: string
+  kg: number
+  pct: number
+}
+
+/**
+ * O'yindagi «базовый дроп» — qoidalardagi `lootByShape` ning o'zi (o'yinga kirish freymidan olingan):
+ * jins kodi → blok shakli → [ruda, kg, ehtimol %]. Bot modullari (отбойник, грануляция, …) hisobsiz.
+ */
+const LOOT: Readonly<Record<number, Partial<Record<TileShape, readonly (readonly [string, number, number])[]>>>> = {
+  17: {
+    '1x1': [['WasteRock', 0.1, 100]],
+  },
+  18: {
+    '1x1': [['WasteRock', 0.08, 100]],
+  },
+  19: {
+    '1x1': [['WasteRock', 0.06, 50]],
+  },
+  20: {
+    '1x1': [['WasteRock', 0.02, 10]],
+  },
+  21: {
+    '1x1': [['Chalcopyrite', 0.04, 20]],
+    '2x1': [['Chalcopyrite', 0.04, 15]],
+    '2x2': [['Chalcopyrite', 0.04, 10], ['Molybdenite', 0.02, 60]],
+    '3x2': [['Chalcopyrite', 0.04, 10], ['Cobaltite', 0.01, 3.9]],
+    '4x3': [['Chalcopyrite', 0.04, 15], ['Bismuth', 0.01, 7]],
+  },
+  22: {
+    '1x1': [['MeteoricIron', 0.01, 20]],
+    '2x1': [['MeteoricIron', 0.01, 18]],
+    '2x2': [['MeteoricIron', 0.02, 15], ['Platinum', 0.02, 40]],
+    '3x2': [['MeteoricIron', 0.02, 12], ['Iridium', 0.05, 6.2]],
+    '4x3': [['MeteoricIron', 0.01, 10], ['Rhodium', 0.01, 100]],
+  },
+  23: {
+    '1x1': [['Apatite', 0.02, 40]],
+    '2x1': [['Apatite', 0.02, 35]],
+    '2x2': [['Apatite', 0.03, 30], ['Triphylite', 0.04, 25]],
+    '3x2': [['Apatite', 0.02, 25], ['Xenotime', 0.01, 50]],
+    '4x3': [['Apatite', 0.03, 20], ['Monazite', 0.02, 10]],
+  },
+  24: {
+    '1x1': [['MagneticMass', 0.01, 5]],
+    '2x1': [['MagneticMass', 0.01, 10]],
+    '2x2': [['MagneticMass', 0.03, 5], ['Coltan', 0.1, 2]],
+    '3x2': [['MagneticMass', 0.04, 4], ['Wolframite', 0.05, 1]],
+    '4x3': [['MagneticMass', 0.04, 3], ['Uraninite', 0.01, 10]],
+  },
+  25: {
+    '1x1': [['Alumite', 0.04, 25]],
+    '2x1': [['Alumite', 0.04, 22]],
+    '2x2': [['Alumite', 0.05, 20], ['Quartz', 0.08, 25]],
+    '3x2': [['Alumite', 0.06, 18], ['Beryl', 0.02, 25]],
+    '4x3': [['Alumite', 0.07, 15], ['Zircon', 0.04, 20]],
+  },
+  26: {
+    '1x1': [['WasteRock', 0.04, 20]],
+  },
+  27: {
+    '1x1': [['Water', 0.02, 100]],
+    '3x2': [['Water', 0.04, 100], ['Salt', 0.03, 20]],
+    '4x3': [['Water', 0.04, 100], ['Borate', 0.07, 10]],
+  },
+  28: {
+    '1x1': [['CarbonMass', 0.02, 100]],
+    '3x2': [['CarbonMass', 0.02, 100], ['Graphite', 0.02, 50]],
+    '4x3': [['CarbonMass', 0.02, 100], ['Diamond', 0.09, 20]],
+  },
+  29: {
+    '1x1': [['CarbonDioxide', 0.01, 100]],
+    '2x1': [['CarbonDioxide', 0.01, 70]],
+    '2x2': [['CarbonDioxide', 0.01, 50], ['Ammonia', 0.02, 100]],
+    '3x2': [['CarbonDioxide', 0.01, 20], ['Methane', 0.1, 4.6]],
+    '4x3': [['CarbonDioxide', 0.01, 10], ['NobleGases', 0.01, 100]],
+  },
+}
+
+/** Shu jins va shakldagi blokning bazaviy dropi; o'yin qoidalarida yozuvi bo'lmasa — bo'sh. */
+export function blockDrops(code: number, shape: TileShape): BlockDrop[] {
+  return (LOOT[code]?.[shape] ?? []).map(([ore, kg, pct]) => ({ code: ore, kg, pct }))
+}
+
 /** Xaritadagi aniq blok: joyi, nomi va undan chiqadigan rudalar. */
 export interface RockBlock extends RockTile {
   kindKey: string
