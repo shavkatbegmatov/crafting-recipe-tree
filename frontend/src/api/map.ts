@@ -37,6 +37,21 @@ export async function fetchMapChunks(
   return data
 }
 
+/** Butun ruda bloklari: `[x, y, w, h, ko'rilgan vaqt (unix ms)]`, boshlang'ich nuqtaga eng yaqin 400 tasi. */
+export interface OreBlocks {
+  total: number
+  blocks: [number, number, number, number, number][]
+}
+
+/** Hudud chegarasi chunk'larda (ikkala uchi ham kiradi); berilmasa — butun xarita. */
+export async function fetchOreBlocks(
+  rock: number, shape: string, x: number, y: number,
+  area?: { x0: number; y0: number; x1: number; y1: number } | null,
+): Promise<OreBlocks> {
+  const { data } = await client.get('/market/map/blocks', { params: { rock, shape, x, y, ...area } })
+  return data
+}
+
 /** Chunk versiyasi: `[unix ms, cx, cy, dominant, explored, rocks]`. */
 export type MapVersion = [number, number, number, number, number, number]
 

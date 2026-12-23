@@ -1316,7 +1316,18 @@
       "copiedCoords": "Nusxalandi: {{coords}}",
       "clearTarget": "Nishonni yopish",
       "focusHint": "Konni xaritada ko'rsatish",
-      "oresLine": "Rudalar: {{ores}}"
+      "oresLine": "Rudalar: {{ores}}",
+      "ore": "Ruda",
+      "oreAny": "istalgan",
+      "findBlocks": "Shunday bloklarni xaritadan topish",
+      "focusBlock": "Blokni xaritada ko'rsatish",
+      "blocksTotal": "Butun bloklar: {{n}}. Eng yaqinlari xaritada havorang ramka bilan belgilangan.",
+      "blocksEmpty": "Bu yerda bunday butun blok topilmadi.",
+      "blocksLoading": "Bloklar qidirilmoqda…",
+      "blocksError": "Bloklarni topib bo'lmadi. Birozdan keyin qayta urinib ko'ring.",
+      "blockSeen": "{{age}} ko'rilgan",
+      "blockSeenHint": "Bu joy xarita ma'lumotiga oxirgi marta qachon tushgan: shundan beri blok qazib olingan bo'lishi mumkin",
+      "blocksWiden": "Butun xaritadan qidirish"
     },
     "menu": {
       "rock": "Qoya",

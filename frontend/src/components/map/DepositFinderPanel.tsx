@@ -2,16 +2,22 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, ChevronRight, Compass, Copy, Crosshair, X } from 'lucide-react'
 import type { MapOverview } from '../../api/map'
+import { useOreBlocks } from '../../hooks/useMap'
 import { isBotLive, formatCoord } from '../../utils/mapBots'
 import { codesMask, nearColor, rgbCss, type CellGroup } from '../../utils/mapCells'
 import { rockDepositInfoByKey } from '../../utils/mapDepositInfo'
 import {
   COMPASS_ARROW, ROCK_GROUPS, findDeposits, type DepositCluster, type DepositSort,
 } from '../../utils/mapDeposits'
-import { SATELLITES, satelliteAt, satelliteAtCell, satelliteName, type Satellite } from '../../utils/mapSatellites'
+import {
+  SATELLITES, satelliteAt, satelliteAtCell, satelliteBounds, satelliteName, type Satellite,
+} from '../../utils/mapSatellites'
+import type { TileShape } from '../../utils/mapTiling'
 import { humanizeCode } from '../../utils/market'
+import { BLOCK_ORES, toOreBlocks, type BlockOre, type OreBlock } from '../../utils/oreBlocks'
 import { toast } from '../../utils/toast'
 import type { CanvasBot } from './GameMapCanvas'
+import OreBlockList from './OreBlockList'
 
 const STORAGE_OPEN = 'map.depositsOpen'
 const INITIAL_VISIBLE = 8
@@ -29,6 +35,9 @@ interface Props {
   itemName?: (code: string) => string
   onSelectDeposit: (deposit: DepositCluster, rockGroup: CellGroup, originBot: CanvasBot | null) => void
   onClearTarget: () => void
+  onSelectBlock?: (block: OreBlock, ore: BlockOre, rockGroup: CellGroup, originBot: CanvasBot | null) => void
+  /** Topilgan bloklar — xaritada belgilash uchun; qidiruv yopilsa `null`. */
+  onBlocks?: (blocks: readonly OreBlock[] | null) => void
 }
 
 function readOpen(): boolean {
@@ -42,6 +51,7 @@ function readOpen(): boolean {
 /**
  * Xarita ostidagi "Eng yaqin boy kon" paneli: tanlangan bot (yoki butun xarita) yaqinidagi
  * qazilmagan ruda tomirlarini topadi, masofa/yo'nalish bilan ko'rsatadi va xaritaga olib boradi.
+ * Ruda (yoki blok turi) tanlansa — shu ruda chiqadigan butun bloklarning aniq joylari.
  */
 export default function DepositFinderPanel({
   chunks,
@@ -54,6 +64,8 @@ export default function DepositFinderPanel({
   itemName = humanizeCode,
   onSelectDeposit,
   onClearTarget,
+  onSelectBlock,
+  onBlocks,
 }: Props) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(readOpen)
@@ -128,6 +140,26 @@ export default function DepositFinderPanel({
     }
   }, [botSat, scope])
 
+  // Aniq blok qidiruvi: tanlangan jinsning shu shakldagi bloklari
+  const [shape, setShape] = useState<TileShape | null>(null)
+  const ore = BLOCK_ORES.find((o) => o.rockKey === rockGroup.key && o.shape === shape) ?? null
+  const oreOptions = useMemo(
+    () => BLOCK_ORES.filter((o) => presentGroups.some((g) => g.key === o.rockKey))
+      .map((o) => ({ ...o, name: itemName(o.oreCode) }))
+      .sort((a, b) => a.name.localeCompare(b.name, locale)),
+    [presentGroups, itemName, locale],
+  )
+  const pickRock = (key: string) => {
+    rockTouchedRef.current = true
+    setRockKey(key)
+    setShape(null)
+  }
+  const pickOre = (code: string) => {
+    const o = BLOCK_ORES.find((e) => e.oreCode === code)
+    if (o) pickRock(o.rockKey)
+    setShape(o?.shape ?? null)
+  }
+
   const [unminedOnly, setUnminedOnly] = useState(true)
   const [largeOnly, setLargeOnly] = useState(false)
   const [sort, setSort] = useState<DepositSort>('nearest')
@@ -147,6 +179,23 @@ export default function DepositFinderPanel({
     }),
     [chunks, rockGroup, effectiveSatId, unminedOnly, largeOnly, originBot, sort],
   )
+
+  const blockArea = useMemo(() => {
+    const s = SATELLITES.find((e) => e.id === effectiveSatId)
+    return s ? satelliteBounds(s) : null
+  }, [effectiveSatId])
+  // bot joyi massivi har yangilanishda yangi — bloklar ro'yxati faqat joy o'zgarsa qayta hisoblansin
+  const [ox, oy] = originBot?.pos ?? [null, null]
+  const originPos = useMemo<[number, number] | null>(() => (ox == null || oy == null ? null : [ox, oy]), [ox, oy])
+  const blocksQuery = useOreBlocks(open && ore
+    ? { rock: ore.rockCode, shape: ore.shape, origin: originPos ?? [0, 0], area: blockArea }
+    : null)
+  const blocks = useMemo(() => toOreBlocks(blocksQuery.data, originPos), [blocksQuery.data, originPos])
+  const blocksShown = open && ore != null
+  useEffect(() => {
+    onBlocks?.(blocksShown ? blocks : null)
+  }, [onBlocks, blocksShown, blocks])
+  useEffect(() => () => onBlocks?.(null), [onBlocks])
 
   const toggleOpen = () => {
     setOpen((prev) => {
@@ -186,7 +235,7 @@ export default function DepositFinderPanel({
           {open ? <ChevronDown size={15} className="text-dark-gold" /> : <ChevronRight size={15} className="text-dark-gold" />}
           <Compass size={16} className="text-dark-gold" />
           <span id="map-deposits-title">{t('map.deposits.title')}</span>
-          {result.deposits.length > 0 && (
+          {!blocksShown && result.deposits.length > 0 && (
             <span className="text-[11px] font-mono font-normal text-skin-muted">({result.deposits.length})</span>
           )}
         </button>
@@ -221,10 +270,7 @@ export default function DepositFinderPanel({
               <select
                 aria-label={t('map.deposits.rock')}
                 value={rockGroup.key}
-                onChange={(e) => {
-                  rockTouchedRef.current = true
-                  setRockKey(e.target.value)
-                }}
+                onChange={(e) => pickRock(e.target.value)}
                 className="bg-dark-bg border border-dark-border rounded px-2 py-1 text-xs text-skin-base
                   focus:outline-none focus:border-dark-gold/50"
               >
@@ -233,6 +279,24 @@ export default function DepositFinderPanel({
                 ))}
               </select>
             </label>
+
+            {oreOptions.length > 0 && (
+              <label className="flex items-center gap-1.5 text-skin-muted">
+                <span>{t('map.deposits.ore')}:</span>
+                <select
+                  aria-label={t('map.deposits.ore')}
+                  value={ore?.oreCode ?? ''}
+                  onChange={(e) => pickOre(e.target.value)}
+                  className="bg-dark-bg border border-dark-border rounded px-2 py-1 text-xs text-skin-base
+                    focus:outline-none focus:border-dark-gold/50"
+                >
+                  <option value="">{t('map.deposits.oreAny')}</option>
+                  {oreOptions.map((o) => (
+                    <option key={o.oreCode} value={o.oreCode}>{o.name}</option>
+                  ))}
+                </select>
+              </label>
+            )}
 
             {botsWithPos.length > 0 && (
               <label className="flex items-center gap-1.5 text-skin-muted">
@@ -277,7 +341,7 @@ export default function DepositFinderPanel({
               </select>
             </label>
 
-            <label className="flex items-center gap-1.5 text-[11px] text-skin-muted cursor-pointer">
+            {!ore && <label className="flex items-center gap-1.5 text-[11px] text-skin-muted cursor-pointer">
               <input
                 type="checkbox"
                 checked={unminedOnly}
@@ -285,9 +349,9 @@ export default function DepositFinderPanel({
                 className="accent-dark-gold"
               />
               {t('map.deposits.unminedOnly')}
-            </label>
+            </label>}
 
-            <label className="flex items-center gap-1.5 text-[11px] text-skin-muted cursor-pointer">
+            {!ore && <label className="flex items-center gap-1.5 text-[11px] text-skin-muted cursor-pointer">
               <input
                 type="checkbox"
                 checked={largeOnly}
@@ -295,9 +359,9 @@ export default function DepositFinderPanel({
                 className="accent-dark-gold"
               />
               {t('map.deposits.largeOnly')}
-            </label>
+            </label>}
 
-            {originBot?.pos && (
+            {!ore && originBot?.pos && (
               <div className="flex items-center gap-1 ml-auto" role="group">
                 {(['nearest', 'richest'] as const).map((mode) => (
                   <button
@@ -321,24 +385,60 @@ export default function DepositFinderPanel({
           {rockInfo && (
             <div className="flex flex-wrap items-center gap-1.5 text-[11px] rounded-lg border border-dark-border/60 bg-dark-bg/50 px-2.5 py-1.5">
               <span className="text-skin-muted">{t('map.deposits.oresLine', { ores: itemName(rockInfo.mainOre) })}</span>
-              {rockInfo.formations.map((f) => (
-                <span
-                  key={f.shape}
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-dark-card border border-dark-border text-skin-base/90"
-                >
-                  <span className="text-dark-gold font-mono text-[10px]">{f.shape.replace('x', '×')}</span>
-                  <span>{t(`map.formation.${f.kindKey}`)}</span>
-                  <span className="text-amber-300/90">({itemName(f.oreCode)})</span>
-                </span>
-              ))}
+              {rockInfo.formations.map((f) => {
+                const active = f.shape === ore?.shape
+                const body = (
+                  <>
+                    <span className="text-dark-gold font-mono text-[10px]">{f.shape.replace('x', '×')}</span>
+                    <span>{t(`map.formation.${f.kindKey}`)}</span>
+                    <span className="text-amber-300/90">({itemName(f.oreCode)})</span>
+                  </>
+                )
+                const box = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-skin-base/90'
+                // asosiy ruda jinsning hamma blokidan chiqadi — uni alohida qidirishning ma'nosi yo'q
+                return f.oreCode === rockInfo.mainOre ? (
+                  <span key={f.shape} className={`${box} bg-dark-card border-dark-border`}>{body}</span>
+                ) : (
+                  <button
+                    key={f.shape}
+                    type="button"
+                    aria-pressed={active}
+                    title={t('map.deposits.findBlocks')}
+                    onClick={() => setShape(active ? null : f.shape)}
+                    className={`${box} transition-colors ${active
+                      ? 'bg-dark-gold/20 border-dark-gold/50'
+                      : 'bg-dark-card border-dark-border hover:border-dark-gold/40'}`}
+                  >
+                    {body}
+                  </button>
+                )
+              })}
             </div>
           )}
 
-          {!result.dominantMode && result.deposits.length > 0 && (
+          {!ore && !result.dominantMode && result.deposits.length > 0 && (
             <p className="text-[11px] text-amber-400/90">{t('map.deposits.rareFallback')}</p>
           )}
 
-          {visible.length === 0 ? (
+          {ore ? (
+            <OreBlockList
+              key={ore.oreCode}
+              blocks={blocks}
+              total={blocksQuery.data?.total ?? 0}
+              loading={blocksQuery.isPending}
+              failed={blocksQuery.isError && !blocksQuery.data}
+              selectedId={selectedTargetId}
+              hideSatellite={effectiveSatId != null}
+              onWiden={effectiveSatId == null ? undefined : () => {
+                scopeTouchedRef.current = true
+                setScope('all')
+              }}
+              lang={lang}
+              locale={locale}
+              onSelect={(b) => onSelectBlock?.(b, ore, rockGroup, originBot)}
+              onCopy={(pos) => void copyCoords(pos)}
+            />
+          ) : visible.length === 0 ? (
             <div className="rounded-lg border border-dark-border/60 bg-dark-bg/40 px-3 py-3 text-xs text-skin-muted flex flex-wrap items-center justify-between gap-2">
               <span>{t('map.deposits.empty')}</span>
               {result.totalCandidates > 0 && (unminedOnly || largeOnly) && (

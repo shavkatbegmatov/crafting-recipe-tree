@@ -17,7 +17,8 @@ export interface RockDepositInfo {
   formations: readonly DepositFormation[]
 }
 
-type RockRow = RockDepositInfo & { code: number }
+/** Jins va uning hujayra kodi. */
+export type RockRow = RockDepositInfo & { code: number }
 
 function ores(key: string, code: number, mainOre: string, singleKey: string,
   formations: [TileShape, string, string][]): RockRow {
@@ -86,6 +87,9 @@ const ROCK_LIST: readonly RockRow[] = [
   waste('sinterCrust', 20),
   waste('consolidatedRock', 26),
 ]
+
+/** Barcha jinslar: ruda va bloklari bilan. */
+export const ROCK_DEPOSITS = ROCK_LIST
 
 const BY_CODE = new Map(ROCK_LIST.map((r) => [r.code, r]))
 const BY_KEY = new Map(ROCK_LIST.map((r) => [r.key, r]))

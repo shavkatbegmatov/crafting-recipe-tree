@@ -1,6 +1,9 @@
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query'
-import { fetchMapBots, fetchMapChunks, fetchMapHistory, fetchMapOverview, fetchMiningProfile } from '../api/map'
+import {
+  fetchMapBots, fetchMapChunks, fetchMapHistory, fetchMapOverview, fetchMiningProfile, fetchOreBlocks,
+} from '../api/map'
 import { decodeBase64 } from '../utils/mapCells'
+import type { ChunkBounds } from '../utils/mapView'
 import { TILE, tileKey } from '../utils/mapView'
 
 // Recorder xaritani o'yin ochiq turganda bir necha daqiqada bir yuboradi.
@@ -76,6 +79,30 @@ export function useMapHistory(hours: number, enabled = true) {
     staleTime: 60_000,
     refetchInterval: HISTORY_REFRESH_MS,
     placeholderData: keepPreviousData,
+  })
+}
+
+/** Bot shuncha hujayra siljimaguncha bloklar qayta so'ralmaydi — tartibni sahifa o'zi yangilaydi. */
+const BLOCKS_STEP = 64
+
+/** Jinsning butun bloklari `origin` ga eng yaqinidan; `query` — `null` bo'lsa so'ralmaydi. */
+export function useOreBlocks(
+  query: { rock: number; shape: string; origin: readonly [number, number]; area: ChunkBounds | null } | null,
+) {
+  const near = query?.origin.map((v) => Math.round(v / BLOCKS_STEP) * BLOCKS_STEP) ?? [0, 0]
+  const area = query?.area ? { x0: query.area.x0, y0: query.area.y0, x1: query.area.x1, y1: query.area.y1 } : null
+  return useQuery({
+    queryKey: ['map', 'blocks', query?.rock, query?.shape, near[0], near[1], area],
+    queryFn: () => fetchOreBlocks(query!.rock, query!.shape, near[0], near[1], area),
+    enabled: query != null,
+    staleTime: 30_000,
+    refetchInterval: REFRESH_MS,
+    // bot siljiganda ro'yxat o'chib-yonmasin; boshqa ruda yoki hudud — eskisi ko'rsatilmaydi
+    placeholderData: (prev, last) => {
+      const k = last?.queryKey
+      return k?.[2] === query?.rock && k?.[3] === query?.shape
+        && JSON.stringify(k?.[6]) === JSON.stringify(area) ? prev : undefined
+    },
   })
 }
 

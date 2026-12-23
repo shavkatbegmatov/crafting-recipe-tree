@@ -7,6 +7,7 @@ import com.crafttree.dto.MiningProfileRequest;
 import com.crafttree.entity.User;
 import com.crafttree.migration.V48__Map_chunk_summaries;
 import com.crafttree.service.GameMiningProfileService;
+import com.crafttree.service.MapBlockService;
 import com.crafttree.service.MarketService;
 import org.flywaydb.core.api.migration.Context;
 import org.junit.jupiter.api.Test;
@@ -60,6 +61,9 @@ class SmokeIntegrationTest {
 
     @Autowired
     GameMiningProfileService miningService;
+
+    @Autowired
+    MapBlockService blockService;
 
     @Autowired
     JdbcTemplate jdbc;
@@ -225,6 +229,30 @@ class SmokeIntegrationTest {
             assertThat(jdbc.queryForList("SELECT dominant || ',' || explored || ',' || rocks FROM " + table
                     + " WHERE cx IN (9000, 9001) AND cy = 1", String.class)).containsExactly("24,25,512", "24,25,512");
         }
+    }
+
+    /** Bloklar so'rovi haqiqiy PostgreSQL'da: jins maskasi (bit amali) va hudud chegarasi. */
+    @Test
+    void oreBlocksAreFound() {
+        byte[] rock = new byte[1024];
+        Arrays.fill(rock, (byte) 25);
+        Instant at = Instant.parse("2026-12-24T10:00:00Z");
+        for (int cy = 0; cy < 4; cy++) {
+            for (int cx = 8000; cx < 8008; cx++) {
+                jdbc.update("INSERT INTO game_map_chunks (cx, cy, terrain, visible, dominant, explored, rocks, captured_at) "
+                        + "VALUES (?, ?, ?, ?, 25, 0, ?, ?)", cx, cy, rock, rock, 1 << (25 - 15), ts(at));
+            }
+        }
+        var all = blockService.find(25, "4x3", 256_000, 0, new MapBlockService.Area(8000, 0, 8007, 3));
+        var half = blockService.find(25, "4x3", 256_000, 0, new MapBlockService.Area(8000, 0, 8003, 3));
+        assertThat(half.total()).isBetween(140, 165);
+        assertThat(all.total()).isBetween(2 * half.total(), 2 * half.total() + 10);
+        assertThat(all.blocks().get(0)[4]).isEqualTo(at.toEpochMilli());
+        // shu yerda faqat silikat bor
+        assertThat(blockService.find(22, "4x3", 0, 0, new MapBlockService.Area(8000, 0, 8007, 3)).total()).isZero();
+
+        var res = rest.getForEntity("/api/market/map/blocks?rock=25&shape=4x3&x=0&y=0", String.class);
+        assertThat(res.getStatusCode()).isIn(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN);
     }
 
     private long snapshot(String base, Instant at) {

@@ -1,5 +1,6 @@
 package com.crafttree.controller;
 
+import com.crafttree.dto.MapBlocksDto;
 import com.crafttree.dto.MapBotsDto;
 import com.crafttree.dto.MapBotsIngestRequest;
 import com.crafttree.dto.MapBotsLiveRequest;
@@ -15,6 +16,7 @@ import com.crafttree.service.GameBotLiveService;
 import com.crafttree.service.GameBotTrackService;
 import com.crafttree.service.GameMapService;
 import com.crafttree.service.GameMiningProfileService;
+import com.crafttree.service.MapBlockService;
 import com.crafttree.service.MarketTokenService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -40,6 +42,7 @@ public class GameMapController {
     private final GameBotTrackService botService;
     private final GameBotLiveService liveService;
     private final GameMiningProfileService miningService;
+    private final MapBlockService blockService;
     private final MarketTokenService tokenService;
 
     @PostMapping("/chunks")
@@ -66,6 +69,18 @@ public class GameMapController {
         return at == null
                 ? mapService.chunks(x0, y0, x1, y1)
                 : mapService.chunksAt(x0, y0, x1, y1, Instant.ofEpochMilli(at));
+    }
+
+    @GetMapping("/blocks")
+    @Operation(summary = "Butun ruda bloklari: `rock` — jins kodi, `shape` — 2x2, 3x2, 4x3; `x`, `y` hujayrasiga "
+            + "eng yaqin 400 tasi; `x0..y1` — hudud (chunk'larda), berilmasa butun xarita")
+    public MapBlocksDto blocks(@RequestParam int rock, @RequestParam String shape,
+                               @RequestParam int x, @RequestParam int y,
+                               @RequestParam(required = false) Integer x0, @RequestParam(required = false) Integer y0,
+                               @RequestParam(required = false) Integer x1, @RequestParam(required = false) Integer y1) {
+        MapBlockService.Area area = x0 == null || y0 == null || x1 == null || y1 == null
+                ? null : new MapBlockService.Area(x0, y0, x1, y1);
+        return blockService.find(rock, shape, x, y, area);
     }
 
     @GetMapping("/history")
