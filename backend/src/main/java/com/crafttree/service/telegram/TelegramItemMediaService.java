@@ -449,17 +449,19 @@ public class TelegramItemMediaService {
         return icons.stream().map(ResolvedIcon::cacheKey).reduce((a, b) -> a + "|" + b).orElse("");
     }
 
+    /**
+     * Jinsdan chiqadigan rudalar — o'yin qoidalaridagi {@code lootByShape} bo'yicha. Reaktiv sulfid va
+     * siqilgan muz na unda, na {@code cellToMainOre} da bor — ular uchun xabar rasmsiz ketadi.
+     */
     private static List<String> codesForDepositRock(String rockKey) {
         if (rockKey == null) {
             return List.of();
         }
         return switch (rockKey) {
             case "protofluid" -> List.of("NobleGases");
-            case "reactiveSulfide" -> List.of("Chalcopyrite", "Cobaltite", "Bismuth");
             case "denseOre" -> List.of("MagneticMass", "Coltan", "Wolframite", "Uraninite");
             case "silicateRock" -> List.of("Alumite", "Quartz", "Beryl", "Zircon");
             case "cryoIce" -> List.of("CarbonDioxide", "Ammonia", "Methane", "NobleGases");
-            case "pressurizedIce" -> List.of("Water", "Salt", "Methane");
             default -> List.of();
         };
     }

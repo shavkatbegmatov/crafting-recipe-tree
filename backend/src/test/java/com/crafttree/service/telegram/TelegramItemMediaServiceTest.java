@@ -71,6 +71,11 @@ class TelegramItemMediaServiceTest {
         assertThat(TelegramItemMediaService.extractCodes(NotificationType.MAP_DEPOSIT_ALERT,
                 "{\"rockKey\":\"cryoIce\"}"))
                 .containsExactly("CarbonDioxide", "Ammonia", "Methane", "NobleGases");
+        // o'yin qoidalarida bu ikki jins uchun ruda yo'q — xabar rasmsiz
+        for (String rock : List.of("reactiveSulfide", "pressurizedIce")) {
+            assertThat(TelegramItemMediaService.extractCodes(NotificationType.MAP_DEPOSIT_ALERT,
+                    "{\"rockKey\":\"" + rock + "\"}")).as(rock).isEmpty();
+        }
         assertThat(TelegramItemMediaService.extractCodes(NotificationType.CONTRACT_DEADLINE,
                 "{\"codes\":[\"SteelPlate\",\"Battery\"]}"))
                 .containsExactly("SteelPlate", "Battery");

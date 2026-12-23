@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -276,6 +277,18 @@ class TelegramTextsTest {
                 .contains("Yangi boy kon topildi")
                 .contains("Zich ruda (Magnit massa · Koltan, Volframit, Uraninit)")
                 .contains("Korda");
+        // o'yin qoidalarida bu ikki jins uchun ruda yo'q — faqat nomi, qavssiz
+        Map<String, List<String>> names = Map.of(
+                "reactiveSulfide", List.of("Реактивный сульфид", "Reaktiv sulfid", "Реактив сульфид", "Reactive Sulfide"),
+                "pressurizedIce", List.of("Сжатый лёд", "Siqilgan muz", "Сиқилган муз", "Pressurized Ice"));
+        List<String> langs = List.of("ru", "uz", "uz-cyr", "en");
+        names.forEach((rock, labels) -> {
+            for (int i = 0; i < langs.size(); i++) {
+                String params = MAP_DEPOSIT_CHUNK_PARAMS.replace("denseOre", rock);
+                assertThat(TelegramTexts.mapDepositAlert(langs.get(i), params, null))
+                        .contains(labels.get(i)).doesNotContain(labels.get(i) + " (").doesNotContain("·");
+            }
+        });
         assertThat(TelegramTexts.mapDepositAlert("ru", "not json", null)).isNull();
         assertThat(TelegramTexts.supports(NotificationType.MAP_DEPOSIT_ALERT)).isTrue();
     }
