@@ -617,9 +617,10 @@ def find_market_deals_events(frame: bytes) -> list[dict]:
 #
 # 2e | u16 cx | u16 cy | 80 08 + 1024 bayt visible | 80 08 + 1024 bayt terrain | ...
 # (80 08 — LEB128 uzunlik = 1024). Chunk — 32x32 hujayra, dunyo hujayrasi = (cx*32 + i%32, cy*32 + i//32).
-# Qiymat — o'yindagi Cell enum kodi (Regolith=16, DenseOre=23, WaterIce=26, BackBurning=11 — fazo).
-# terrain — tog' jinsi (o'yin uni tuman ostidagi joylar uchun ham yuboradi); visible — o'yinchi
-# ko'rgan qatlam: 1 = hali ochilmagan, 7 = bo'sh fazo. Xabar odatda 44 (SCCameraMove) freymi ichida keladi.
+# Qiymat — o'yindagi Cell enum kodi (Regolith=17, DenseOre=24, WaterIce=27, Protofluid=45).
+# visible — old qatlam, hozir turgan narsa: 1 = Empty (qazilgan tunnel, g'or), 7 = Darkness (hali
+# ko'rilmagan); terrain — orqa qatlam: bo'sh hujayra tubidagi jins, 11 = Back (jinssiz fon).
+# Xabar odatda 44 (SCCameraMove) freymi ichida keladi.
 
 # Yo'ldoshlar (regionlar) — dunyo chunk to'rida har biri o'z to'rtburchagi. Ro'yxat SCInitGameplay (8)
 # ichida (oldidan u8 soni, o'yin 5.23.0 da 11 ta), har biri:

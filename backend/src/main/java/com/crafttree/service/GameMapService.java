@@ -38,26 +38,31 @@ import static com.crafttree.dto.MapChunksIngestRequest.CHUNK_SIZE;
 /**
  * O'yin xaritasi: recorder yuborgan chunk'larni saqlash va sahifaga berish.
  * <p>
- * Hujayra qiymatlari o'yindagi {@code Cell} enum kodlari. {@code terrain} — tog' jinsi (o'yin uni
- * tuman ostidagi joylar uchun ham yuboradi), {@code visible} — o'yinchi ko'rgan qatlam:
- * {@value #UNEXPLORED} = hali ochilmagan, {@value #HIDDEN_EMPTY} = bo'sh fazo. Fazo
- * {@code terrain}da {@value #SPACE} (BackBurning). Ochilgan hujayrada {@code visible} aniqroq
- * (o'yinchi ko'rgan haqiqiy qiymat), ochilmaganida — {@code terrain}.
+ * Hujayra qiymatlari o'yindagi {@code Cell} enum kodlari (15 = TectonicMass … 31 = ReactiveSulfide).
+ * {@code visible} — old qatlam: hujayrada hozir turgan narsa. {@value #EMPTY} (Empty) — bo'sh joy:
+ * qazilgan tunnel yoki g'or, {@value #DARKNESS} (Darkness) — hali ko'rilmagan qorong'i joy.
+ * {@code terrain} — orqa qatlam: bo'sh hujayraning tubidagi jins; jinssiz fon — {@value #SPACE} (Back).
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class GameMapService {
 
-    static final int UNEXPLORED = 1;
-    static final int HIDDEN_EMPTY = 7;
+    static final int EMPTY = 1;
+    static final int DARKNESS = 7;
     static final int SPACE = 11;
     /** Tog' jinslari oralig'i (TectonicMass..ReactiveSulfide) — umumiy ko'rinishda ustun qo'yiladi. */
-    static final int ROCK_FIRST = 14;
-    static final int ROCK_LAST = 30;
-    /** {@code rocks} bit maskasi: bit {@code kod - MASK_FIRST}, kodlar 14..44 (TectonicMass..Protofluid). */
-    static final int MASK_FIRST = 14;
-    static final int MASK_LAST = 44;
+    static final int ROCK_FIRST = 15;
+    static final int ROCK_LAST = 31;
+    /** {@code rocks} bit maskasi: bit {@code kod - MASK_FIRST}, kodlar 15..45 (TectonicMass..Protofluid). */
+    static final int MASK_FIRST = 15;
+    static final int MASK_LAST = 45;
+    /**
+     * Shu paytgacha yozilgan chunk'larda qazib olingan joy jins bo'lib qolgan bo'lishi mumkin: eski kod
+     * {@link #EMPTY}ni "ko'rilmagan" deb, ustiga avvalgi jinsni qaytarib qo'yardi. Ularga eskiroq holat
+     * kelsa ham bo'sh hujayralari olinadi ({@link #dug}); recorder xaritani bir marta qayta yuboradi.
+     */
+    static final Instant MERGE_FIXED = Instant.parse("2026-12-24T00:00:00Z");
     /** Bitta so'rovda beriladigan chunk'lar chegarasi (~1 MB JSON). */
     static final int MAX_AREA = 400;
     /** Tarix davri chegarasi (soat) — botlar yo'li bilan bir xil. */
@@ -83,12 +88,10 @@ public class GameMapService {
     @Transactional
     public MapIngestResultDto ingest(User uploader, MapChunksIngestRequest req) {
         Instant now = Instant.now();
-        if (req.capturedAt().isAfter(now.plus(MarketService.MAX_CLOCK_SKEW))
-                || req.capturedAt().isBefore(MarketService.MIN_CAPTURED_AT)) {
-            throw new IllegalArgumentException("capturedAt is out of range");
-        }
+        checkCapturedAt(req.capturedAt(), now);
         Set<Long> seen = new HashSet<>();
         for (MapChunksIngestRequest.Chunk c : req.chunks()) {
+            checkCapturedAt(req.capturedAt(c), now);
             if (!seen.add(key(c.x(), c.y()))) {
                 throw new IllegalArgumentException("Duplicate chunk: " + c.x() + "," + c.y());
             }
@@ -101,33 +104,37 @@ public class GameMapService {
             Stored old = stored.get(key(c.x(), c.y()));
             byte[] terrain = c.terrain();
             byte[] visible = c.visible();
-            Instant at = req.capturedAt();
+            Instant at = req.capturedAt(c);
             Long by = uploader.getId();
             if (old == null) {
                 discovered.add(new MapDepositAlertService.ChunkSummary(c.x(), c.y(), terrain, visible));
             } else {
                 // Xaritani bir nechta o'yinchi yuboradi, har birining "visible" qatlami o'z tumani bilan:
-                // yangisi asos bo'ladi, lekin u ko'rmagan hujayraga boshqasi ko'rgani qoladi —
-                // ochilgan joy "ochilmagan"ga qaytmaydi. Eskirgan holat faqat yangi hujayra qo'shsa yoziladi.
+                // yangisi asos bo'ladi, lekin u ko'rmagan (qorong'i) hujayraga boshqasi ko'rgani qoladi.
+                // Eskirgan holat faqat yangi hujayra qo'shsa yoziladi.
                 boolean newer = !at.isBefore(old.capturedAt());
-                visible = merge(newer ? visible : old.visible(), newer ? old.visible() : visible);
+                byte[] baseVisible = newer ? visible : old.visible();
+                byte[] otherVisible = newer ? old.visible() : visible;
+                terrain = merge(baseVisible, otherVisible, newer ? terrain : old.terrain(),
+                        newer ? old.terrain() : terrain);
+                visible = merge(baseVisible, otherVisible, baseVisible, otherVisible);
                 if (!newer) {
+                    if (old.capturedAt().isBefore(MERGE_FIXED)) {
+                        visible = dug(visible, c.visible());
+                    }
                     if (Arrays.equals(visible, old.visible())) {
                         continue;
                     }
-                    terrain = old.terrain();
                     at = old.capturedAt();
                     by = old.uploadedBy();
                 }
             }
-            int dominant = dominant(terrain, visible);
-            int explored = explored(terrain, visible);
-            int rocks = rocks(terrain, visible);
-            rows.add(new Object[]{c.x(), c.y(), terrain, visible, dominant, explored, rocks, Timestamp.from(at), by});
+            int[] sum = summary(terrain, visible);
+            rows.add(new Object[]{c.x(), c.y(), terrain, visible, sum[0], sum[1], sum[2], Timestamp.from(at), by});
             // Tarixga faqat mazmuni o'zgargan holat yoziladi (vaqti bir xil bo'lsa — o'sha versiya yangilanadi)
             if (old == null || !Arrays.equals(terrain, old.terrain()) || !Arrays.equals(visible, old.visible())) {
-                versions.add(new Object[]{c.x(), c.y(), Timestamp.from(at), terrain, visible, dominant, explored,
-                        rocks, by});
+                versions.add(new Object[]{c.x(), c.y(), Timestamp.from(at), terrain, visible, sum[0], sum[1],
+                        sum[2], by});
             }
         }
         if (!rows.isEmpty()) {
@@ -162,6 +169,12 @@ public class GameMapService {
         return new MapIngestResultDto(saved, skipped);
     }
 
+    private static void checkCapturedAt(Instant at, Instant now) {
+        if (at.isAfter(now.plus(MarketService.MAX_CLOCK_SKEW)) || at.isBefore(MarketService.MIN_CAPTURED_AT)) {
+            throw new IllegalArgumentException("capturedAt is out of range");
+        }
+    }
+
     /** Bazadagi chunk: birlashtirish uchun kerakli qismi. */
     record Stored(byte[] terrain, byte[] visible, Instant capturedAt, Long uploadedBy) {
     }
@@ -194,22 +207,33 @@ public class GameMapService {
     }
 
     /**
-     * Ikki "visible" qatlamini birlashtiradi: {@code base} hujayralari ustun, faqat {@code base}
-     * ko'rmagan ({@value #UNEXPLORED}/{@value #HIDDEN_EMPTY}) hujayraga {@code other} ko'rgani qo'yiladi.
+     * Ikki holatning bitta qatlamini birlashtiradi: {@code base} hujayralari ustun, faqat {@code base}
+     * ko'rmagan ({@value #DARKNESS}), {@code other} esa ko'rgan hujayraga {@code other}niki qo'yiladi.
+     * Bo'sh hujayra ham ko'rilgan hisoblanadi — aks holda qazib olingan jins xaritada qolib ketadi.
      */
-    static byte[] merge(byte[] base, byte[] other) {
+    static byte[] merge(byte[] baseVisible, byte[] otherVisible, byte[] base, byte[] other) {
         byte[] out = base.clone();
-        for (int i = 0; i < out.length && i < other.length; i++) {
-            if (!seen(out[i]) && seen(other[i])) {
+        for (int i = 0; i < CELLS; i++) {
+            if (baseVisible[i] == DARKNESS && otherVisible[i] != DARKNESS) {
                 out[i] = other[i];
             }
         }
         return out;
     }
 
-    private static boolean seen(byte cell) {
-        int v = cell & 0xFF;
-        return v != UNEXPLORED && v != HIDDEN_EMPTY;
+    /** {@code visible}da jins turgan, lekin eskiroq {@code older} holatda bo'sh bo'lgan hujayralar — bo'sh. */
+    static byte[] dug(byte[] visible, byte[] older) {
+        byte[] out = visible.clone();
+        for (int i = 0; i < CELLS; i++) {
+            if (older[i] == EMPTY && isRock(out[i])) {
+                out[i] = EMPTY;
+            }
+        }
+        return out;
+    }
+
+    private static boolean isRock(int code) {
+        return code >= ROCK_FIRST && code <= ROCK_LAST;
     }
 
     public MapOverviewDto overview() {
@@ -323,41 +347,46 @@ public class GameMapService {
         }
     }
 
-    /** Hujayraning eng aniq ma'lum qiymati: ochilgan bo'lsa o'yinchi ko'rgani, aks holda {@code terrain}. */
-    static int known(byte[] terrain, byte[] visible, int i) {
+    /** Hujayrada hozir turgan narsa ({@link #EMPTY} — bo'sh); qorong'i joyda — orqa qatlam. */
+    static int standing(byte[] terrain, byte[] visible, int i) {
         int v = visible[i] & 0xFF;
-        return v == UNEXPLORED || v == HIDDEN_EMPTY ? terrain[i] & 0xFF : v;
+        return v == DARKNESS ? terrain[i] & 0xFF : v;
     }
 
-    /** Eng ko'p uchraydigan tog' jinsi; jins bo'lmasa — eng ko'p qiymat (masalan fazo). */
+    /**
+     * Chunk'da turgan jinslardan eng ko'pi. Jins qolmagan bo'lsa — bo'sh hujayralar tubidagi eng ko'p
+     * jins, u ham bo'lmasa — eng ko'p qiymat (masalan fazo).
+     */
     static int dominant(byte[] terrain, byte[] visible) {
-        int[] count = new int[256];
+        int[] standing = new int[256];
+        int[] known = new int[256];
         for (int i = 0; i < CELLS; i++) {
-            count[known(terrain, visible, i)]++;
+            int v = standing(terrain, visible, i);
+            standing[v]++;
+            known[v == EMPTY ? terrain[i] & 0xFF : v]++;
         }
+        int best = mostCommon(standing, ROCK_FIRST, ROCK_LAST);
+        if (best < 0) {
+            best = mostCommon(known, ROCK_FIRST, ROCK_LAST);
+        }
+        return best < 0 ? mostCommon(known, 0, 255) : best;
+    }
+
+    private static int mostCommon(int[] count, int first, int last) {
         int best = -1;
-        for (int v = ROCK_FIRST; v <= ROCK_LAST; v++) {
+        for (int v = first; v <= last; v++) {
             if (count[v] > 0 && (best < 0 || count[v] > count[best])) {
-                best = v;
-            }
-        }
-        if (best >= 0) {
-            return best;
-        }
-        best = 0;
-        for (int v = 1; v < 256; v++) {
-            if (count[v] > count[best]) {
                 best = v;
             }
         }
         return best;
     }
 
-    /** Chunk'da uchraydigan jinslar/qurilmalar: bit {@code kod - MASK_FIRST}. */
+    /** Chunk'da turgan jinslar/qurilmalar: bit {@code kod - MASK_FIRST}. */
     static int rocks(byte[] terrain, byte[] visible) {
         int mask = 0;
         for (int i = 0; i < CELLS; i++) {
-            int v = known(terrain, visible, i);
+            int v = standing(terrain, visible, i);
             if (v >= MASK_FIRST && v <= MASK_LAST) {
                 mask |= 1 << (v - MASK_FIRST);
             }
@@ -365,20 +394,25 @@ public class GameMapService {
         return mask;
     }
 
-    /** Fazo bo'lmagan hujayralardan o'yinchi ochganlari ulushi, %. */
-    static int explored(byte[] terrain, byte[] visible) {
+    /** Fazo bo'lmagan hujayralardan bo'shlari (qazilgan tunnel, g'or) ulushi, % — {@code explored} ustuni. */
+    static int hollow(byte[] terrain, byte[] visible) {
         int land = 0;
-        int open = 0;
+        int empty = 0;
         for (int i = 0; i < CELLS; i++) {
-            if ((terrain[i] & 0xFF) == SPACE) {
+            int v = standing(terrain, visible, i);
+            if (v == SPACE || (v == EMPTY && (terrain[i] & 0xFF) == SPACE)) {
                 continue;
             }
             land++;
-            int v = visible[i] & 0xFF;
-            if (v != UNEXPLORED && v != HIDDEN_EMPTY) {
-                open++;
+            if (v == EMPTY) {
+                empty++;
             }
         }
-        return land == 0 ? 0 : Math.round(open * 100f / land);
+        return land == 0 ? 0 : Math.round(empty * 100f / land);
+    }
+
+    /** Hujayralardan hisoblanadigan ustunlar: {@code dominant, explored, rocks}. */
+    public static int[] summary(byte[] terrain, byte[] visible) {
+        return new int[]{dominant(terrain, visible), hollow(terrain, visible), rocks(terrain, visible)};
     }
 }

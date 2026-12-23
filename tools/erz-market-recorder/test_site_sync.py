@@ -4,14 +4,17 @@ from __future__ import annotations
 import http.client
 import io
 import math
+import os
 import sqlite3
 import struct
+import tempfile
 import time
 import unittest
 import urllib.error
 from unittest.mock import MagicMock, patch
 
 import erz_protocol
+import market_db
 import site_sync
 
 _CFG = {'url': 'https://example.invalid', 'token': 'erzm_testtoken123'}
@@ -50,6 +53,50 @@ class PushResilienceTest(unittest.TestCase):
         with patch('urllib.request.urlopen', side_effect=err):
             with self.assertRaises(site_sync.AuthError):
                 site_sync.push(_CFG, {'a': 1})
+
+
+class MapSyncTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.path = os.path.join(self.dir.name, 'market.sqlite3')
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    @staticmethod
+    def _save(db, x, unix, visible=1):
+        market_db.save_map_chunk(db, x=x, y=2, terrain=bytes([24]) * 1024, visible=bytes([visible]) * 1024, unix=unix)
+        db.commit()
+
+    def test_each_chunk_keeps_its_own_time(self):
+        db = market_db.connect(self.path)
+        self._save(db, 1, 1_766_000_000.25)
+        self._save(db, 2, 1_766_090_000.5)
+        payload = site_sync.build_map_payload(market_db.pending_map_chunks(db, 100))
+        db.close()
+        times = [c['capturedAt'] for c in payload['chunks']]
+        self.assertEqual(times, [site_sync._iso_utc(1_766_000_000.25), site_sync._iso_utc(1_766_090_000.5)])
+        self.assertEqual(payload['capturedAt'], times[1])
+
+    def test_old_database_resends_whole_map_once(self):
+        db = market_db.connect(self.path)
+        self._save(db, 1, 1_766_000_000.0)
+        self._save(db, 2, 1_766_000_001.0)
+        db.execute('UPDATE map_chunks SET pushed_unix = captured_unix')
+        db.execute("DELETE FROM meta WHERE key = 'map_send'")      # yangilanishdan oldingi baza
+        db.commit()
+        db.close()
+
+        db = market_db.connect(self.path)
+        self.assertEqual(len(market_db.pending_map_chunks(db, 100)), 2)
+        with patch('site_sync.push', return_value={}) as push:
+            self.assertEqual(site_sync.sync_map(db, _CFG, log=lambda *_: None), 2)
+        push.assert_called_once()
+        db.close()
+
+        db = market_db.connect(self.path)                          # keyingi ishga tushish — qaytarilmaydi
+        self.assertEqual(market_db.pending_map_chunks(db, 100), [])
+        db.close()
 
 
 class PusherLoopResilienceTest(unittest.TestCase):

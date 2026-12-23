@@ -60,6 +60,13 @@ jobs:
           restore-keys: |
             maven-${{ runner.os }}-
       - run: mvn clean test -q
+      # Docker topilmasa smoke test xatosiz o'tkazib yuboriladi (lokal uchun qulay) — CI'da bu xato:
+      # migratsiyalar faqat shu testda haqiqiy PostgreSQL'da ishlaydi
+      - name: Smoke test ishlaganini tekshirish
+        run: |
+          report=target/surefire-reports/TEST-com.crafttree.SmokeIntegrationTest.xml
+          grep -o '<testsuite [^>]*' "$report" | grep -oE '(tests|errors|skipped|failures)="[0-9]+"'
+          ! grep -q '<skipped' "$report"
 
   # ── CI: E2E smoke (Playwright) ──
   e2e:

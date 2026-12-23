@@ -25,9 +25,9 @@ export interface DepositSearchOptions {
   rockCodes: readonly number[]
   /** Yo'ldosh id'si bo'yicha cheklash; null — butun xarita. */
   satelliteId?: string | null
-  /** Qazilmagan / kam o'rganilgan joylar (`explored <= maxExplored`). */
+  /** Qazilmagan joylar: chunk'ning bo'sh qismi `maxHollow` % dan oshmasin. */
   unminedOnly?: boolean
-  maxExplored?: number
+  maxHollow?: number
   /** Kamida nechta qo'shni chunkdan iborat klasterlar. */
   minChunks?: number
   /** Boshlang'ich nuqta — dunyo hujayrasida (masalan bot joyi). */
@@ -44,7 +44,8 @@ export interface DepositCluster {
   bounds: ChunkBounds
   chunks: number
   richChunks: number
-  avgExplored: number
+  /** Klasterdagi bo'sh joy (tunnel, g'or) o'rtacha ulushi, %. */
+  avgHollow: number
   /** Boshlang'ich nuqtadan hujayralardagi masofa (origin bo'lmasa null). */
   distance: number | null
   direction: CompassDir | null
@@ -60,7 +61,7 @@ export interface DepositSearchResult {
 }
 
 const DIRS: readonly CompassDir[] = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE']
-const DEFAULT_MAX_EXPLORED = 50
+const DEFAULT_MAX_HOLLOW = 50
 const KEY_BIAS = 1_000_000
 const KEY_STRIDE = 2_000_000
 
@@ -102,7 +103,7 @@ function clusterChunks(
     let maxX = start[0]
     let minY = start[1]
     let maxY = start[1]
-    let exploredSum = 0
+    let hollowSum = 0
 
     for (let head = 0; head < queue.length; head++) {
       const cur = queue[head]
@@ -111,7 +112,7 @@ function clusterChunks(
       if (cx > maxX) maxX = cx
       if (cy < minY) minY = cy
       if (cy > maxY) maxY = cy
-      exploredSum += cur[3]
+      hollowSum += cur[3]
 
       for (const [nx, ny] of [[cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]]) {
         const nk = chunkKey(nx, ny)
@@ -154,7 +155,7 @@ function clusterChunks(
       },
       chunks: queue.length,
       richChunks: dominantMode ? queue.length : 0,
-      avgExplored: Math.round(exploredSum / queue.length),
+      avgHollow: Math.round(hollowSum / queue.length),
       distance,
       direction,
       satellite: satelliteAt(tcx, tcy),
@@ -194,8 +195,8 @@ export function findDeposits(
     return { deposits: [], dominantMode, totalCandidates: 0 }
   }
 
-  const maxExplored = opts.maxExplored ?? DEFAULT_MAX_EXPLORED
-  const unmined = opts.unminedOnly ? matchingAll.filter((c) => c[3] <= maxExplored) : matchingAll
+  const maxHollow = opts.maxHollow ?? DEFAULT_MAX_HOLLOW
+  const unmined = opts.unminedOnly ? matchingAll.filter((c) => c[3] <= maxHollow) : matchingAll
 
   const origin = opts.origin ?? null
   const allClusters = clusterChunks(unmined, origin, dominantMode)
@@ -208,12 +209,12 @@ export function findDeposits(
       return (
         (a.distance ?? 0) - (b.distance ?? 0)
         || b.chunks - a.chunks
-        || a.avgExplored - b.avgExplored
+        || a.avgHollow - b.avgHollow
       )
     }
     return (
       b.chunks - a.chunks
-      || a.avgExplored - b.avgExplored
+      || a.avgHollow - b.avgHollow
       || (a.distance ?? 0) - (b.distance ?? 0)
     )
   })

@@ -18,6 +18,8 @@
     <description>Crafting Recipe Tree Management System</description>
 
     <properties>
+        <!-- Boot 3.4 dagi 1.20.6 Docker 29+ bilan ishlamaydi (API 1.32) — smoke test jimgina o'tkazib yuborilardi -->
+        <testcontainers.version>1.21.4</testcontainers.version>
         <java.version>17</java.version>
     </properties>
 

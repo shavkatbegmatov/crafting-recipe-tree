@@ -23,6 +23,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import static com.crafttree.dto.MapChunksIngestRequest.CELLS;
 import static com.crafttree.dto.MapChunksIngestRequest.CHUNK_SIZE;
@@ -43,28 +45,23 @@ public class MapDepositAlertService {
     static final Duration COOLDOWN = Duration.ofMinutes(30);
     static final Duration CHUNK_CACHE_TTL = Duration.ofMinutes(2);
     static final int MAX_CHUNK_ALERTS_PER_INGEST = 3;
-    private static final int MAX_EXPLORED_PCT = 70;
+    /** Bundan ko'p qismi bo'sh (qazib olingan) chunk haqida xabar berilmaydi, %. */
+    private static final int MAX_HOLLOW_PCT = 70;
     private static final int MAX_COOLDOWN_ENTRIES = 5000;
     private static final int MAX_CHUNK_CACHE_ENTRIES = 2000;
     private static final ObjectMapper JSON = new ObjectMapper();
 
     /** Ustuvorlik tartibida kuzatiladigan boy/noyob tog' jinslari. */
     static final List<RockSpec> TRACKED_ROCKS = List.of(
-            new RockSpec(44, "protofluid", 8, 1),
-            new RockSpec(30, "reactiveSulfide", 80, 3),
-            new RockSpec(23, "denseOre", 120, 4),
-            new RockSpec(24, "silicateRock", 120, 4),
-            new RockSpec(28, "cryoIce", 120, 4),
-            new RockSpec(29, "pressurizedIce", 120, 4)
+            new RockSpec(45, "protofluid", 8, 1),
+            new RockSpec(31, "reactiveSulfide", 80, 3),
+            new RockSpec(24, "denseOre", 120, 4),
+            new RockSpec(25, "silicateRock", 120, 4),
+            new RockSpec(29, "cryoIce", 120, 4),
+            new RockSpec(30, "pressurizedIce", 120, 4)
     );
-    private static final Map<Integer, RockSpec> ROCK_BY_CODE = Map.ofEntries(
-            Map.entry(44, TRACKED_ROCKS.get(0)),
-            Map.entry(30, TRACKED_ROCKS.get(1)),
-            Map.entry(23, TRACKED_ROCKS.get(2)),
-            Map.entry(24, TRACKED_ROCKS.get(3)),
-            Map.entry(28, TRACKED_ROCKS.get(4)),
-            Map.entry(29, TRACKED_ROCKS.get(5))
-    );
+    private static final Map<Integer, RockSpec> ROCK_BY_CODE = TRACKED_ROCKS.stream()
+            .collect(Collectors.toMap(RockSpec::code, Function.identity()));
 
     private record RockSpec(int code, String key, int minChunkCells, int minBotCells) {
     }
@@ -145,12 +142,12 @@ public class MapDepositAlertService {
                     || c.terrain().length < CELLS || c.visible().length < CELLS) {
                 continue;
             }
-            if (GameMapService.explored(c.terrain(), c.visible()) >= MAX_EXPLORED_PCT) {
+            if (GameMapService.hollow(c.terrain(), c.visible()) >= MAX_HOLLOW_PCT) {
                 continue;
             }
             int[] counts = new int[256];
             for (int i = 0; i < CELLS; i++) {
-                counts[GameMapService.known(c.terrain(), c.visible(), i)]++;
+                counts[GameMapService.standing(c.terrain(), c.visible(), i)]++;
             }
             int tx = Math.floorDiv(c.cx(), 16);
             int ty = Math.floorDiv(c.cy(), 16);
@@ -224,7 +221,7 @@ public class MapDepositAlertService {
             for (int ly = ly0; ly <= ly1; ly++) {
                 int rowOff = ly * CHUNK_SIZE;
                 for (int lx = lx0; lx <= lx1; lx++) {
-                    counts[GameMapService.known(chunk.terrain(), chunk.visible(), rowOff + lx)]++;
+                    counts[GameMapService.standing(chunk.terrain(), chunk.visible(), rowOff + lx)]++;
                 }
             }
             RockSpec hit = null;

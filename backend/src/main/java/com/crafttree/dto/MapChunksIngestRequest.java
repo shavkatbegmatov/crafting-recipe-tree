@@ -11,7 +11,8 @@ import java.util.List;
 
 /**
  * Recorder yuboradigan xarita chunk'lari (o'yindagi {@code SCFieldChunkFullData}).
- * {@code terrain} va {@code visible} JSON'da base64 satr bo'lib keladi.
+ * {@code terrain} va {@code visible} JSON'da base64 satr bo'lib keladi. Chunk'ning o'z
+ * {@code capturedAt}i bo'lmasa (eski recorder) — paketniki olinadi.
  */
 public record MapChunksIngestRequest(
         @NotNull Instant capturedAt,
@@ -24,6 +25,12 @@ public record MapChunksIngestRequest(
             @Min(0) @Max(65535) int x,
             @Min(0) @Max(65535) int y,
             @NotNull @Size(min = CELLS, max = CELLS) byte[] terrain,
-            @NotNull @Size(min = CELLS, max = CELLS) byte[] visible) {
+            @NotNull @Size(min = CELLS, max = CELLS) byte[] visible,
+            Instant capturedAt) {
+    }
+
+    /** Chunk qachon ko'rilgan. */
+    public Instant capturedAt(Chunk c) {
+        return c.capturedAt() == null ? capturedAt : c.capturedAt();
     }
 }

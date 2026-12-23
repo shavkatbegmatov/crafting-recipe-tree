@@ -4,11 +4,11 @@ import { COMPASS_ARROW, compassDirection, findDeposits } from './mapDeposits'
 
 type OvChunk = [number, number, number, number, number]
 
-const ov = (cx: number, cy: number, dominant: number, explored = 0, rocks = codesMask([dominant])): OvChunk => [
+const ov = (cx: number, cy: number, dominant: number, hollow = 0, rocks = codesMask([dominant])): OvChunk => [
   cx,
   cy,
   dominant,
-  explored,
+  hollow,
   rocks,
 ]
 
@@ -50,7 +50,7 @@ describe('findDeposits', () => {
     expect(res.dominantMode).toBe(true)
     expect(res.deposits).toHaveLength(2)
     expect(res.deposits[0].chunks).toBe(2)
-    expect(res.deposits[0].avgExplored).toBe(15)
+    expect(res.deposits[0].avgHollow).toBe(15)
     expect(res.deposits[0].target).toEqual([5 * CHUNK + 16, 5 * CHUNK + 16])
     expect(res.deposits[0].direction).toBe('E')
     expect(res.deposits[0].satellite?.id).toBe('corda')
@@ -87,7 +87,7 @@ describe('findDeposits', () => {
 
   it('unminedOnly, minChunks, satelliteId va richest tartibini qo\'llaydi', () => {
     const chunks: OvChunk[] = [
-      // Korda (0..82, 0..81): qazib bo'lingan (explored 90)
+      // Korda (0..82, 0..81): qazib bo'lingan (90% bo'sh)
       ov(4, 4, DENSE_ORE, 90),
       // Korda: kichik (1 chunk)
       ov(10, 10, DENSE_ORE, 0),
@@ -118,6 +118,6 @@ describe('findDeposits', () => {
       sort: 'nearest',
     })
     expect(allWithExplored.deposits).toHaveLength(4)
-    expect(allWithExplored.deposits[0].avgExplored).toBe(90)
+    expect(allWithExplored.deposits[0].avgHollow).toBe(90)
   })
 })
