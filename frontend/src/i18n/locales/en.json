@@ -1316,7 +1316,18 @@
       "copiedCoords": "Copied: {{coords}}",
       "clearTarget": "Clear target",
       "focusHint": "Locate deposit on map",
-      "oresLine": "Ores: {{ores}}"
+      "oresLine": "Ores: {{ores}}",
+      "ore": "Ore",
+      "oreAny": "any",
+      "findBlocks": "Find these blocks on the map",
+      "focusBlock": "Show the block on the map",
+      "blocksTotal": "Whole blocks: {{n}}. The nearest are outlined in light blue on the map.",
+      "blocksEmpty": "No such whole blocks found here.",
+      "blocksLoading": "Looking for blocks…",
+      "blocksError": "Could not find blocks. Please try again a bit later.",
+      "blockSeen": "seen {{age}}",
+      "blockSeenHint": "When this place was last in the map data: the block may have been mined since",
+      "blocksWiden": "Search the whole map"
     },
     "menu": {
       "rock": "Rock",

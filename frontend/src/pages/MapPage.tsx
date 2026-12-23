@@ -31,6 +31,7 @@ import {
 } from '../utils/mapBots'
 import { botMining } from '../utils/botMining'
 import type { DepositCluster } from '../utils/mapDeposits'
+import { oreBlockBounds, type BlockOre, type OreBlock } from '../utils/oreBlocks'
 import { toast } from '../utils/toast'
 import { mapClusters, parseView } from '../utils/mapView'
 import { mapAreas, satelliteAtCell, satelliteName, withUnexplored } from '../utils/mapSatellites'
@@ -68,6 +69,9 @@ export default function MapPage() {
   const [expandedCargo, setExpandedCargo] = useState<string | null>(null)
   const [expandedMining, setExpandedMining] = useState<string | null>(null)
   const [selectedDeposit, setSelectedDeposit] = useState<{ id: string; target: MapTarget } | null>(null)
+  /** Qidirilgan ruda bloklari — xaritada ramka bilan. */
+  const [oreBlocks, setOreBlocks] = useState<readonly OreBlock[] | null>(null)
+  const blockRects = useMemo(() => oreBlocks?.map((b) => b.rect), [oreBlocks])
 
   const mode: MapMode = params.get('mode') === 'explored' ? 'explored' : 'geology'
   const hlParam = params.get('hl') ?? ''
@@ -283,6 +287,21 @@ export default function MapPage() {
       },
     })
     flyTo(deposit.bounds)
+  }
+
+  const selectBlock = (b: OreBlock, ore: BlockOre, rockGroup: CellGroup, originBot: CanvasBot | null) => {
+    stopFollow()
+    const dist = b.distance != null ? ` · ${b.distance.toLocaleString(locale)}` : ''
+    setSelectedDeposit({
+      id: b.id,
+      target: {
+        pos: b.target,
+        from: originBot?.pos ?? null,
+        label: `${itemName(ore.oreCode)}${dist}`,
+        color: rgbCss(vividColor(rockGroup.color)),
+      },
+    })
+    flyTo(oreBlockBounds(b))
   }
 
   const copyTargetCoords = async (pos: readonly [number, number]) => {
@@ -542,6 +561,7 @@ export default function MapPage() {
                 follow={time == null ? follow : null}
                 onFollowCancel={stopFollow}
                 target={time == null ? selectedDeposit?.target ?? null : null}
+                blocks={time == null ? blockRects : undefined}
                 itemLabel={itemLabel}
                 miningProfile={mining.data}
               />
@@ -863,6 +883,8 @@ export default function MapPage() {
           itemName={itemName}
           onSelectDeposit={selectDeposit}
           onClearTarget={() => setSelectedDeposit(null)}
+          onSelectBlock={selectBlock}
+          onBlocks={setOreBlocks}
         />
       )}
 

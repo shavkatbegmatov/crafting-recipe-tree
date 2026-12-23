@@ -72,6 +72,8 @@ interface Props {
   onFollowCancel?: () => void
   /** Tanlangan boy kon nishoni (xochcha va botdan punktir chiziq). */
   target?: MapTarget | null
+  /** Qidirilgan ruda bloklari — ramka bilan belgilanadi (uzoqdan — nuqta). */
+  blocks?: readonly CellRect[]
   /** Mineral nomi sayt tilida (qazilayotgan va kondagi minerallar uchun); berilmasa — o'yin kodidan. */
   itemLabel?: (code: string) => { name: string; imageUrl?: string | null }
   /** Qazish ko'paytmalari; kelmagan bo'lsa oynada faqat bazaviy drop. */
@@ -186,7 +188,7 @@ function pill(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h:
 export default function GameMapCanvas({
   overview, mode, highlight, initialView, home, focus, onViewChange, bots = NO_BOTS, trackFrom = 0,
   areaLabels = NO_LABELS, tileAt, trackTo, historyBadge, statusBadge, follow = null, onFollowCancel,
-  target = null, itemLabel, miningProfile,
+  target = null, blocks, itemLabel, miningProfile,
 }: Props) {
   const { t, i18n } = useTranslation()
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -549,6 +551,13 @@ export default function GameMapCanvas({
             Math.max(r.w * s, 3) + 1, Math.max(r.h * s, 3) + 1)
         }
       }
+      if (blocks) {
+        const right = left + size.w / s
+        const bottom = top + size.h / s
+        for (const b of blocks) {
+          if (b.x < right && b.y < bottom && b.x + b.w > left && b.y + b.h > top) outline(b, '#5ff0ff', 1.5)
+        }
+      }
       if (hoverRect) outline(hoverRect, '#ffffff', 1.5)
       if (menuRect) outline(menuRect, '#ffd36b', 2)
       for (const m of marks) drawMark(ctx, (m.x - left) * s, (m.y - top) * s, size.w, size.h)
@@ -621,7 +630,7 @@ export default function GameMapCanvas({
       if (raf) cancelAnimationFrame(raf)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, size, bots, hoverRect, menuRect, marks, follow, history, target])
+  }, [view, size, bots, hoverRect, menuRect, marks, follow, history, target, blocks])
 
   const local = (e: ReactPointerEvent) => {
     const r = liveRef.current!.getBoundingClientRect()
