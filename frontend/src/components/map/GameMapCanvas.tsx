@@ -1,16 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Maximize, Minimize2, Minus, Plus, Scan, ZoomIn } from 'lucide-react'
 import type { BotTelemetry, BotTrackPoint, MapOverview } from '../../api/map'
 import { useMapTiles } from '../../hooks/useMap'
 import type { MapChunkCells, MapTile, TileRequest } from '../../hooks/useMap'
 import {
-  BACKGROUND, CHUNK, EMPTY, cellKey, codesMask, isSolid, isSpace, knownCell, overviewColor, paintChunk, rgbCss,
+  BACKGROUND, CHUNK, EMPTY, cellFlags, cellKey, codesMask, isSolid, isSpace, knownCell, overviewColor, paintChunk, rgbCss,
 } from '../../utils/mapCells'
 import type { MapMode } from '../../utils/mapCells'
 import { botMining, formatMiningDuration, formatMiningRate, miningElapsed } from '../../utils/botMining'
-import { rockBlockAt, rockDepositInfo } from '../../utils/mapDepositInfo'
+import { blockDrops, rockBlockAt, rockDepositInfo } from '../../utils/mapDepositInfo'
+import { hasMark, loadMarks, saveMarks, toggleMark } from '../../utils/mapMarks'
+import type { CellRect, MapMark } from '../../utils/mapMarks'
 import {
   botHeading, botIdleMinutes, buildAnimPath, formatBotCargo, formatCoord, isBotLive, polylineAt, trackAlpha,
   trackSegments,
@@ -21,6 +23,8 @@ import {
 } from '../../utils/mapView'
 import type { ChunkBounds, MapView } from '../../utils/mapView'
 import Spinner from '../ui/Spinner'
+import MapCellMenu from './MapCellMenu'
+import type { CellMenuInfo } from './MapCellMenu'
 
 /** Xaritada chiziladigan bot: yo'li (vaqt bo'yicha), hozirgi joyi va telemetriyasi. */
 export interface CanvasBot {
@@ -67,7 +71,7 @@ interface Props {
   /** Tanlangan boy kon nishoni (xochcha va botdan punktir chiziq). */
   target?: MapTarget | null
   /** Mineral nomi sayt tilida (qazilayotgan va kondagi minerallar uchun); berilmasa — o'yin kodidan. */
-  itemLabel?: (code: string) => { name: string }
+  itemLabel?: (code: string) => { name: string; imageUrl?: string | null }
 }
 
 export interface MapTarget {
@@ -75,6 +79,14 @@ export interface MapTarget {
   from?: [number, number] | null
   label: string
   color: string
+}
+
+/** Pastki chapdagi yozuv: bot yoki hujayra ma'lumoti. */
+interface CellLine {
+  title: string
+  rock?: string | null
+  ores?: string | null
+  sub: string | null
 }
 
 export interface AreaLabel {
@@ -88,6 +100,11 @@ const NO_HIGHLIGHT: ReadonlySet<number> = new Set()
 /** Bir xil shaffoflikda chiziladigan yo'l bo'lagi (nuqtalar soni). */
 const TRACK_RUN = 48
 const BOT_RADIUS = 6.5
+
+/** Tog' jinslari kodlari (o'yinda «Скала») va protofluid. */
+const FIRST_ROCK = 15
+const LAST_ROCK = 31
+const PROTOFLUID = 45
 
 const SPAN = TILE * CHUNK
 const BUTTON_ZOOM = 1.6
@@ -155,7 +172,8 @@ function pill(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h:
 /**
  * O'yin xaritasi kanvasi: uzoqdan — chunk'lar asosiy jins rangida (overview), yaqinlashganda —
  * hujayralar relyef bilan (16×16 chunk'lik tile'lar bilan yuklanadi). Sichqoncha bilan surish,
- * g'ildirak/pinch bilan masshtab, hover'da hujayra ma'lumoti.
+ * g'ildirak/pinch bilan masshtab, hover'da hujayra ma'lumoti (blok butunligicha belgilanadi),
+ * o'ng tugmada — o'yindagidek oyna (`MapCellMenu`).
  * <p>
  * Ikki qatlam: pastkisi — xarita va yo'llar (ko'rinish yoki ma'lumot o'zgarganda chiziladi),
  * ustkisi — botlar (real vaqtda silliq harakat, "jonli" halqa) va hover; u ~30 kadr/s da faqat
@@ -173,6 +191,9 @@ export default function GameMapCanvas({
   const [size, setSize] = useState({ w: 0, h: 0 })
   const [view, setView] = useState<MapView | null>(initialView)
   const [hover, setHover] = useState<[number, number] | null>(null)
+  /** O'ng tugma bilan tanlangan hujayra — oynasi ochiq. */
+  const [menu, setMenu] = useState<[number, number] | null>(null)
+  const [marks, setMarks] = useState<MapMark[]>(loadMarks)
   const [full, setFull] = useState(false)
   const pointers = useRef(new Map<number, { x: number; y: number }>())
   const pinchDist = useRef<number | null>(null)
@@ -292,6 +313,29 @@ export default function GameMapCanvas({
     return m
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tilesSig])
+
+  // Hozir turgan jins (old qatlam); blok qo'shni chunk'ga ham o'tishi mumkin
+  const cellAt = useCallback((x: number, y: number) => {
+    const c = chunkIndex.get(`${Math.floor(x / CHUNK)},${Math.floor(y / CHUNK)}`)
+    return c ? c.visible[(y & (CHUNK - 1)) * CHUNK + (x & (CHUNK - 1))] : null
+  }, [chunkIndex])
+  /** Hujayra turgan butun blok — o'yindagidek birdaniga belgilanadi; blok bo'lmasa — hujayraning o'zi. */
+  const blockRect = useCallback((cell: [number, number] | null): CellRect | null => {
+    if (!cell) return null
+    const [x, y] = cell
+    return rockBlockAt(cellAt, x, y) ?? { x, y, w: 1, h: 1 }
+  }, [cellAt])
+  const hoverRect = useMemo(() => blockRect(hover), [blockRect, hover])
+  const menuRect = useMemo(() => blockRect(menu), [blockRect, menu])
+
+  const closeMenu = useCallback(() => setMenu(null), [])
+  const toggleMenuMark = useCallback(() => {
+    if (!menuRect) return
+    const next = toggleMark(marks, menuRect)
+    setMarks(next)
+    saveMarks(next)
+    setMenu(null)
+  }, [marks, menuRect])
 
   const hlKey = [...highlight].sort((a, b) => a - b).join(',')
 
@@ -490,13 +534,18 @@ export default function GameMapCanvas({
       const wall = Date.now()
       let busy = false
 
-      if (hover) {
-        const [hx, hy] = hover
-        ctx.strokeStyle = 'rgba(255,255,255,0.85)'
-        ctx.lineWidth = 1
-        const cs = Math.max(s, 3)
-        ctx.strokeRect(Math.floor((hx - left) * s) - 0.5, Math.floor((hy - top) * s) - 0.5, cs + 1, cs + 1)
+      const outline = (r: CellRect, color: string, width: number) => {
+        // ostida qora hoshiya — och jinslarda (silikat, muz) ham ko'rinsin
+        for (const [c, w] of [['rgba(11,11,16,0.75)', width + 2], [color, width]] as const) {
+          ctx.strokeStyle = c
+          ctx.lineWidth = w
+          ctx.strokeRect(Math.floor((r.x - left) * s) - 0.5, Math.floor((r.y - top) * s) - 0.5,
+            Math.max(r.w * s, 3) + 1, Math.max(r.h * s, 3) + 1)
+        }
       }
+      if (hoverRect) outline(hoverRect, '#ffffff', 1.5)
+      if (menuRect) outline(menuRect, '#ffd36b', 2)
+      for (const m of marks) drawMark(ctx, (m.x - left) * s, (m.y - top) * s, size.w, size.h)
 
       const lw = Math.min(3.5, Math.max(1.5, s * 0.35))
       const pulse = (tNow % PULSE_MS) / PULSE_MS
@@ -566,7 +615,7 @@ export default function GameMapCanvas({
       if (raf) cancelAnimationFrame(raf)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, size, bots, hover, follow, history, target])
+  }, [view, size, bots, hoverRect, menuRect, marks, follow, history, target])
 
   const local = (e: ReactPointerEvent) => {
     const r = liveRef.current!.getBoundingClientRect()
@@ -579,7 +628,17 @@ export default function GameMapCanvas({
     setHover([Math.floor(wx), Math.floor(wy)])
   }
 
+  // Xarita ustida brauzer menyusi chiqmaydi: hujayrada — o'yindagidek oyna, tugmalarda — hech narsa
+  const onContextMenu = (e: ReactMouseEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    if (e.target !== liveRef.current || !view) return
+    const r = liveRef.current.getBoundingClientRect()
+    const [wx, wy] = screenToWorld(view, e.clientX - r.left, e.clientY - r.top, size.w, size.h)
+    setMenu([Math.floor(wx), Math.floor(wy)])
+  }
+
   const onPointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (e.button === 2) return // o'ng tugma — oyna uchun, xarita surilmaydi
     e.currentTarget.setPointerCapture(e.pointerId)
     pointers.current.set(e.pointerId, local(e))
     moved.current = false
@@ -641,8 +700,59 @@ export default function GameMapCanvas({
   // mineral nomi sayt tilida (katalogdan); itemLabel berilmasa — o'yin kodidan
   const oreName = (code: string) => (itemLabel ? itemLabel(code).name : humanizeCode(code))
 
+  /** Hujayra ma'lumoti: pastki chapdagi yozuv va (`menu`) o'ng tugma oynasi uchun. */
+  const cellInfo = (hx: number, hy: number): CellLine & { menu: CellMenuInfo } => {
+    const plain = { isRock: false, note: null, flags: null, shape: null, drops: [] }
+    const cx = Math.floor(hx / CHUNK)
+    const cy = Math.floor(hy / CHUNK)
+    const ov = overviewIndex.get(`${cx},${cy}`)
+    if (!ov) return { title: t('map.noChunk'), sub: null, menu: { ...plain, title: t('map.noChunk') } }
+    const cells = detail ? chunkIndex.get(`${cx},${cy}`) : undefined
+    const chunkLine = t('map.chunkInfo', { x: cx, y: cy, pct: ov[3] })
+    const oresLine = (codes: string[]) =>
+      t('map.deposits.oresLine', { ores: [...new Set(codes)].map(oreName).join(', ') })
+    if (!cells) {
+      const dep = rockDepositInfo(ov[2])
+      const title = `${t(`map.cell.${cellKey(ov[2])}`)} · ${t('map.mainRock')}`
+      return {
+        title,
+        ores: dep && oresLine([dep.mainOre, ...dep.formations.map((f) => f.oreCode)]),
+        sub: chunkLine,
+        menu: { ...plain, title, note: t('map.zoomForDetail') },
+      }
+    }
+    const i = (hy - cy * CHUNK) * CHUNK + (hx - cx * CHUNK)
+    const visible = cells.visible[i]
+    const code = knownCell(cells.terrain[i], visible)
+    const name = t(`map.cell.${cellKey(code)}`)
+    // bo'sh hujayrada qaziladigan narsa yo'q — blok va rudalar faqat jins turgan joyda
+    const solid = isSolid(visible)
+    const dep = solid ? rockDepositInfo(code) : null
+    const block = solid ? rockBlockAt(cellAt, hx, hy) : null
+    const state = t(visible === EMPTY ? 'map.empty' : 'map.unexplored')
+    const shape = block && block.w * block.h > 1 ? block.shape.replace('x', '×') : null
+    // sarlavha o'yindagidek: aniq blok nomi («Кварцевый массив»), jins nomi — ostida
+    const title = block
+      ? t(`map.formation.${block.kindKey}`)
+      : solid ? name : isSpace(code) ? state.charAt(0).toUpperCase() + state.slice(1) : `${name} · ${state}`
+    return {
+      title: shape ? `${title} (${shape})` : title,
+      rock: block ? name : null,
+      ores: block ? oresLine(block.ores) : dep && oresLine([dep.mainOre]),
+      sub: chunkLine,
+      menu: {
+        isRock: solid && code >= FIRST_ROCK && code <= LAST_ROCK,
+        title,
+        note: block ? name : solid && code === PROTOFLUID ? t('map.menu.protofluidNote') : null,
+        flags: cellFlags(visible),
+        shape,
+        drops: solid ? blockDrops(code, block?.shape ?? '1x1') : [],
+      },
+    }
+  }
+
   // Hover ma'lumoti: bot belgisi ustida — bot, aks holda hujayra
-  let info: { title: string; rock?: string | null; ores?: string | null; sub: string | null } | null = null
+  let info: CellLine | null = null
   const nearBot = hover && view
     ? bots.find((b) => b.pos && Math.max(Math.abs(b.pos[0] - hover[0]), Math.abs(b.pos[1] - hover[1]))
       <= Math.max(0, (BOT_RADIUS + 3) / view.s))
@@ -678,53 +788,10 @@ export default function GameMapCanvas({
       sub: subParts.length > 0 ? subParts.join(' · ') : null,
     }
   } else if (hover) {
-    const [hx, hy] = hover
-    const cx = Math.floor(hx / CHUNK)
-    const cy = Math.floor(hy / CHUNK)
-    const ov = overviewIndex.get(`${cx},${cy}`)
-    if (!ov) {
-      info = { title: t('map.noChunk'), sub: null }
-    } else {
-      const cells = detail ? chunkIndex.get(`${cx},${cy}`) : undefined
-      const chunkLine = t('map.chunkInfo', { x: cx, y: cy, pct: ov[3] })
-      const oresLine = (codes: string[]) =>
-        t('map.deposits.oresLine', { ores: [...new Set(codes)].map(oreName).join(', ') })
-      if (cells) {
-        const lx = hx - cx * CHUNK
-        const ly = hy - cy * CHUNK
-        const i = ly * CHUNK + lx
-        const code = knownCell(cells.terrain[i], cells.visible[i])
-        const name = t(`map.cell.${cellKey(code)}`)
-        // bo'sh hujayrada qaziladigan narsa yo'q — blok va rudalar faqat jins turgan joyda
-        const solid = isSolid(cells.visible[i])
-        const dep = solid ? rockDepositInfo(code) : null
-        // blok qo'shni chunk'ga ham o'tishi mumkin
-        const block = solid
-          ? rockBlockAt((x, y) => {
-            const c = chunkIndex.get(`${Math.floor(x / CHUNK)},${Math.floor(y / CHUNK)}`)
-            return c ? c.visible[(y & (CHUNK - 1)) * CHUNK + (x & (CHUNK - 1))] : null
-          }, hx, hy)
-          : null
-        const state = t(cells.visible[i] === EMPTY ? 'map.empty' : 'map.unexplored')
-        info = {
-          // sarlavha o'yindagidek: aniq blok nomi («Кварцевый массив»), jins nomi — ostida
-          title: block
-            ? `${t(`map.formation.${block.kindKey}`)}${block.w * block.h > 1 ? ` (${block.shape.replace('x', '×')})` : ''}`
-            : solid ? name : isSpace(code) ? state.charAt(0).toUpperCase() + state.slice(1) : `${name} · ${state}`,
-          rock: block ? name : null,
-          ores: block ? oresLine(block.ores) : dep && oresLine([dep.mainOre]),
-          sub: chunkLine,
-        }
-      } else {
-        const dep = rockDepositInfo(ov[2])
-        info = {
-          title: `${t(`map.cell.${cellKey(ov[2])}`)} · ${t('map.mainRock')}`,
-          ores: dep && oresLine([dep.mainOre, ...dep.formations.map((f) => f.oreCode)]),
-          sub: chunkLine,
-        }
-      }
-    }
+    info = cellInfo(hover[0], hover[1])
   }
+
+  const menuInfo = menu && cellInfo(menu[0], menu[1]).menu
 
   const btn = `w-8 h-8 flex items-center justify-center rounded-md bg-dark-card/90 border border-dark-border
     text-skin-muted hover:text-dark-gold hover:border-dark-border-hover transition-colors shadow-panel`
@@ -733,6 +800,7 @@ export default function GameMapCanvas({
   return (
     <div
       ref={wrapRef}
+      onContextMenu={onContextMenu}
       className={`relative overflow-hidden bg-[#0b0b10] ${
         // sarlavha va rejim tugmalari (~15rem) bilan bir ekranga sig'adi
         full ? 'h-screen w-screen' : 'h-[calc(100dvh-15rem)] min-h-[460px] rounded-xl border'
@@ -798,6 +866,25 @@ export default function GameMapCanvas({
           {info.ores && <div className="text-[11px] text-amber-300 font-medium">{info.ores}</div>}
           {info.sub && <div className="text-[11px] text-skin-dark">{info.sub}</div>}
         </div>
+      )}
+
+      {menuInfo && menu && menuRect && view && (
+        <MapCellMenu
+          key={menu.join()}
+          cell={menu}
+          info={menuInfo}
+          anchor={{
+            left: (menuRect.x - view.x) * view.s + size.w / 2,
+            right: (menuRect.x + menuRect.w - view.x) * view.s + size.w / 2,
+            top: (menuRect.y - view.y) * view.s + size.h / 2,
+          }}
+          size={size}
+          marked={hasMark(marks, menuRect)}
+          onToggleMark={toggleMenuMark}
+          onClose={closeMenu}
+          itemLabel={itemLabel ?? ((code) => ({ name: humanizeCode(code) }))}
+          locale={intlLocale(i18n.language)}
+        />
       )}
 
       <div className="absolute bottom-2 right-2 flex flex-col items-end gap-1.5 pointer-events-none">
@@ -900,6 +987,25 @@ function drawBot(
   }
   ctx.fillStyle = live ? '#ffffff' : 'rgba(255,255,255,0.7)'
   ctx.fillText(pillLabel, lx + pad, y + 0.5)
+}
+
+/** Foydalanuvchi belgisi: uchi blok markazida turgan bayroqcha; har masshtabda bir xil kattalikda. */
+function drawMark(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+  if (x < -20 || y < -4 || x > w + 4 || y > h + 26) return
+  ctx.beginPath()
+  ctx.moveTo(x, y)
+  ctx.lineTo(x, y - 22)
+  ctx.lineTo(x + 15, y - 17)
+  ctx.lineTo(x, y - 11)
+  ctx.lineJoin = 'round'
+  ctx.strokeStyle = 'rgba(11,11,16,0.9)'
+  ctx.lineWidth = 4.5
+  ctx.stroke()
+  ctx.fillStyle = '#ffd36b'
+  ctx.fill()
+  ctx.strokeStyle = '#ffd36b'
+  ctx.lineWidth = 2
+  ctx.stroke()
 }
 
 /** Tanlangan kon nishoni: botdan punktir chiziq, pulsatsiyalanuvchi halqa, xochcha va yorliq. */

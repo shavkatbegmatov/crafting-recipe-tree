@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { CELL_GROUPS } from './mapCells'
 import ru from '../i18n/locales/ru.json'
-import { rockBlockAt, rockDepositInfo, rockDepositInfoByKey } from './mapDepositInfo'
+import { blockDrops, rockBlockAt, rockDepositInfo, rockDepositInfoByKey } from './mapDepositInfo'
 import { resolveTile, tilingLuts, type TileShape } from './mapTiling'
 
 const ALL = new Set<TileShape>(['2x1', '2x2', '3x2', '4x3'])
@@ -73,6 +73,24 @@ describe('mapDepositInfo', () => {
       expect(rockBlockAt(solid(code), 4801, 20888)).toBeNull()
     }
     expect(rockBlockAt(solid(20), 4801, 20888)).toBeNull()
+  })
+
+  it('bazaviy drop o\'yindagi oynadagi bilan bir xil va blok rudalariga mos', () => {
+    // «Кварцевый массив» oynasida: алюмит 0.05 кг вер. 20%, кварц 0.08 кг вер. 25%
+    expect(blockDrops(25, '2x2')).toEqual([
+      { code: 'Alumite', kg: 0.05, pct: 20 }, { code: 'Quartz', kg: 0.08, pct: 25 },
+    ])
+    for (const g of CELL_GROUPS) {
+      const info = rockDepositInfoByKey(g.key)
+      if (!info) {
+        expect(blockDrops(g.codes[0], '1x1')).toEqual([])
+        continue
+      }
+      expect(blockDrops(g.codes[0], '1x1').map((d) => d.code)).toEqual([info.mainOre])
+      for (const f of info.formations) {
+        expect(blockDrops(g.codes[0], f.shape).map((d) => d.code)).toEqual([...new Set([info.mainOre, f.oreCode])])
+      }
+    }
   })
 
   it('jadvaldagi kod va kalitlar legendadagi bilan mos, har blokning nomi bor', () => {

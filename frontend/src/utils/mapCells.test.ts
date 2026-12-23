@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
-  BACKGROUND, CELLS, CELL_GROUPS, SPACE_COLOR, cellColor, cellKey, codesMask, decodeBase64, floorColor,
+  BACKGROUND, CELLS, CELL_GROUPS, SPACE_COLOR, cellColor, cellFlags, cellKey, codesMask, decodeBase64,
+  floorColor,
   knownCell, maskCodes, nearColor, overviewColor, paintChunk, paintColor, vividColor,
 } from './mapCells'
 import {
@@ -234,5 +235,15 @@ describe('mapView', () => {
     expect(parseView('a', '20', '1')).toBeNull()
     expect(parseView('1', '2', '0')).toBeNull()
     expect(parseView(null, '2', '1')).toBeNull()
+  })
+})
+
+describe('cellFlags', () => {
+  it('o\'yin qoidalaridagi cellProps: tunnel — yuriladi, jins — qaziladi, protofluid — faqat yuriladi', () => {
+    expect(cellFlags(1)).toEqual({ walkable: true, diggable: false })
+    expect(cellFlags(25)).toEqual({ walkable: false, diggable: true })
+    expect(cellFlags(45)).toEqual({ walkable: true, diggable: false })
+    for (const code of [15, 16]) expect(cellFlags(code)).toEqual({ walkable: false, diggable: false })
+    expect(cellFlags(7)).toBeNull()
   })
 })

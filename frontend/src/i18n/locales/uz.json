@@ -1318,6 +1318,22 @@
       "focusHint": "Konni xaritada ko'rsatish",
       "oresLine": "Rudalar: {{ores}}"
     },
+    "menu": {
+      "rock": "Qoya",
+      "cell": "Katak",
+      "walkable": "O'tsa bo'ladi",
+      "notWalkable": "O'tib bo'lmaydi",
+      "diggable": "Qaziladi",
+      "notDiggable": "Qazilmaydi",
+      "drop": "Hosil:",
+      "dropShape": "Hosil ({{shape}}):",
+      "dropLine": "{{kg}} kg · ehtimol {{pct}}%",
+      "baseDrop": "Bazaviy drop, bot modullarisiz",
+      "noDrop": "Ruda yo'q",
+      "protofluidNote": "Bot ustidan o'tsa yo'qoladi. Keyinroq o'rnida yangi jins paydo bo'ladi.",
+      "mark": "Belgi qo'yish",
+      "unmark": "Belgini olib tashlash"
+    },
     "formation": {
       "alumiteBlock": "Alyumit bloki",
       "alumiteVein": "Alyumit tomiri",
