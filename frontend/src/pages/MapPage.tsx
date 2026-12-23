@@ -9,7 +9,7 @@ import { useContentWidth } from '../hooks/useContentWidth'
 import { useGoBack } from '../hooks/useGoBack'
 import { useItemLabels } from '../hooks/useItemLabels'
 import { useLiveBots } from '../hooks/useLiveBots'
-import { useMapBots, useMapHistory, useMapOverview } from '../hooks/useMap'
+import { useMapBots, useMapHistory, useMapOverview, useMiningProfile } from '../hooks/useMap'
 import { useMarketHubs } from '../hooks/useMarket'
 import { useNow } from '../hooks/useNow'
 import { useThrottledValue } from '../hooks/useThrottledValue'
@@ -57,6 +57,7 @@ export default function MapPage() {
   const period = parseBotPeriod(params.get('bh'))
   const botsQuery = useMapBots(period, !!user)
   const live = useLiveBots(!!user)
+  const mining = useMiningProfile(!!user)
   // mineral nomi sayt tilida va rasmi (katalogda bo'lmasa — o'yin kodidan)
   const { itemLabel, itemName } = useItemLabels()
   const market = useMarketHubs(!!user)
@@ -542,6 +543,7 @@ export default function MapPage() {
                 onFollowCancel={stopFollow}
                 target={time == null ? selectedDeposit?.target ?? null : null}
                 itemLabel={itemLabel}
+                miningProfile={mining.data}
               />
               <MapTimeline
                 index={index}

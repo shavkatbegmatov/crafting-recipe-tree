@@ -1,5 +1,5 @@
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query'
-import { fetchMapBots, fetchMapChunks, fetchMapHistory, fetchMapOverview } from '../api/map'
+import { fetchMapBots, fetchMapChunks, fetchMapHistory, fetchMapOverview, fetchMiningProfile } from '../api/map'
 import { decodeBase64 } from '../utils/mapCells'
 import { TILE, tileKey } from '../utils/mapView'
 
@@ -76,6 +76,20 @@ export function useMapHistory(hours: number, enabled = true) {
     staleTime: 60_000,
     refetchInterval: HISTORY_REFRESH_MS,
     placeholderData: keepPreviousData,
+  })
+}
+
+// Ko'nikma yoki modul kamdan-kam o'zgaradi.
+const MINING_REFRESH_MS = 5 * 60_000
+
+/** Qazish ko'paytmalarim — hujayra oynasidagi to'liq hisob uchun. */
+export function useMiningProfile(enabled = true) {
+  return useQuery({
+    queryKey: ['map', 'mining'],
+    queryFn: fetchMiningProfile,
+    enabled,
+    staleTime: MINING_REFRESH_MS,
+    refetchInterval: MINING_REFRESH_MS,
   })
 }
 

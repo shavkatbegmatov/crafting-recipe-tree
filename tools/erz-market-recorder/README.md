@@ -90,7 +90,7 @@ qo'shadi — saytda ko'proq hab yangi bo'ladi.
 
 - **Narxlar, hab nomlari va xarita** umumiy: hamma ko'radi. Xarita katakma-katak birlashtiriladi —
   birovning tumani boshqasi ochgan joyni yopib qo'ymaydi.
-- **Ombor va botlar yo'li** token egasiniki: boshqalar ko'rmaydi, uy bazasi o'z inventariga tushadi.
+- **Ombor, botlar yo'li va qazish ko'paytmalari** token egasiniki: boshqalar ko'rmaydi, uy bazasi o'z inventariga tushadi.
 - Har snapshotda kim yuborgani yoziladi; admin Market sahifasidagi "Recorder ulanishi" bo'limida
   kim, qachon va qaysi hablarni yuborganini ko'radi. Huquq olinsa, tokenlar darhol ishlamay qoladi.
 
@@ -262,6 +262,10 @@ jinslari bo'yicha ko'rsatadi: uzoqdan — har chunk asosiy jins rangida, yaqinla
   tezligini (kg/soat) hisoblaydi, jonli holat bilan `extraction` maydonida ketadi. Saytda bot
   ro'yxatida va xaritada (kursor bilan) hozir qazilayotgan minerallar, Telegram `/bots` da ham.
   Seans tugasa (12 s xabar kelmasa) maydon yuborilmaydi; sayt uni 30 s dan keyin eskirgan deb hisoblaydi.
+- **Qazish ko'paytmalari** (`mining_stats.py`): o'yinga kirishda (tur 8) ko'nikmalar darajasi va formulalari,
+  har botning bur, korpus va ekstraktorlar ta'siri keladi. O'zgarsa `/api/market/map/mining` ga ketadi va
+  xaritadagi hujayra oynasida (o'ng tugma) o'yindagidek «ИТОГО» hisoblanadi. Birinchi ishga tushishda
+  saqlangan oxirgi kirish freymidan olinadi — o'yinga qayta kirish shart emas.
 
 - **Chunk xabari** (`SCFieldChunkFullData`, tur 46; odatda 44-tur `SCCameraMove` freymi ichida keladi):
   `2e | u16 cx | u16 cy | 80 08 + 1024 bayt (visible) | 80 08 + 1024 bayt (terrain)`. Chunk 32 × 32

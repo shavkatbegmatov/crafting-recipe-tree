@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import csv
 import getpass
+import glob
 import json
 import os
 import re
@@ -33,6 +34,7 @@ import bot_mining
 import bot_tracks
 import erz_capture
 import market_db
+import mining_stats
 import site_sync
 from erz_protocol import (BOT_NAME_FRAME_TYPES, ITEM_ID, TYPE_INIT_GAMEPLAY, TYPE_USER_BASE_INVENTORY,
                           find_base_inventories, find_bot_extractions, find_bot_inventories, find_bot_moves,
@@ -49,6 +51,7 @@ RAW_DIR = os.path.join(HERE, 'data', 'raw')
 # Tuzilishi hali to'liq o'rganilmagan xabarlar — keyin tahlil qilish uchun xom holda saqlanadi
 RAW_TYPES = {TYPE_USER_BASE_INVENTORY, TYPE_INIT_GAMEPLAY}
 RAW_MAX_BYTES = 50 * 1024 * 1024
+RAW_LOOKBACK = 10     # saqlangan kirish freymi shuncha oxirgi fayldan qidiriladi
 
 
 def load_bases() -> dict:
@@ -166,6 +169,14 @@ class MarketDealsTracker:
         return flat, cur_cb, True
 
 
+def _load_json(raw: str | None) -> dict | None:
+    try:
+        data = json.loads(raw) if raw else None
+    except ValueError:
+        return None
+    return data if isinstance(data, dict) else None
+
+
 def _load_deals_state(db) -> dict | None:
     raw = market_db.get_meta(db, 'market_deals_state')
     if not raw:
@@ -201,6 +212,8 @@ class Recorder:
         self._bot_status: dict[str, dict] = {}
         self.mining = bot_mining.ExtractionTracker()   # botlar hozir nimani qazayotgani (55)
         self._mining_last: dict[str, dict] = {}         # bot -> oxirgi qazish holati (konsol xulosasi uchun)
+        # Qazish ko'paytmalari (ko'nikmalar, bur, korpus) — xaritadagi hujayra oynasi uchun
+        self.stats = mining_stats.MiningStats(_load_json(market_db.get_meta(db, site_sync.MINING_META)))
         self.pusher = pusher
         self.live = live           # site_sync.LivePusher: botlar joyi saytga real vaqtda
         self.raw_dir = raw_dir
@@ -210,6 +223,8 @@ class Recorder:
         self._last_fed: float | None = None
         self._last_fed_change: tuple[float, float] | None = None
         self.deals = MarketDealsTracker(_load_deals_state(db))
+        if raw_dir and self.stats.captured is None:
+            self._stats_from_raw(raw_dir)
 
     def on_binary(self, frame: bytes, ts: float):
         if self.raw_dir and has_message_type(frame, RAW_TYPES):
@@ -246,6 +261,34 @@ class Recorder:
         if chunks:
             self.on_map_chunks(chunks, ts)
         self.on_bot_frame(frame, ts)
+        self.on_mining_stats(frame, ts)
+
+    def on_mining_stats(self, frame: bytes, ts: float):
+        """Ko'nikma darajasi yoki bot jihozi o'zgarsa — saqlab, saytga yuborishga qo'yadi."""
+        if not self.stats.observe(frame, ts, self.own_bots.keys()):
+            return
+        try:
+            market_db.set_meta(self.db, site_sync.MINING_META, json.dumps(self.stats.state, ensure_ascii=False))
+        except sqlite3.OperationalError:
+            self.db.rollback()
+            return
+        if self.verbose:
+            skills = ', '.join(f'{k} ×{v["mult"]:.2f}' for k, v in self.stats.skills.items())
+            print(f'[{_stamp(ts)}] Qazish ko\'paytmalari: {skills or "—"}; botlar: {len(self.stats.bots)}')
+        if self.pusher:
+            self.pusher.notify()
+
+    def _stats_from_raw(self, raw_dir: str):
+        """Birinchi ishga tushish: ko'paytmalar kirishda keladi — saqlangan oxirgi kirish freymidan olinadi,
+        o'yinga qayta kirish shart emas."""
+        for path in sorted(glob.glob(os.path.join(raw_dir, 'frames-*.bin')), reverse=True)[:RAW_LOOKBACK]:
+            try:
+                logins = [(ts, f) for ts, f in read_frames(path) if f and f[0] == TYPE_INIT_GAMEPLAY]
+            except (OSError, struct.error):
+                continue
+            if logins:
+                self.on_mining_stats(logins[-1][1], logins[-1][0])
+                return
 
     def on_market_deals(self, frame: bytes, ts: float):
         events = find_market_deals_events(frame)

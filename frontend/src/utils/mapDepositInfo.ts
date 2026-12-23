@@ -182,6 +182,11 @@ const LOOT: Readonly<Record<number, Partial<Record<TileShape, readonly (readonly
   },
 }
 
+/** Jinslardan chiqadigan barcha rudalar (o'yin kodlari). */
+export const ALL_ORES: readonly string[] = [...new Set(
+  Object.values(LOOT).flatMap((shapes) => Object.values(shapes).flatMap((drops) => drops.map(([ore]) => ore))),
+)]
+
 /** Shu jins va shakldagi blokning bazaviy dropi; o'yin qoidalarida yozuvi bo'lmasa — bo'sh. */
 export function blockDrops(code: number, shape: TileShape): BlockDrop[] {
   return (LOOT[code]?.[shape] ?? []).map(([ore, kg, pct]) => ({ code: ore, kg, pct }))
