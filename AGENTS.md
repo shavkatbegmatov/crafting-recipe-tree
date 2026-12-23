@@ -2,7 +2,7 @@
 
 Bu fayl loyihani boshqa kompyuterdan (masalan, ishxonadan) yoki boshqa agent bilan davom ettirish
 uchun yozilgan. Avval shuni o'qing, keyin [README.md](README.md) va `docs/` ni.
-Oxirgi yangilanish: **2026-12-20**.
+Oxirgi yangilanish: **2026-12-23**.
 
 ## Muloqot va uslub
 
@@ -216,6 +216,7 @@ Oddiy kod o'zgarishlari (PR → CI → merge → avtomatik deploy) SSH'siz ham t
 | #166 | Recorder README'sida «Yangilash» bo'limi: vazifa papkasini aniqlash (`$dir`), git klon (`main` da, `pull --ff-only`) yoki saytdagi ZIP bilan yangilash (`data/` — token saqlanadi), vazifani qayta ishga tushirish va logdan tekshirish; administrator huquqisiz va `start-recorder.bat` bilan ishlatilganda nima qilish. Yuqoridagi «Recorder» bo'limi shunga havola qiladi |
 | #168 | Recorder tarmoq o'zgarsa jim qolmaydi: raw socket ishga tushishda o'yin serveriga yo'l boradigan kartaga bog'lanardi va keyin tekshirilmasdi — kompyuter Wi-Fi ↔ kabel/VPN ga o'tsa, 29 soat xatosiz hech narsa yozmagan. Endi `erz_capture.sniff` yo'lni har 15 s (`ROUTE_CHECK_SECONDS`) tekshiradi, karta o'zgarsa yoki socket xato bersa joriy kartada qayta ochadi (darhol buzilaversa — 15 s da bir marta, log to'lmaydi). Logda `Tarmoq kartasi: …` / `Tarmoq o'zgardi: … → …`. Testlar `test_capture.py` (soxta socket va soat), haqiqiy tarmoqda ham sinalgan |
 | #169 | Saytda barcha botlar ko'rinadi: bot holati patch'i (tur 17) faqat o'yin oynasi faol va bot "tirik" bo'lganda keladi — turgan yoki energiyasi tugagan botlar kirishdan keyin saytga umuman tushmasdi. Endi recorder o'yinga kirishdagi 8-freymdagi to'liq ro'yxatni ham o'qiydi (`find_init_bot_states`: `u8 n | n × 55 baytlik yozuv`, patch'dan farqi — bayroq 0 bo'lsa ham `x`, `y` bor; ro'yxat to'liq o'qilsagina, faqat ma'lum o'z botlari). Saqlangan 9 ta kirish freymida hammasi o'qildi, joylar keyingi kuzatuvlar bilan aynan mos. Bot ro'yxati faqat kirishda keladi — recorder o'yinga kirishdan oldin ishlab turishi kerak. Prod'da tasdiqlangan: qayta kirishdan keyin logda `Kirishda botlar ro'yxati: Bot 0, …, Bot 4`, xaritada «В реальном времени: 5» (avval 1). Yo'l-yo'lakay: `import-map` da `find_bot_positions` import qilinmagan edi (NameError). Testlar `test_init_bots.py` |
+| #172 | Xarita ranglari o'yindagidek (`utils/mapCells.ts`): palitra o'yin skrinshotini recorder bazasidagi chunk'lar bilan ustma-ust qo'yib o'lchangan, skrinshotda uchramagan jinslar — o'yin qoidalaridagi `cellColors` dan (kirish freymi, BGR). **`Cell` kodlari tuzatildi:** enum'da `Unknown` = 0 dan keyin `Empty` = 1 bor, u tushib qolgani uchun hamma nom bitta kodga surilgan edi — to'g'risi: 15 TectonicMass, 16 MetallicCrust, 17 Regolith … 24 DenseOre, 25 SilicateRock, 27 WaterIce, 30 PressurizedIce, 31 ReactiveSulfide, 32–41 bloklar, 44 BackWorn, 45 Protofluid. `visible` da 1 — bo'sh joy (tunnel), 7 — qorong'ilik (Darkness), "ochilmagan" emas. Backend hali eski kodlarda: `MapDepositAlertService.TRACKED_ROCKS`, `GameMapService` (`ROCK_FIRST/LAST`, `MASK_LAST` = 44 — Protofluid maskaga kirmaydi, `explored` aslida jins turgan ulush) |
 
 Ochiq g'oyalar (foydalanuvchi hali so'ramagan):
 

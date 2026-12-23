@@ -17,7 +17,7 @@ export interface RockDepositInfo {
 const ROCK_LIST: readonly (RockDepositInfo & { codes: readonly number[] })[] = [
   {
     key: 'silicateRock',
-    codes: [24],
+    codes: [25],
     mainOre: 'Alumite',
     formations: [
       { shape: '2x1', kindKey: 'alumiteVein', oreCode: 'Alumite' },
@@ -28,7 +28,7 @@ const ROCK_LIST: readonly (RockDepositInfo & { codes: readonly number[] })[] = [
   },
   {
     key: 'denseOre',
-    codes: [23],
+    codes: [24],
     mainOre: 'MagneticMass',
     formations: [
       { shape: '2x1', kindKey: 'denseOreVein', oreCode: 'MagneticMass' },
@@ -39,7 +39,7 @@ const ROCK_LIST: readonly (RockDepositInfo & { codes: readonly number[] })[] = [
   },
   {
     key: 'metallicRock',
-    codes: [21],
+    codes: [22],
     mainOre: 'MeteoricIron',
     formations: [
       { shape: '2x1', kindKey: 'metallicVein', oreCode: 'MeteoricIron' },
@@ -50,7 +50,7 @@ const ROCK_LIST: readonly (RockDepositInfo & { codes: readonly number[] })[] = [
   },
   {
     key: 'sulfideRock',
-    codes: [20],
+    codes: [21],
     mainOre: 'Chalcopyrite',
     formations: [
       { shape: '2x1', kindKey: 'sulfideVein', oreCode: 'Chalcopyrite' },
@@ -61,7 +61,7 @@ const ROCK_LIST: readonly (RockDepositInfo & { codes: readonly number[] })[] = [
   },
   {
     key: 'reactiveSulfide',
-    codes: [30],
+    codes: [31],
     mainOre: 'Chalcopyrite',
     formations: [
       { shape: '2x2', kindKey: 'sulfideLens', oreCode: 'Cobaltite' },
@@ -70,7 +70,7 @@ const ROCK_LIST: readonly (RockDepositInfo & { codes: readonly number[] })[] = [
   },
   {
     key: 'phosphateRock',
-    codes: [22],
+    codes: [23],
     mainOre: 'Apatite',
     formations: [
       { shape: '2x1', kindKey: 'phosphateVein', oreCode: 'Apatite' },
@@ -81,7 +81,7 @@ const ROCK_LIST: readonly (RockDepositInfo & { codes: readonly number[] })[] = [
   },
   {
     key: 'carbonaceousRock',
-    codes: [27],
+    codes: [28],
     mainOre: 'CarbonMass',
     formations: [
       { shape: '3x2', kindKey: 'carbonBed', oreCode: 'Graphite' },
@@ -90,7 +90,7 @@ const ROCK_LIST: readonly (RockDepositInfo & { codes: readonly number[] })[] = [
   },
   {
     key: 'waterIce',
-    codes: [26],
+    codes: [27],
     mainOre: 'Water',
     formations: [
       { shape: '2x2', kindKey: 'iceLens', oreCode: 'Salt' },
@@ -99,7 +99,7 @@ const ROCK_LIST: readonly (RockDepositInfo & { codes: readonly number[] })[] = [
   },
   {
     key: 'cryoIce',
-    codes: [28],
+    codes: [29],
     mainOre: 'CarbonDioxide',
     formations: [
       { shape: '2x1', kindKey: 'cryoIceVein', oreCode: 'CarbonDioxide' },
@@ -110,21 +110,21 @@ const ROCK_LIST: readonly (RockDepositInfo & { codes: readonly number[] })[] = [
   },
   {
     key: 'pressurizedIce',
-    codes: [29],
+    codes: [30],
     mainOre: 'Water',
     formations: [
       { shape: '2x2', kindKey: 'iceLens', oreCode: 'Salt' },
       { shape: '3x2', kindKey: 'cryoIceLens', oreCode: 'Methane' },
     ],
   },
-  { key: 'regolith', codes: [16], mainOre: 'WasteRock', formations: [] },
-  { key: 'chondrite', codes: [17], mainOre: 'MeteoricIron', formations: [] },
-  { key: 'breccia', codes: [18], mainOre: 'WasteRock', formations: [] },
-  { key: 'sinterCrust', codes: [19], mainOre: 'Chalcopyrite', formations: [] },
-  { key: 'consolidatedRock', codes: [25], mainOre: 'WasteRock', formations: [] },
-  { key: 'tectonicMass', codes: [14], mainOre: 'WasteRock', formations: [] },
-  { key: 'metallicCrust', codes: [15], mainOre: 'MeteoricIron', formations: [] },
-  { key: 'protofluid', codes: [44], mainOre: 'NobleGases', formations: [] },
+  { key: 'regolith', codes: [17], mainOre: 'WasteRock', formations: [] },
+  { key: 'chondrite', codes: [18], mainOre: 'MeteoricIron', formations: [] },
+  { key: 'breccia', codes: [19], mainOre: 'WasteRock', formations: [] },
+  { key: 'sinterCrust', codes: [20], mainOre: 'Chalcopyrite', formations: [] },
+  { key: 'consolidatedRock', codes: [26], mainOre: 'WasteRock', formations: [] },
+  { key: 'tectonicMass', codes: [15], mainOre: 'WasteRock', formations: [] },
+  { key: 'metallicCrust', codes: [16], mainOre: 'MeteoricIron', formations: [] },
+  { key: 'protofluid', codes: [45], mainOre: 'NobleGases', formations: [] },
 ]
 
 const BY_CODE = new Map<number, RockDepositInfo>()

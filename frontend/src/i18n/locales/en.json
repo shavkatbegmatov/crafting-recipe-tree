@@ -1182,6 +1182,7 @@
     "zoomForDetail": "Zoom in to see cells",
     "loading": "Loading…",
     "unexplored": "unexplored",
+    "empty": "empty",
     "mainRock": "main in chunk",
     "chunkInfo": "Chunk {{x}}, {{y}} · {{pct}}% explored",
     "noChunk": "This place is not on the map yet",

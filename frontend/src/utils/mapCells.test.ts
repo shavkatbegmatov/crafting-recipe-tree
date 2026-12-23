@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
-  BACKGROUND, CELLS, SPACE_COLOR, cellKey, codesMask, decodeBase64, knownCell, maskCodes, overviewColor,
-  paintChunk, paintColor,
+  BACKGROUND, CELLS, CELL_GROUPS, SPACE_COLOR, cellColor, cellKey, codesMask, decodeBase64, floorColor,
+  knownCell, maskCodes, overviewColor, paintChunk, paintColor, vividColor,
 } from './mapCells'
 import {
   clampScale, fitBounds, fitView, mapClusters, MAX_SCALE, occupiedTiles, parseView, scaleBar, visibleTiles,
@@ -9,16 +9,31 @@ import {
 } from './mapView'
 
 const geology = { mode: 'geology' as const, highlight: new Set<number>() }
+const DENSE = cellColor(24)!
 
 describe('mapCells', () => {
   it('kod nomlari va noma\'lum kod', () => {
-    expect(cellKey(23)).toBe('denseOre')
+    expect(cellKey(24)).toBe('denseOre')
+    expect(cellKey(31)).toBe('reactiveSulfide')
     expect(cellKey(35)).toBe('structure')
+    expect(cellKey(45)).toBe('protofluid')
     expect(cellKey(11)).toBe('space')
     expect(cellKey(99)).toBe('unknown')
   })
 
-  it('ochilgan hujayrada o\'yinchi ko\'rgan qiymat ustun', () => {
+  it('jins kodlari o\'yindagi Cell enum tartibida (Empty = 1 hisobga olingan)', () => {
+    const order = [
+      'tectonicMass', 'metallicCrust', 'regolith', 'chondrite', 'breccia', 'sinterCrust', 'sulfideRock',
+      'metallicRock', 'phosphateRock', 'denseOre', 'silicateRock', 'consolidatedRock', 'waterIce',
+      'carbonaceousRock', 'cryoIce', 'pressurizedIce', 'reactiveSulfide',
+    ]
+    expect(order.map((_, i) => cellKey(15 + i))).toEqual(order)
+    // har kod faqat bitta guruhda
+    const codes = CELL_GROUPS.flatMap((g) => g.codes)
+    expect(new Set(codes).size).toBe(codes.length)
+  })
+
+  it('jins turgan hujayrada old qatlam ustun, bo\'sh va qorong\'ida — orqa qatlam', () => {
     expect(knownCell(25, 26)).toBe(26)
     expect(knownCell(25, 1)).toBe(25)
     expect(knownCell(11, 7)).toBe(11)
@@ -34,53 +49,67 @@ describe('mapCells', () => {
     expect([...decodeBase64('AQIDBA==')]).toEqual([1, 2, 3, 4])
   })
 
-  it('rejimlar: ochilmagan geologiyada xira, "ochilgan" rejimida tuman', () => {
-    const open = paintColor(23, 23, geology)
-    const hidden = paintColor(23, 1, geology)
-    const fog = paintColor(23, 1, { mode: 'explored', highlight: new Set() })
-    expect(open).toEqual([245, 135, 35])
-    expect(hidden![0]).toBeLessThan(open![0])
-    expect(fog).not.toEqual(hidden)
+  it('bo\'sh hujayra geologiyada tunnel tubi, "ochilgan" rejimida tuman', () => {
+    const rock = paintColor(24, 24, geology)
+    const tunnel = paintColor(24, 1, geology)
+    const fog = paintColor(24, 1, { mode: 'explored', highlight: new Set() })
+    expect(rock).toEqual(DENSE)
+    expect(tunnel).toEqual(floorColor(24))
+    expect(tunnel![0]).toBeLessThan(rock![0])
+    expect(fog).not.toEqual(tunnel)
     expect(paintColor(11, 7, geology)).toEqual(SPACE_COLOR)
+    expect(paintColor(11, 1, geology)).toEqual(floorColor(11))
     expect(paintColor(0, 1, geology)).toBeNull()
   })
 
-  it('ajratish: tanlangan jins o\'z rangida, qolgani kulrang, fazo — fon', () => {
-    const hl = { mode: 'geology' as const, highlight: new Set([23]) }
-    expect(paintColor(23, 1, hl)).toEqual([245, 135, 35])
-    const other = paintColor(26, 26, hl)!
+  it('ajratish: tanlangan jins yorqin tusda, qolgani kulrang, fazo — fon', () => {
+    const hl = { mode: 'geology' as const, highlight: new Set([24]) }
+    expect(paintColor(24, 24, hl)).toEqual(vividColor(DENSE))
+    // qazib bo'lingan joyda jins yo'q — ajratilmaydi
+    expect(paintColor(24, 1, hl)![0]).toBeLessThan(30)
+    const other = paintColor(27, 27, hl)!
     expect(other[0]).toBeCloseTo(other[1], 0)
     expect(paintColor(11, 7, hl)).toEqual(BACKGROUND)
+  })
+
+  it('yorqin rang: tusi o\'sha, eng qorong\'i jins ham ko\'rinadi', () => {
+    for (const g of CELL_GROUPS) {
+      const v = vividColor(g.color)
+      expect(Math.max(...v)).toBe(225)
+      const k = 225 / Math.max(...g.color)
+      v.forEach((ch, i) => expect(Math.abs(ch - g.color[i] * k)).toBeLessThanOrEqual(0.5))
+    }
   })
 
   it('chunk piksellari to\'g\'ri joyga yoziladi', () => {
     const terrain = new Uint8Array(CELLS).fill(11)
     const visible = new Uint8Array(CELLS).fill(7)
-    terrain[33] = 23            // (1, 1)
-    visible[33] = 23
+    terrain[33] = 24            // (1, 1)
+    visible[33] = 24
     const stride = 64
     const out = new Uint8ClampedArray(stride * 64 * 4)
     paintChunk(out, stride, 32, 0, terrain, visible, geology)
     const p = ((1 * stride) + 32 + 1) * 4
-    expect([...out.slice(p, p + 4)]).toEqual([245, 135, 35, 255])
+    expect([...out.slice(p, p + 4)]).toEqual([...DENSE, 255])
     expect(out[3]).toBe(0)      // chunk'dan tashqari — shaffof
   })
 
-  it('relyef: tunnel ustidagi jins qirrasi soyada, tagidagisi yorug\', tunnelga soya tushadi', () => {
-    const terrain = new Uint8Array(CELLS).fill(23)
-    const visible = new Uint8Array(CELLS).fill(23)
-    const hole = 5 * 32 + 5
-    terrain[hole] = 11
-    visible[hole] = 7
+  it('relyef: tunnelga qaragan qirra yorug\', qorong\'ilikka qaragani to\'qroq, tunnelga soya tushadi', () => {
+    const terrain = new Uint8Array(CELLS).fill(25)
+    const visible = new Uint8Array(CELLS).fill(25)
+    visible[5 * 32 + 5] = 1                       // bitta bo'sh hujayra
+    terrain[15 * 32 + 15] = 11                    // bitta qorong'i hujayra
+    visible[15 * 32 + 15] = 7
     const out = new Uint8ClampedArray(32 * 32 * 4)
     const relief = { ...geology, relief: true }
     paintChunk(out, 32, 0, 0, terrain, visible, relief)
-    const g = (x: number, y: number) => out[(y * 32 + x) * 4 + 1]   // yashil kanal (asl qiymati 135)
-    expect(g(5, 6)).toBeGreaterThan(145)         // tunnel tagidagi jins — yuqori qirra yorug'
-    expect(g(5, 4)).toBeLessThan(105)            // tunnel ustidagi jins — pastki qirra soyada
-    expect(g(20, 20)).toBeGreaterThanOrEqual(128) // ichkarisi — faqat yengil tekstura
-    expect(g(20, 20)).toBeLessThanOrEqual(142)
-    expect(g(5, 5)).toBeLessThan(SPACE_COLOR[1])  // tunnelga soya tushadi
+    const g = (x: number, y: number) => out[(y * 32 + x) * 4 + 1]   // yashil kanal
+    const base = cellColor(25)![1]
+    for (const [x, y] of [[5, 4], [5, 6], [4, 5], [6, 5]]) expect(g(x, y)).toBeGreaterThan(base * 1.12)
+    for (const [x, y] of [[15, 14], [15, 16], [14, 15], [16, 15]]) expect(g(x, y)).toBeLessThan(base * 0.97)
+    expect(g(25, 25)).toBeGreaterThanOrEqual(base * 0.91)  // ichkarisi — faqat yengil tekstura
+    expect(g(25, 25)).toBeLessThanOrEqual(base * 1.09)
+    expect(g(5, 5)).toBeLessThan(floorColor(25)[1])        // tunnelga soya tushadi
     // barqaror: qayta chizilsa — xuddi shu
     const again = new Uint8ClampedArray(out.length)
     paintChunk(again, 32, 0, 0, terrain, visible, relief)
@@ -89,8 +118,10 @@ describe('mapCells', () => {
 
   it('overview: ajratilgan jins bor chunk shu jins rangida', () => {
     const mask = codesMask([26])
-    expect(overviewColor(23, 50, codesMask([23, 26]), geology, mask)).toEqual([75, 150, 240])
-    expect(overviewColor(23, 100, codesMask([23]), geology, 0)).toEqual([245, 135, 35])
+    expect(overviewColor(24, 50, codesMask([24, 26]), geology, mask)).toEqual(vividColor(cellColor(26)!))
+    expect(overviewColor(24, 100, codesMask([24]), geology, 0)).toEqual(DENSE)
+    // hammasi qazib olingan chunk — tunnel tubi rangida
+    expect(overviewColor(24, 0, codesMask([24]), geology, 0)).toEqual(floorColor(24))
   })
 })
 
