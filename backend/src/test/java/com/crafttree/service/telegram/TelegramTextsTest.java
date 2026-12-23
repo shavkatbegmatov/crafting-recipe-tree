@@ -289,6 +289,17 @@ class TelegramTextsTest {
                         .contains(labels.get(i)).doesNotContain(labels.get(i) + " (").doesNotContain("·");
             }
         });
+        // protofluid — kon emas, o'rnida keyin yangi jins paydo bo'ladi
+        assertThat(TelegramTexts.mapDepositAlert("ru", MAP_DEPOSIT_BOT_PARAMS.replace("silicateRock", "protofluid"), null))
+                .isEqualTo("🌋 <b>Протофлюид: здесь формируется новая порода</b>\n"
+                        + "<b>Bot 1</b> рядом (Гималия, 5\u202F201 : 21\u202F968)");
+        Map<String, String> protofluid = Map.of(
+                "ru", "Протофлюид: здесь формируется новая порода</b>\nКорда, ",
+                "uz", "Protoflyuid: bu yerda yangi jins hosil bo'lmoqda</b>\nKorda, ",
+                "uz-cyr", "Протофлюид: бу ерда янги жинс ҳосил бўлмоқда</b>\nКорда, ",
+                "en", "Protofluid: new rock is forming here</b>\nKorda, ");
+        protofluid.forEach((lang, text) -> assertThat(TelegramTexts.mapDepositAlert(lang,
+                MAP_DEPOSIT_CHUNK_PARAMS.replace("denseOre", "protofluid"), null)).contains(text).doesNotContain("💎"));
         assertThat(TelegramTexts.mapDepositAlert("ru", "not json", null)).isNull();
         assertThat(TelegramTexts.supports(NotificationType.MAP_DEPOSIT_ALERT)).isTrue();
     }

@@ -51,14 +51,18 @@ public class MapDepositAlertService {
     private static final int MAX_CHUNK_CACHE_ENTRIES = 2000;
     private static final ObjectMapper JSON = new ObjectMapper();
 
-    /** Ustuvorlik tartibida kuzatiladigan boy/noyob tog' jinslari. */
+    /**
+     * Ustuvorlik tartibida kuzatiladigan boy/noyob tog' jinslari. Protofluid (45) oxirida: uning o'zi
+     * qazilmaydi, lekin o'rnida keyin yangi jins paydo bo'ladi — xabar matni ham alohida, yonida haqiqiy
+     * kon bo'lsa avval o'sha haqida yoziladi.
+     */
     static final List<RockSpec> TRACKED_ROCKS = List.of(
-            new RockSpec(45, "protofluid", 8, 1),
             new RockSpec(31, "reactiveSulfide", 80, 3),
             new RockSpec(24, "denseOre", 120, 4),
             new RockSpec(25, "silicateRock", 120, 4),
             new RockSpec(29, "cryoIce", 120, 4),
-            new RockSpec(30, "pressurizedIce", 120, 4)
+            new RockSpec(30, "pressurizedIce", 120, 4),
+            new RockSpec(45, "protofluid", 8, 1)
     );
     private static final Map<Integer, RockSpec> ROCK_BY_CODE = TRACKED_ROCKS.stream()
             .collect(Collectors.toMap(RockSpec::code, Function.identity()));

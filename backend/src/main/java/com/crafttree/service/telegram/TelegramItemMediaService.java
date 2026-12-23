@@ -458,7 +458,6 @@ public class TelegramItemMediaService {
             return List.of();
         }
         return switch (rockKey) {
-            case "protofluid" -> List.of("NobleGases");
             case "denseOre" -> List.of("MagneticMass", "Coltan", "Wolframite", "Uraninite");
             case "silicateRock" -> List.of("Alumite", "Quartz", "Beryl", "Zircon");
             case "cryoIce" -> List.of("CarbonDioxide", "Ammonia", "Methane", "NobleGases");
