@@ -48,8 +48,10 @@ export function protofluidForecast(cellAt: CellAt, x: number, y: number): string
     }
   }
   if (total < MIN_CELLS) return null
-  return [...counts]
+  const likely = [...counts]
     .filter(([, n]) => n / total >= MIN_SHARE)
     .sort((a, b) => b[1] - a[1])
     .map(([c]) => cellKey(c))
+  // jinslar juda aralash — hech biri ajralib turmaydi
+  return likely.length ? likely : null
 }

@@ -28,6 +28,8 @@ describe('protofluidForecast', () => {
   it("protofluid emas yoki atrof bo'm-bo'sh — taxmin yo'q", () => {
     expect(protofluidForecast(world(64, () => 28), 10, 10)).toBeNull()
     expect(protofluidForecast(world(64, (x) => (x === 10 ? 45 : 1)), 10, 10)).toBeNull()
+    // 10 xil jins teng aralash — hech biri 15% ga yetmaydi
+    expect(protofluidForecast(world(64, (x, y) => (x === 10 && y === 10 ? 45 : 17 + ((x + y) % 10))), 10, 10)).toBeNull()
     // эгидоскала va импактит qayta o'smaydi
     expect(protofluidForecast(world(64, (x) => (x === 10 ? 45 : x < 10 ? 15 : 16)), 10, 10)).toBeNull()
   })
