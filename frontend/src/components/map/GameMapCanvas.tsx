@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Maximize, Minimize2, Minus, Plus, Scan, ZoomIn } from 'lucide-react'
-import type { BotTelemetry, BotTrackPoint, MapOverview } from '../../api/map'
+import type { BotTelemetry, BotTrackPoint, MapOverview, MiningProfile } from '../../api/map'
 import { useMapTiles } from '../../hooks/useMap'
 import type { MapChunkCells, MapTile, TileRequest } from '../../hooks/useMap'
 import {
@@ -11,6 +11,8 @@ import {
 import type { MapMode } from '../../utils/mapCells'
 import { botMining, formatMiningDuration, formatMiningRate, miningElapsed } from '../../utils/botMining'
 import { blockDrops, rockBlockAt, rockDepositInfo } from '../../utils/mapDepositInfo'
+import { satelliteAtCell } from '../../utils/mapSatellites'
+import { miningBotFor } from '../../utils/miningBreakdown'
 import { hasMark, loadMarks, saveMarks, toggleMark } from '../../utils/mapMarks'
 import type { CellRect, MapMark } from '../../utils/mapMarks'
 import {
@@ -24,7 +26,7 @@ import {
 import type { ChunkBounds, MapView } from '../../utils/mapView'
 import Spinner from '../ui/Spinner'
 import MapCellMenu from './MapCellMenu'
-import type { CellMenuInfo } from './MapCellMenu'
+import type { CellMenuInfo, CellMenuMining } from './MapCellMenu'
 
 /** Xaritada chiziladigan bot: yo'li (vaqt bo'yicha), hozirgi joyi va telemetriyasi. */
 export interface CanvasBot {
@@ -72,6 +74,8 @@ interface Props {
   target?: MapTarget | null
   /** Mineral nomi sayt tilida (qazilayotgan va kondagi minerallar uchun); berilmasa — o'yin kodidan. */
   itemLabel?: (code: string) => { name: string; imageUrl?: string | null }
+  /** Qazish ko'paytmalari; kelmagan bo'lsa oynada faqat bazaviy drop. */
+  miningProfile?: MiningProfile
 }
 
 export interface MapTarget {
@@ -182,7 +186,7 @@ function pill(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h:
 export default function GameMapCanvas({
   overview, mode, highlight, initialView, home, focus, onViewChange, bots = NO_BOTS, trackFrom = 0,
   areaLabels = NO_LABELS, tileAt, trackTo, historyBadge, statusBadge, follow = null, onFollowCancel,
-  target = null, itemLabel,
+  target = null, itemLabel, miningProfile,
 }: Props) {
   const { t, i18n } = useTranslation()
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -193,6 +197,8 @@ export default function GameMapCanvas({
   const [hover, setHover] = useState<[number, number] | null>(null)
   /** O'ng tugma bilan tanlangan hujayra — oynasi ochiq. */
   const [menu, setMenu] = useState<[number, number] | null>(null)
+  /** Oynada qo'lda tanlangan bot — hisob shuning modullari bilan. */
+  const [menuBot, setMenuBot] = useState<string | null>(null)
   const [marks, setMarks] = useState<MapMark[]>(loadMarks)
   const [full, setFull] = useState(false)
   const pointers = useRef(new Map<number, { x: number; y: number }>())
@@ -792,6 +798,20 @@ export default function GameMapCanvas({
   }
 
   const menuInfo = menu && cellInfo(menu[0], menu[1]).menu
+  const menuMining = ((): CellMenuMining | null => {
+    if (!menu || !miningProfile?.capturedAt) return null
+    const known = bots.flatMap((b) => {
+      const m = miningProfile.bots.find((e) => e.id === b.id)
+      return m ? [{ id: b.id, label: b.label, pos: b.pos, mining: m }] : []
+    })
+    return {
+      skills: miningProfile.skills,
+      region: satelliteAtCell(menu[0], menu[1])?.rockMining ?? 1,
+      bots: known,
+      botId: miningBotFor(known, menu, menuBot, follow ?? null),
+      onBot: setMenuBot,
+    }
+  })()
 
   const btn = `w-8 h-8 flex items-center justify-center rounded-md bg-dark-card/90 border border-dark-border
     text-skin-muted hover:text-dark-gold hover:border-dark-border-hover transition-colors shadow-panel`
@@ -873,6 +893,7 @@ export default function GameMapCanvas({
           key={menu.join()}
           cell={menu}
           info={menuInfo}
+          mining={menuMining}
           anchor={{
             left: (menuRect.x - view.x) * view.s + size.w / 2,
             right: (menuRect.x + menuRect.w - view.x) * view.s + size.w / 2,

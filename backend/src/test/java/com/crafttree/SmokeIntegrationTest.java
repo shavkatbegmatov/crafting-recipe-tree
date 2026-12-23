@@ -2,7 +2,11 @@ package com.crafttree;
 
 import com.crafttree.dto.MarketHubStatsDto;
 import com.crafttree.dto.MarketItemStatsDto;
+import com.crafttree.dto.MiningProfileDto;
+import com.crafttree.dto.MiningProfileRequest;
+import com.crafttree.entity.User;
 import com.crafttree.migration.V48__Map_chunk_summaries;
+import com.crafttree.service.GameMiningProfileService;
 import com.crafttree.service.MarketService;
 import org.flywaydb.core.api.migration.Context;
 import org.junit.jupiter.api.Test;
@@ -23,7 +27,9 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -51,6 +57,9 @@ class SmokeIntegrationTest {
 
     @Autowired
     MarketService marketService;
+
+    @Autowired
+    GameMiningProfileService miningService;
 
     @Autowired
     JdbcTemplate jdbc;
@@ -128,6 +137,38 @@ class SmokeIntegrationTest {
     void marketStatsRequiresLogin() {
         var res = rest.getForEntity("/api/market/stats", String.class);
         assertThat(res.getStatusCode()).isIn(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void miningProfileRequiresTokenOrLogin() {
+        var read = rest.getForEntity("/api/market/map/mining", String.class);
+        assertThat(read.getStatusCode()).isIn(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN);
+        var body = Map.of("capturedAt", "2026-12-01T00:00:00Z",
+                "skills", List.of(), "bots", List.of());
+        var write = rest.postForEntity("/api/market/map/mining", body, String.class);
+        assertThat(write.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    /** V49: real PostgreSQL'da saqlanib o'qiladi, eskirog'i yangisini bosmaydi. */
+    @Test
+    void miningProfileKeepsNewest() {
+        Long id = jdbc.queryForObject("INSERT INTO users (username, password_hash, referral_code) "
+                + "VALUES ('miner', 'x', 'MINER001') RETURNING id", Long.class);
+        User user = User.builder().id(id).username("miner").build();
+        assertThat(miningService.get(user)).isEqualTo(new MiningProfileDto(null, List.of(), List.of()));
+
+        Instant at = Instant.parse("2026-12-01T10:00:00Z");
+        var bot = new MiningProfileDto.Bot(UUID.randomUUID(), 4.0, 1.1, "Impactor", "BodyCargo",
+                List.of(new MiningProfileDto.ItemMult("Quartz", 1.5)));
+        var skill = new MiningProfileDto.Skill("Mining", 135, 2.0484);
+        assertThat(miningService.ingest(user, new MiningProfileRequest(at, List.of(skill), List.of(bot))).saved())
+                .isEqualTo(1);
+        assertThat(miningService.ingest(user, new MiningProfileRequest(at.minusSeconds(60), List.of(), List.of()))
+                .skipped()).isEqualTo(1);
+        assertThat(miningService.get(user)).isEqualTo(new MiningProfileDto(at, List.of(skill), List.of(bot)));
+
+        jdbc.update("DELETE FROM users WHERE id = ?", id);
+        assertThat(miningService.get(user).capturedAt()).isNull();
     }
 
     /** Statistika SQL'i real PostgreSQL'da: davrdan oldingi holat, bo'sh snapshot, oxirgi kuzatuv. */

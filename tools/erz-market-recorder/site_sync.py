@@ -383,6 +383,42 @@ def sync_base_names(db, cfg: dict, names: dict, log=print) -> int:
     return updated
 
 
+# --- qazish ko'paytmalari (mining_stats) ------------------------------------
+
+MINING_META = 'mining_stats'
+MINING_SENT_META = 'mining_stats_sent'
+MINING_PATH = '/api/market/map/mining'
+_MINING_RETRY = 600.0
+
+
+def build_mining_payload(state: dict) -> dict:
+    """`MiningStats.state` -> /api/market/map/mining so'rovi."""
+    return {
+        'capturedAt': _iso_utc(state['captured']),
+        'skills': [{'code': code, 'level': s['level'], 'mult': s['mult']} for code, s in state['skills'].items()],
+        'bots': [{
+            'id': bot_id, 'drill': b['drill'], 'body': b['body'],
+            'drillCode': b.get('drillCode'), 'bodyCode': b.get('bodyCode'),
+            'items': [{'code': code, 'mult': m} for code, m in sorted(b['items'].items())],
+        } for bot_id, b in state['bots'].items()],
+    }
+
+
+def sync_mining(db, cfg: dict, log=print) -> bool:
+    """Qazish ko'paytmalari o'zgargan bo'lsa yuboradi. Qaytaradi: yuborildimi."""
+    raw = market_db.get_meta(db, MINING_META)
+    if not raw or raw == market_db.get_meta(db, MINING_SENT_META):
+        return False
+    try:
+        push(cfg, build_mining_payload(json.loads(raw)), MINING_PATH)
+        sent = True
+    except Rejected as e:
+        log(f'    qazish ko\'paytmalari saytda rad etildi: {e}')   # qayta yuborish foydasiz
+        sent = False
+    market_db.set_meta(db, MINING_SENT_META, raw)
+    return sent
+
+
 class Pusher(threading.Thread):
     """`run` paytida fonda ishlaydi: yangi snapshot saqlanganda (yoki vaqti-vaqti bilan) yuboradi."""
 
@@ -394,6 +430,7 @@ class Pusher(threading.Thread):
         self.base_names = base_names
         self.wake = threading.Event()
         self.stopped = False
+        self.mining_after = 0.0
 
     def notify(self):
         self.wake.set()
@@ -423,6 +460,13 @@ class Pusher(threading.Thread):
                     print(f"    botlar yo'li saytga yuborildi: {points} nuqta")
                 # Oxirida: tasdiq har ~30 s da keladi, qolganlarini to'sib qo'ymasin
                 sync_seen(db, self.cfg)
+                if time.time() >= self.mining_after:
+                    try:
+                        if sync_mining(db, self.cfg):
+                            print('    qazish ko\'paytmalari saytga yuborildi')
+                    except (AuthError, RetryLater):
+                        # Saytning eski versiyasida bu manzil yo'q (401/404) — narxlar yuborilishini to'xtatmasin
+                        self.mining_after = time.time() + _MINING_RETRY
                 delay = 30.0
             except AuthError as e:
                 print(f'    [sayt] token qabul qilinmadi ({e}). Yuborish to\'xtatildi — '

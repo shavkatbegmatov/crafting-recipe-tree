@@ -8,10 +8,13 @@ import com.crafttree.dto.MapChunksIngestRequest;
 import com.crafttree.dto.MapHistoryDto;
 import com.crafttree.dto.MapIngestResultDto;
 import com.crafttree.dto.MapOverviewDto;
+import com.crafttree.dto.MiningProfileDto;
+import com.crafttree.dto.MiningProfileRequest;
 import com.crafttree.entity.User;
 import com.crafttree.service.GameBotLiveService;
 import com.crafttree.service.GameBotTrackService;
 import com.crafttree.service.GameMapService;
+import com.crafttree.service.GameMiningProfileService;
 import com.crafttree.service.MarketTokenService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -36,6 +39,7 @@ public class GameMapController {
     private final GameMapService mapService;
     private final GameBotTrackService botService;
     private final GameBotLiveService liveService;
+    private final GameMiningProfileService miningService;
     private final MarketTokenService tokenService;
 
     @PostMapping("/chunks")
@@ -93,5 +97,20 @@ public class GameMapController {
     @Operation(summary = "Mening botlarim: oxirgi joyi va so'nggi `hours` soatdagi yo'li (1..720)")
     public MapBotsDto bots(@AuthenticationPrincipal User user, @RequestParam(defaultValue = "24") int hours) {
         return botService.list(user, hours);
+    }
+
+    @PostMapping("/mining")
+    @Operation(summary = "Recorder'dan qazish ko'paytmalarini qabul qilish: ko'nikmalar va bot modullari (X-Market-Token)")
+    public MapIngestResultDto ingestMining(
+            @RequestHeader(value = MarketController.TOKEN_HEADER, required = false) String token,
+            @Valid @RequestBody MiningProfileRequest request) {
+        User uploader = tokenService.authenticate(token);
+        return miningService.ingest(uploader, request);
+    }
+
+    @GetMapping("/mining")
+    @Operation(summary = "Mening qazish ko'paytmalarim: ko'nikmalar va botlarim modullari ta'siri")
+    public MiningProfileDto mining(@AuthenticationPrincipal User user) {
+        return miningService.get(user);
     }
 }

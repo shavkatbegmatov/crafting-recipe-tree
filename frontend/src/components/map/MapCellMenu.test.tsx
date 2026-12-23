@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import i18n from '../../i18n'
-import MapCellMenu, { type CellMenuInfo } from './MapCellMenu'
+import MapCellMenu, { type CellMenuInfo, type CellMenuMining } from './MapCellMenu'
 
 // React act() muhiti (testing-library'siz render)
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -15,18 +15,33 @@ const QUARTZ: CellMenuInfo = {
   shape: '2×2',
   drops: [{ code: 'Alumite', kg: 0.05, pct: 20 }, { code: 'Quartz', kg: 0.08, pct: 25 }],
 }
-const NAMES: Record<string, string> = { Alumite: 'Алюмит', Quartz: 'Кварц' }
+const NAMES: Record<string, string> = { Alumite: 'Алюмит', Quartz: 'Кварц', BodyCargo: 'Добывающий корпус' }
 
 let root: Root
 let host: HTMLDivElement
 const onToggleMark = vi.fn()
 const onClose = vi.fn()
+const onBot = vi.fn()
 
-function render(info: CellMenuInfo, marked = false) {
+const module = (id: string, drill: number) => (
+  { id, drill, body: 1.1, drillCode: drill > 1 ? 'Impactor' : null, bodyCode: 'BodyCargo', items: [] }
+)
+const MINING: CellMenuMining = {
+  skills: [{ code: 'Mining', level: 135, mult: 2.0484 }, { code: 'Granulation', level: 46, mult: 3.0881 }],
+  region: 1,
+  bots: [
+    { id: 'a', label: 'BOT 1', mining: module('a', 4) },
+    { id: 'b', label: 'BOT 2', mining: module('b', 1) },
+  ],
+  botId: 'a',
+  onBot,
+}
+
+function render(info: CellMenuInfo, marked = false, mining: CellMenuMining | null = null) {
   act(() => root.render(
     <MapCellMenu
       cell={[4801, 20888]} info={info} anchor={{ left: 100, right: 140, top: 80 }} size={{ w: 800, h: 600 }}
-      marked={marked} onToggleMark={onToggleMark} onClose={onClose}
+      mining={mining} marked={marked} onToggleMark={onToggleMark} onClose={onClose}
       itemLabel={(code) => ({ name: NAMES[code] ?? code, imageUrl: null })} locale="ru-RU"
     />,
   ))
@@ -43,6 +58,7 @@ beforeEach(async () => {
   root = createRoot(host)
   onToggleMark.mockClear()
   onClose.mockClear()
+  onBot.mockClear()
 })
 
 afterEach(() => {
@@ -58,6 +74,28 @@ describe('MapCellMenu', () => {
       'Добыча (2×2):', 'Алюмит0,05 кг · вер. 20%', 'Кварц0,08 кг · вер. 25%', 'Базовый дроп', 'Поставить метку',
     ]) expect(text).toContain(part)
     expect(text).not.toContain('Некопаемое')
+  })
+
+  it("to'liq hisob o'yindagidek: bur, korpus, ko'nikmalar va jami", () => {
+    const text = render(QUARTZ, false, MINING)
+    expect(text).toContain('Алюмитбазовый дроп0,05 кг · вер. 20%эффект отбойникавер. ×4добывающий корпус×1,1'
+      + 'добыча×2,05грануляция×3,09ИТОГО0,35 кг · вер. 80%')
+    expect(text).toContain('ИТОГО0,56 кг · вер. 100%')
+    expect(text).not.toContain('Базовый дроп')
+  })
+
+  it("bot almashtiriladi: bursiz botda ehtimol bazaviy qoladi", () => {
+    render(QUARTZ, false, MINING)
+    const select = host.querySelector('select')!
+    expect([...select.options].map((o) => o.text)).toEqual(['BOT 1', 'BOT 2'])
+    act(() => {
+      select.value = 'b'
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(onBot).toHaveBeenCalledWith('b')
+    const text = render(QUARTZ, false, { ...MINING, botId: 'b' })
+    expect(text).not.toContain('отбойник')
+    expect(text).toContain('ИТОГО0,56 кг · вер. 25%')
   })
 
   it("qaziladigan, lekin rudasiz jins va qazilmaydigan hujayra", () => {

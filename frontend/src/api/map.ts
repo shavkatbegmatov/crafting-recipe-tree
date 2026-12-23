@@ -144,6 +144,28 @@ export async function fetchMapBots(hours: number): Promise<MapBots> {
   return data
 }
 
+/** Bot moduli ta'siri: `drill` — ehtimol, `body` va `items` (ekstraktorlar) — miqdor ko'paytmasi. */
+export interface MiningBot {
+  id: string
+  drill: number
+  body: number
+  drillCode: string | null
+  bodyCode: string | null
+  items: { code: string; mult: number }[]
+}
+
+/** Mening qazish ko'paytmalarim (recorder o'yindan o'qiydi); hali kelmagan bo'lsa `capturedAt` — `null`. */
+export interface MiningProfile {
+  capturedAt: string | null
+  skills: { code: string; level: number; mult: number }[]
+  bots: MiningBot[]
+}
+
+export async function fetchMiningProfile(): Promise<MiningProfile> {
+  const { data } = await client.get('/market/map/mining')
+  return data
+}
+
 /** MAP_DEPOSIT_ALERT bildirishnomasi parametrlari. */
 export interface MapDepositAlertParams {
   trigger: 'bot' | 'chunk'

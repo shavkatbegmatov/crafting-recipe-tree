@@ -2,7 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Check, X } from 'lucide-react'
 import ItemImageIcon from '../ui/ItemImageIcon'
+import type { MiningBot, MiningProfile } from '../../api/map'
 import type { BlockDrop } from '../../utils/mapDepositInfo'
+import { dropBreakdown, type DropStage } from '../../utils/miningBreakdown'
 
 /** Xaritadagi o'ng tugma oynasida ko'rsatiladigan hujayra (yoki blok) ma'lumoti. */
 export interface CellMenuInfo {
@@ -18,9 +20,20 @@ export interface CellMenuInfo {
   drops: BlockDrop[]
 }
 
+/** To'liq hisob uchun: ko'nikmalar, sputnik bonusi va hisobga olinadigan bot. */
+export interface CellMenuMining {
+  skills: MiningProfile['skills']
+  region: number
+  bots: { id: string; label: string; mining: MiningBot }[]
+  botId: string | null
+  onBot: (id: string) => void
+}
+
 interface Props {
   cell: [number, number]
   info: CellMenuInfo
+  /** `null` — ko'paytmalar hali kelmagan: faqat bazaviy drop. */
+  mining?: CellMenuMining | null
   /** Tanlangan blokning ekrandagi to'rtburchagi — oyna uning yonida turadi. */
   anchor: { left: number; top: number; right: number }
   size: { w: number; h: number }
@@ -36,11 +49,11 @@ const EDGE = 8
 
 /**
  * Xaritada o'ng tugma bosilganda chiqadigan oyna — ko'rinishi va tarkibi o'yinnikidek: blok nomi,
- * joyi, o'tsa/qazsa bo'lishi, bazaviy drop va belgi qo'yish (L). Tashqariga bosilsa yoki Escape
- * bosilsa yopiladi.
+ * joyi, o'tsa/qazsa bo'lishi, dropning to'liq hisobi va belgi qo'yish (L). Tashqariga bosilsa yoki
+ * Escape bosilsa yopiladi.
  */
 export default function MapCellMenu({
-  cell, info, anchor, size, marked, onToggleMark, onClose, itemLabel, locale,
+  cell, info, mining = null, anchor, size, marked, onToggleMark, onClose, itemLabel, locale,
 }: Props) {
   const { t } = useTranslation()
   const ref = useRef<HTMLDivElement>(null)
@@ -84,6 +97,15 @@ export default function MapCellMenu({
 
   const num = (v: number, min: number, max: number) =>
     v.toLocaleString(locale, { minimumFractionDigits: min, maximumFractionDigits: max })
+  const amount = (kg: number, pct: number) => t('map.menu.dropLine', { kg: num(kg, 2, 2), pct: num(pct, 0, 1) })
+
+  const bot = mining?.bots.find((b) => b.id === mining.botId) ?? null
+  const stageLabel = (s: DropStage): string => {
+    if (s.kind === 'skill') return t(`map.menu.skill.${s.code}`)
+    if (s.kind === 'drill') return t(`map.menu.drill.${s.code ?? 'Drill'}`)
+    if (s.kind === 'body') return s.code ? itemLabel(s.code).name.toLocaleLowerCase(locale) : t('map.menu.body')
+    return t(`map.menu.${s.kind}`)
+  }
 
   return (
     <div
@@ -120,18 +142,45 @@ export default function MapCellMenu({
             {info.drops.length === 0 && <div className="mt-1 text-[#7a5a20]">{t('map.menu.noDrop')}</div>}
             {info.drops.map((d) => {
               const label = itemLabel(d.code)
+              const sum = mining && dropBreakdown(d, mining.skills, bot?.mining ?? null, mining.region)
               return (
-                <div key={d.code} className="mt-1.5 flex items-start gap-1.5">
-                  <ItemImageIcon imageUrl={label.imageUrl ?? null} alt="" size={16} />
-                  <span className="min-w-0 flex-1 break-words">{label.name}</span>
-                  <span className="shrink-0 font-semibold tabular-nums">
-                    {t('map.menu.dropLine', { kg: num(d.kg, 2, 2), pct: num(d.pct, 0, 1) })}
-                  </span>
+                <div key={d.code} className="mt-1.5">
+                  <div className="flex items-start gap-1.5">
+                    <ItemImageIcon imageUrl={label.imageUrl ?? null} alt="" size={16} />
+                    <span className="min-w-0 flex-1 break-words">{label.name}</span>
+                    {!sum && <span className="shrink-0 font-semibold tabular-nums">{amount(d.kg, d.pct)}</span>}
+                  </div>
+                  {sum && (
+                    <dl className="mt-0.5 pl-[22px] text-[11px] leading-[1.35] tabular-nums">
+                      <Row label={t('map.menu.base')} value={amount(d.kg, d.pct)} />
+                      {sum.stages.map((s) => (
+                        <Row
+                          key={s.kind + s.code}
+                          label={stageLabel(s)}
+                          value={t(s.kind === 'drill' ? 'map.menu.multPct' : 'map.menu.mult', { n: num(s.mult, 0, 2) })}
+                        />
+                      ))}
+                      <Row total label={t('map.menu.total')} value={amount(sum.kg, sum.pct)} />
+                    </dl>
+                  )}
                 </div>
               )
             })}
-            {info.drops.length > 0 && (
+            {info.drops.length > 0 && !mining && (
               <div className="mt-1.5 italic text-[11px] text-[#7a5a20]">{t('map.menu.baseDrop')}</div>
+            )}
+            {info.drops.length > 0 && mining && mining.bots.length > 0 && (
+              <label className="mt-2 flex items-center gap-1.5 text-[11px] text-[#7a5a20]">
+                <span className="shrink-0">{t('map.menu.forBot')}</span>
+                <select
+                  value={mining.botId ?? ''}
+                  onChange={(e) => mining.onBot(e.target.value)}
+                  className="min-w-0 flex-1 truncate rounded-sm border border-[#a4722a] bg-[#fff1c9] px-1 py-0.5
+                    text-[#4a3210] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#64471b]"
+                >
+                  {mining.bots.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
+                </select>
+              </label>
             )}
           </div>
         )}
@@ -146,6 +195,15 @@ export default function MapCellMenu({
           font-sans font-bold">L</kbd>
         {t(marked ? 'map.menu.unmark' : 'map.menu.mark')}
       </button>
+    </div>
+  )
+}
+
+function Row({ label, value, total = false }: { label: string; value: string; total?: boolean }) {
+  return (
+    <div className={`flex items-baseline justify-between gap-2 ${total ? 'font-semibold text-xs' : 'italic text-[#7a5a20]'}`}>
+      <dt className="min-w-0 break-words">{label}</dt>
+      <dd className="shrink-0">{value}</dd>
     </div>
   )
 }
