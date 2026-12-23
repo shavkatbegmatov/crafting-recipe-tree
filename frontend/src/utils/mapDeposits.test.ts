@@ -28,10 +28,10 @@ describe('compassDirection', () => {
 })
 
 describe('findDeposits', () => {
-  const DENSE_ORE = 23
-  const SULFIDE = 20
-  const CRYO_ICE = 28
-  const REGOLITH = 16
+  const DENSE_ORE = 24
+  const SULFIDE = 21
+  const CRYO_ICE = 29
+  const REGOLITH = 17
 
   it('qo\'shni chunklarni klasterlaydi, yaqin chunkni tanlaydi va detal chegarasini qisqartiradi', () => {
     // 2x1 klaster (5,5) va (6,5) hamda uzoqdagi yakka kon (20,5)

@@ -1,16 +1,17 @@
 /**
- * O'yin xaritasi hujayralari: kodlar = o'yindagi `Cell` enum tartibi (global-metadata.dat).
+ * O'yin xaritasi hujayralari: kodlar = o'yindagi `Cell` enum qiymatlari (global-metadata.dat; o'yin
+ * qoidalaridagi `cellToMainOre` ham shuni tasdiqlaydi: 22 → MeteoricIron, 25 → Alumite, 27 → Water).
  * Bu yerda — ranglar, nomlar (i18n kaliti `map.cell.<key>`), base64 dekodlash va chunk'ni
  * piksellarga chizish.
  */
 
 export const CHUNK = 32
 export const CELLS = CHUNK * CHUNK
-/** `visible` qatlamida: hali ochilmagan hujayra. */
-export const UNEXPLORED = 1
-/** `visible` qatlamida: bo'sh fazo. */
-export const HIDDEN_EMPTY = 7
-/** `terrain` qatlamida fazo (BackBurning). */
+/** `visible` qatlamida: bo'sh hujayra (tunnel, g'or) — o'yinda `terrain` jinsining qorong'i tubi ko'rinadi. */
+export const EMPTY = 1
+/** `visible` qatlamida: qorong'ilik (hali ko'rilmagan joy). */
+export const DARKNESS = 7
+/** `terrain` qatlamida jinssiz fon (Back). */
 export const SPACE = 11
 /** Overview'dagi `rocks` maskasi: bit = kod - MASK_FIRST. */
 export const MASK_FIRST = 14
@@ -18,7 +19,7 @@ export const MASK_FIRST = 14
 export type Rgb = readonly [number, number, number]
 
 export const BACKGROUND: Rgb = [11, 11, 16]
-export const SPACE_COLOR: Rgb = [35, 18, 10]
+export const SPACE_COLOR: Rgb = [38, 35, 32]
 const FOG: Rgb = [20, 20, 27]
 
 /** Legenda yozuvi: bir yoki bir nechta kod (masalan qurilmalar) bitta nom va rang ostida. */
@@ -28,37 +29,52 @@ export interface CellGroup {
   color: Rgb
 }
 
-/** Legendadagi tartib: avval jinslar (o'yindagi tartibda), keyin qolganlari. */
+/**
+ * Legendadagi tartib: avval jinslar (o'yindagi tartibda), keyin qolganlari.
+ * <p>
+ * Ranglar o'yindagidek. "o'lchangan" — o'yin skrinshotida shu hujayralarning (teksturaning
+ * yorug' qismi) rangi; qolganlari — o'yinning o'z `cellColors` rangi, yaqin ko'rinish yorug'ligiga (~0,6) tushirilgan.
+ */
 export const CELL_GROUPS: CellGroup[] = [
-  { key: 'regolith', codes: [16], color: [205, 200, 95] },
-  { key: 'chondrite', codes: [17], color: [150, 110, 80] },
-  { key: 'breccia', codes: [18], color: [165, 115, 205] },
-  { key: 'sinterCrust', codes: [19], color: [225, 85, 85] },
-  { key: 'sulfideRock', codes: [20], color: [235, 195, 35] },
-  { key: 'metallicRock', codes: [21], color: [165, 175, 195] },
-  { key: 'phosphateRock', codes: [22], color: [85, 200, 115] },
-  { key: 'denseOre', codes: [23], color: [245, 135, 35] },
-  { key: 'silicateRock', codes: [24], color: [240, 240, 240] },
-  { key: 'consolidatedRock', codes: [25], color: [115, 115, 135] },
-  { key: 'waterIce', codes: [26], color: [75, 150, 240] },
-  { key: 'carbonaceousRock', codes: [27], color: [85, 70, 70] },
-  { key: 'cryoIce', codes: [28], color: [120, 235, 235] },
-  { key: 'pressurizedIce', codes: [29], color: [50, 80, 200] },
-  { key: 'reactiveSulfide', codes: [30], color: [190, 240, 60] },
-  { key: 'tectonicMass', codes: [14], color: [120, 85, 60] },
-  { key: 'metallicCrust', codes: [15], color: [110, 125, 145] },
-  { key: 'protofluid', codes: [44], color: [40, 200, 170] },
-  { key: 'structure', codes: [31, 32, 33, 34, 35, 36, 37, 38, 39, 40], color: [255, 0, 255] },
+  { key: 'regolith', codes: [17], color: [72, 67, 59] },
+  { key: 'chondrite', codes: [18], color: [72, 72, 44] },
+  { key: 'breccia', codes: [19], color: [94, 80, 52] },
+  { key: 'sinterCrust', codes: [20], color: [107, 73, 57] }, // o'lchangan
+  { key: 'sulfideRock', codes: [21], color: [99, 87, 51] }, // o'lchangan
+  { key: 'metallicRock', codes: [22], color: [80, 83, 81] }, // o'lchangan
+  { key: 'phosphateRock', codes: [23], color: [60, 96, 118] },
+  { key: 'denseOre', codes: [24], color: [75, 63, 52] }, // o'lchangan
+  { key: 'silicateRock', codes: [25], color: [107, 101, 87] }, // o'lchangan
+  { key: 'consolidatedRock', codes: [26], color: [118, 72, 22] },
+  { key: 'waterIce', codes: [27], color: [108, 137, 150] }, // o'lchangan
+  { key: 'carbonaceousRock', codes: [28], color: [42, 43, 46] },
+  { key: 'cryoIce', codes: [29], color: [86, 52, 86] },
+  { key: 'pressurizedIce', codes: [30], color: [54, 121, 116] }, // o'lchangan
+  { key: 'reactiveSulfide', codes: [31], color: [71, 71, 25] }, // o'lchangan
+  { key: 'tectonicMass', codes: [15], color: [84, 78, 66] },
+  { key: 'metallicCrust', codes: [16], color: [51, 51, 55] }, // o'lchangan
+  { key: 'protofluid', codes: [45], color: [60, 200, 75] },
+  { key: 'structure', codes: [32, 33, 34, 35, 36, 37, 38, 39, 40, 41], color: [160, 155, 150] },
 ]
 
 /** Legendada yo'q, lekin hover'da nomi kerak bo'ladigan kodlar. */
 const OTHER: CellGroup[] = [
-  { key: 'road', codes: [12], color: [150, 150, 150] },
-  { key: 'fedRoad', codes: [13], color: [190, 190, 200] },
-  { key: 'space', codes: [7, 10, 11, 43], color: SPACE_COLOR },
-  { key: 'hole', codes: [8, 9, 41, 42], color: [6, 6, 8] },
-  { key: 'service', codes: [2, 3, 4, 5], color: [90, 90, 90] },
+  { key: 'road', codes: [13], color: [57, 57, 56] },
+  { key: 'fedRoad', codes: [14], color: [57, 57, 56] },
+  { key: 'space', codes: [7, 11, 12, 44], color: SPACE_COLOR },
+  { key: 'hole', codes: [9, 10, 42, 43], color: [6, 6, 8] },
+  { key: 'service', codes: [2, 3, 4, 5, 6, 8], color: [90, 90, 90] },
 ]
+
+/** Bo'sh hujayra tubi: `terrain` kodi bo'yicha, o'yin skrinshotida o'lchangan. */
+const FLOOR = new Map<number, Rgb>([
+  [9, [6, 6, 8]], [10, [6, 6, 8]], [42, [6, 6, 8]], [43, [6, 6, 8]],
+  [11, [54, 55, 54]], [12, [54, 55, 54]], [44, [54, 55, 54]],
+  [13, [57, 57, 56]], [14, [57, 57, 56]],
+  [16, [27, 26, 24]], [20, [38, 33, 28]], [21, [35, 33, 30]], [22, [24, 24, 23]], [24, [25, 22, 18]],
+  [25, [35, 35, 35]], [27, [56, 57, 56]], [30, [48, 49, 50]], [31, [31, 30, 26]],
+])
+const FLOOR_DEFAULT: Rgb = [34, 33, 31]
 
 const BY_CODE = new Map<number, CellGroup>()
 for (const g of [...CELL_GROUPS, ...OTHER]) for (const c of g.codes) BY_CODE.set(c, g)
@@ -73,18 +89,35 @@ export function cellColor(code: number): Rgb | null {
   return BY_CODE.get(code)?.color ?? null
 }
 
+/** Bo'sh hujayra tubining rangi (`terrain` — orqa qatlamdagi jins). */
+export function floorColor(terrain: number): Rgb {
+  return FLOOR.get(terrain) ?? FLOOR_DEFAULT
+}
+
+/** `vividColor` da eng yorqin kanal qiymati. */
+const VIVID = 225
+
+/**
+ * Hujayra rangi kanvasdagi belgi va ajratish uchun: o'sha tus, lekin yorqin — o'yin ranglari
+ * qorong'i fonda ko'zga tashlanmaydi.
+ */
+export function vividColor(c: Rgb): Rgb {
+  const k = VIVID / Math.max(c[0], c[1], c[2], 1)
+  return [Math.round(c[0] * k), Math.round(c[1] * k), Math.round(c[2] * k)]
+}
+
 export function isSpace(code: number): boolean {
-  return code === SPACE || code === HIDDEN_EMPTY || code === 10 || code === 43
+  return code === SPACE || code === DARKNESS || code === 12 || code === 44
 }
 
-/** O'yinchi bu hujayrani ko'rganmi (`visible` qatlami bo'yicha). */
-export function isExplored(visible: number): boolean {
-  return visible !== UNEXPLORED && visible !== HIDDEN_EMPTY
+/** Hujayrada hozir jins (yoki qurilma) turibdimi: bo'sh ham, qorong'i ham emas. */
+export function isSolid(visible: number): boolean {
+  return visible !== EMPTY && visible !== DARKNESS
 }
 
-/** Eng aniq ma'lum qiymat: ochilgan bo'lsa o'yinchi ko'rgani, aks holda geologiya (backend bilan bir xil). */
+/** Old qatlam (`visible`) ma'lum bo'lsa — o'sha, bo'sh yoki qorong'i joyda — orqa qatlam (backend bilan bir xil). */
 export function knownCell(terrain: number, visible: number): number {
-  return isExplored(visible) ? visible : terrain
+  return isSolid(visible) ? visible : terrain
 }
 
 /** Kodlar ro'yxatidan overview `rocks` maskasi. */
@@ -115,21 +148,28 @@ export interface PaintOptions {
   /** Ajratib ko'rsatilgan kodlar; bo'sh bo'lsa — hammasi odatdagidek. */
   highlight: ReadonlySet<number>
   /**
-   * Relyef: hujayralarga yengil tekstura, ochiq joy (tunnel, fazo) chegarasida jinsning yuqori/chap
-   * qirrasi yorug', pastki/o'ng qirrasi soyada — o'yindagidek hajm seziladi. Ranglar (legenda) o'sha.
+   * Relyef o'yindagidek: hujayralarga yengil tekstura, tunnelga qaragan jins qirrasi yorug' (tunnel
+   * tubiga uning soyasi tushadi), qorong'ilikka qaragani biroz to'q. Ranglar (legenda) o'sha.
    */
   relief?: boolean
 }
 
-/** Ochiq joy: fazo va teshiklar — relyefda jins qirrasi shu bilan chegaralanadi. */
-function isOpen(code: number): boolean {
-  return isSpace(code) || code === 8 || code === 9 || code === 41 || code === 42
+/** Relyef uchun hujayra turi: jins, bo'sh joy (tunnel, teshik) yoki qorong'ilik. */
+const SOLID = 0
+const HOLLOW = 1
+const DARK = 2
+function reliefKind(visible: number): number {
+  if (isSpace(visible)) return DARK
+  return visible === EMPTY || cellKey(visible) === 'hole' ? HOLLOW : SOLID
 }
 
-const LIT = 1.22
-const SHADE = 0.68
+/** Tunnelga yuqori/chap va pastki/o'ng qirrasi bilan qaragan jins (skrinshotda ×1,2…1,7). */
+const RIM_TOP = 1.4
+const RIM_BOTTOM = 1.28
+/** Qorong'ilikka qaragan jins. */
+const RIM_DARK = 0.88
 const CAST = 0.72
-const GRAIN = 0.1
+const GRAIN = 0.16
 
 /** Hujayra uchun barqaror shovqin 0..1 (koordinatadan; har chizishda bir xil). */
 function grain(x: number, y: number): number {
@@ -150,19 +190,22 @@ function muted(c: Rgb): [number, number, number] {
 
 /**
  * Bitta hujayraning chizish rangi (RGBA uchun RGB + ko'rinadimi).
- * Geologiya rejimida ochilmagan hujayralar biroz xira, "ochilgan joylar" rejimida — tuman.
+ * Geologiya rejimida o'yindagidek: jins o'z rangida, bo'sh hujayra — tunnel tubi; "ochilgan joylar"
+ * rejimida bo'sh hujayra — tuman. Ajratilgan jinslar yorqin, qolgani (qazib bo'linganlari ham) kulrang.
  */
 export function paintColor(terrain: number, visible: number, opts: PaintOptions): Rgb | null {
-  const explored = isExplored(visible)
-  const code = explored ? visible : terrain
-  if (isSpace(code)) return opts.highlight.size ? BACKGROUND : SPACE_COLOR
-  const base = cellColor(code)
-  if (!base) return null
+  const code = knownCell(terrain, visible)
   if (opts.highlight.size) {
-    return opts.highlight.has(code) ? base : muted(base)
+    if (isSpace(code)) return BACKGROUND
+    const base = cellColor(code)
+    if (!base) return null
+    if (visible === EMPTY) return muted(floorColor(terrain))
+    return opts.highlight.has(code) ? vividColor(base) : muted(base)
   }
-  if (explored) return base
-  return opts.mode === 'explored' ? FOG : mix(base, BACKGROUND, 0.35)
+  if (visible === EMPTY && cellColor(terrain)) {
+    return opts.mode === 'explored' && !isSpace(terrain) ? FOG : floorColor(terrain)
+  }
+  return isSpace(code) ? SPACE_COLOR : cellColor(code)
 }
 
 /**
@@ -173,10 +216,10 @@ export function paintChunk(
   out: Uint8ClampedArray, stride: number, ox: number, oy: number,
   terrain: Uint8Array, visible: Uint8Array, opts: PaintOptions,
 ): void {
-  let open: Uint8Array | null = null
+  let kind: Uint8Array | null = null
   if (opts.relief) {
-    open = new Uint8Array(CELLS)
-    for (let i = 0; i < CELLS; i++) open[i] = isOpen(knownCell(terrain[i], visible[i])) ? 1 : 0
+    kind = new Uint8Array(CELLS)
+    for (let i = 0; i < CELLS; i++) kind[i] = reliefKind(visible[i])
   }
   for (let i = 0; i < CELLS; i++) {
     const c = paintColor(terrain[i], visible[i], opts)
@@ -184,17 +227,18 @@ export function paintChunk(
     const cx = i & 31
     const cy = i >> 5
     let k = 1
-    if (open) {
+    if (kind) {
       k = 1 - GRAIN / 2 + grain(ox + cx, oy + cy) * GRAIN
       // chunk chetidagi qo'shnisi noma'lum — u tomonda qirra chizilmaydi
-      const up = cy > 0 ? open[i - CHUNK] : open[i]
-      const left = cx > 0 ? open[i - 1] : open[i]
-      const down = cy < CHUNK - 1 ? open[i + CHUNK] : open[i]
-      const right = cx < CHUNK - 1 ? open[i + 1] : open[i]
-      if (!open[i]) {
-        if (up || left) k *= LIT
-        else if (down || right) k *= SHADE
-      } else if (!up || !left) {
+      const up = cy > 0 ? kind[i - CHUNK] : kind[i]
+      const left = cx > 0 ? kind[i - 1] : kind[i]
+      const down = cy < CHUNK - 1 ? kind[i + CHUNK] : kind[i]
+      const right = cx < CHUNK - 1 ? kind[i + 1] : kind[i]
+      if (kind[i] === SOLID) {
+        if (up === HOLLOW || left === HOLLOW) k *= RIM_TOP
+        else if (down === HOLLOW || right === HOLLOW) k *= RIM_BOTTOM
+        else if (up === DARK || left === DARK || down === DARK || right === DARK) k *= RIM_DARK
+      } else if (up === SOLID || left === SOLID) {
         k *= CAST // jins qirrasi tagida soya
       }
     }
@@ -206,7 +250,10 @@ export function paintChunk(
   }
 }
 
-/** Uzoqdan ko'rinishda bitta chunk rangi: asosiy jins, ochilganlik va ajratish hisobga olinadi. */
+/**
+ * Uzoqdan ko'rinishda bitta chunk rangi: asosiy jins, `explored` (jins turgan hujayralar ulushi, %) va
+ * ajratish hisobga olinadi. Bo'shagan qismi tunnel tubi rangida — yaqindagi o'rtacha rang bilan bir xil.
+ */
 export function overviewColor(
   dominant: number, explored: number, rocks: number, opts: PaintOptions, highlightMask: number,
 ): Rgb {
@@ -215,12 +262,12 @@ export function overviewColor(
     if (!hit) return isSpace(dominant) ? BACKGROUND : muted(cellColor(dominant) ?? FOG)
     // chunk'da ajratilgan jins bor — eng birinchisining rangida
     const code = MASK_FIRST + Math.log2(hit & -hit)
-    return cellColor(code) ?? FOG
+    return vividColor(cellColor(code) ?? FOG)
   }
   if (isSpace(dominant)) return SPACE_COLOR
   const base = cellColor(dominant) ?? FOG
   if (opts.mode === 'explored') return mix(base, FOG, 1 - Math.min(100, explored) / 100)
-  return mix(base, BACKGROUND, 0.35 * (1 - Math.min(100, explored) / 100))
+  return mix(base, floorColor(dominant), 1 - Math.min(100, explored) / 100)
 }
 
 export function rgbCss(c: Rgb): string {

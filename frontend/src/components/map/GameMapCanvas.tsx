@@ -6,7 +6,7 @@ import type { BotTelemetry, BotTrackPoint, MapOverview } from '../../api/map'
 import { useMapTiles } from '../../hooks/useMap'
 import type { MapChunkCells, MapTile, TileRequest } from '../../hooks/useMap'
 import {
-  BACKGROUND, CHUNK, cellKey, codesMask, isExplored, knownCell, overviewColor, paintChunk, rgbCss,
+  BACKGROUND, CHUNK, EMPTY, cellKey, codesMask, isSolid, isSpace, knownCell, overviewColor, paintChunk, rgbCss,
 } from '../../utils/mapCells'
 import type { MapMode } from '../../utils/mapCells'
 import { botMining, formatMiningDuration, formatMiningRate, miningElapsed } from '../../utils/botMining'
@@ -698,10 +698,15 @@ export default function GameMapCanvas({
         const i = ly * CHUNK + lx
         const code = knownCell(cells.terrain[i], cells.visible[i])
         const name = t(`map.cell.${cellKey(code)}`)
-        const dep = rockDepositInfo(code)
-        const f = detectPatchFormation(cells.terrain, cells.visible, lx, ly)
+        // bo'sh hujayrada qaziladigan narsa yo'q — kon va rudalar faqat jins turgan joyda
+        const solid = isSolid(cells.visible[i])
+        const dep = solid ? rockDepositInfo(code) : null
+        const f = solid ? detectPatchFormation(cells.terrain, cells.visible, lx, ly) : null
+        const state = t(cells.visible[i] === EMPTY ? 'map.empty' : 'map.unexplored')
         info = {
-          title: isExplored(cells.visible[i]) ? name : `${name} · ${t('map.unexplored')}`,
+          title: solid
+            ? name
+            : isSpace(code) ? state.charAt(0).toUpperCase() + state.slice(1) : `${name} · ${state}`,
           formation: f
             ? `${t(`map.formation.${f.kindKey}`)} (${f.shape.replace('x', '×')}) · ${oreName(f.oreCode)}`
             : null,

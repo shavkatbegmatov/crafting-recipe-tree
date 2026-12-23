@@ -1182,6 +1182,7 @@
     "zoomForDetail": "Hujayralarni ko'rish uchun yaqinlashtiring",
     "loading": "Yuklanmoqda…",
     "unexplored": "ochilmagan",
+    "empty": "bo'sh",
     "mainRock": "chunkda asosiy",
     "chunkInfo": "Chunk {{x}}, {{y}} · {{pct}}% ochilgan",
     "noChunk": "Bu joy hali xaritada yo'q",

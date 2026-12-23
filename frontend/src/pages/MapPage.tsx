@@ -23,7 +23,7 @@ import {
   OverviewCursor, PLAY_DURATION_MS, botAt, buildHistoryIndex, tileVersionAt,
 } from '../utils/mapHistory'
 import Spinner from '../components/ui/Spinner'
-import { CELL_GROUPS, CHUNK, SPACE_COLOR, codesMask, isSpace, rgbCss, type CellGroup } from '../utils/mapCells'
+import { CELL_GROUPS, CHUNK, SPACE_COLOR, codesMask, isSpace, rgbCss, vividColor, type CellGroup } from '../utils/mapCells'
 import type { MapMode } from '../utils/mapCells'
 import {
   BOT_PERIODS, DEFAULT_BOT_PERIOD, botCargoValue, botColor, botFocus, botIdleMinutes, botLabel,
@@ -278,7 +278,7 @@ export default function MapPage() {
         pos: deposit.target,
         from: originBot?.pos ?? null,
         label: `${rockName}${dist}`,
-        color: rgbCss(rockGroup.color),
+        color: rgbCss(vividColor(rockGroup.color)),
       },
     })
     flyTo(deposit.bounds)
@@ -784,7 +784,7 @@ export default function MapPage() {
                         }`}
                       >
                         <span
-                          className="w-3 h-3 rounded-sm shrink-0 ring-1 ring-black/40"
+                          className="w-3 h-3 rounded-sm shrink-0 ring-1 ring-white/25"
                           style={{ backgroundColor: rgbCss(g.color) }}
                         />
                         <span className="flex-1 truncate" title={t(`map.cell.${g.key}`)}>{t(`map.cell.${g.key}`)}</span>
@@ -838,7 +838,7 @@ export default function MapPage() {
                 </div>
               )}
               <div className="flex items-center gap-2 text-[11px] text-skin-dark pt-1 border-t border-dark-border">
-                <span className="w-3 h-3 rounded-sm shrink-0 ring-1 ring-black/40"
+                <span className="w-3 h-3 rounded-sm shrink-0 ring-1 ring-white/25"
                   style={{ backgroundColor: rgbCss(SPACE_COLOR) }} />
                 {t('map.cell.space')}
               </div>

@@ -213,7 +213,7 @@ export default function DepositFinderPanel({
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <label className="flex items-center gap-1.5 text-skin-muted">
               <span
-                className="w-3 h-3 rounded-sm shrink-0 ring-1 ring-black/40"
+                className="w-3 h-3 rounded-sm shrink-0 ring-1 ring-white/25"
                 style={{ backgroundColor: rgbCss(rockGroup.color) }}
                 aria-hidden="true"
               />

@@ -13,8 +13,8 @@ vi.mock('../../utils/toast', () => ({ toast: { success: vi.fn(), error: vi.fn(),
 let root: Root
 let host: HTMLDivElement
 
-const DENSE_ORE = 23
-const WATER_ICE = 26
+const DENSE_ORE = 24
+const WATER_ICE = 27
 
 const chunks: [number, number, number, number, number][] = [
   [5, 5, DENSE_ORE, 0, codesMask([DENSE_ORE])],
