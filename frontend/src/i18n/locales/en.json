@@ -911,6 +911,7 @@
       "MAP_DEPOSIT_CHUNK": "Rich deposit found: {{rock}} ({{place}}, {{coords}})",
       "MAP_PROTOFLUID_BOT": "Protofluid: new rock is forming here, {{bot}} is nearby ({{place}}, {{coords}})",
       "MAP_PROTOFLUID_CHUNK": "Protofluid: new rock is forming here ({{place}}, {{coords}})",
+      "MAP_PROTOFLUID_LIKELY": "{{text}}. Most likely to appear: {{rocks}}",
       "CONTRACT_DEADLINE": "Contract “{{title}}” deadline — {{timeLeft}} left ({{progress}}% done)",
       "RECORDER_ALERT_NO_TRAFFIC": "Recorder “{{recorder}}” hasn't seen the game for {{minutes}} min — prices, storages and bots aren't reaching the site. Restart the recorder",
       "RECORDER_ALERT_RESUMED": "Recorder “{{recorder}}” sees game traffic again"
@@ -1375,7 +1376,8 @@
       "mark": "Place mark",
       "unmark": "Remove mark",
       "value": "In money, per dig",
-      "valueHint": "On average per block dig, at the best buy price on the market"
+      "valueHint": "On average per block dig, at the best buy price on the market",
+      "protofluidForecast": "Most likely to appear here: {{rocks}}."
     },
     "formation": {
       "alumiteBlock": "Alumite Block",

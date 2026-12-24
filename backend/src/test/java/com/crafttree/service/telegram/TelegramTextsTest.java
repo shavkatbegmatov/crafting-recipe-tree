@@ -300,6 +300,14 @@ class TelegramTextsTest {
                 "en", "Protofluid: new rock is forming here</b>\nKorda, ");
         protofluid.forEach((lang, text) -> assertThat(TelegramTexts.mapDepositAlert(lang,
                 MAP_DEPOSIT_CHUNK_PARAMS.replace("denseOre", "protofluid"), null)).contains(text).doesNotContain("💎"));
+        // o'rnida kutilayotgan jinslar; notanish kalit tashlab ketiladi
+        String likely = MAP_DEPOSIT_CHUNK_PARAMS.replace("denseOre", "protofluid")
+                .replaceFirst("\\{", "{\"likely\":[\"carbonaceousRock\",\"xyz\",\"regolith\"],");
+        Map.of("ru", "\nСкорее всего появится: <b>Углистая порода, Реголит</b>",
+                "uz", "\nKatta ehtimol bilan paydo bo'ladi: <b>Uglerodli jins, Regolit</b>",
+                "uz-cyr", "\nКатта эҳтимол билан пайдо бўлади: <b>Углеродли жинс, Реголит</b>",
+                "en", "\nMost likely to appear: <b>Carbonaceous Rock, Regolith</b>")
+                .forEach((lang, text) -> assertThat(TelegramTexts.mapDepositAlert(lang, likely, null)).contains(text));
         assertThat(TelegramTexts.mapDepositAlert("ru", "not json", null)).isNull();
         assertThat(TelegramTexts.supports(NotificationType.MAP_DEPOSIT_ALERT)).isTrue();
     }

@@ -119,6 +119,14 @@ describe('MapCellMenu', () => {
     expect(empty).toContain('Убрать метку')
   })
 
+  it("protofluid: o'rnida nima chiqishi taxmini izoh ostida", () => {
+    const text = render({
+      isRock: false, title: 'Протофлюид', note: 'Позже здесь появляется новая порода.', forecast: 'Скорее всего: Реголит.',
+      flags: { walkable: true, diggable: false }, shape: null, drops: [],
+    })
+    expect(text).toContain('новая порода.Скорее всего: Реголит.')
+  })
+
   it('L — belgi, Escape va tashqariga bosish — yopadi; maydonda yozilganda L ishlamaydi', () => {
     render(QUARTZ)
     press({ code: 'KeyL', key: 'д' })

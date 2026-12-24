@@ -14,6 +14,8 @@ export interface CellMenuInfo {
   title: string
   /** Sarlavha ostidagi izoh: jins nomi yoki tushuntirish. */
   note: string | null
+  /** Protofluid: o'rnida nima paydo bo'lishi haqidagi taxmin. */
+  forecast?: string | null
   /** `null` — joy hali ko'rilmagan yoki hujayralar yuklanmagan. */
   flags: { walkable: boolean; diggable: boolean } | null
   /** Blok o'lchami, masalan «2×2»; yakka hujayrada `null`. */
@@ -134,7 +136,12 @@ export default function MapCellMenu({
           <div className="text-base leading-tight uppercase tracking-wide break-words">{info.title}</div>
           <div className="mt-0.5 italic text-[11px] text-[#7a5a20] tabular-nums">[{cell[0]}, {cell[1]}]</div>
         </div>
-        {info.note && <div className="py-2 leading-snug">{info.note}</div>}
+        {info.note && (
+          <div className="py-2 leading-snug space-y-1.5">
+            <p>{info.note}</p>
+            {info.forecast && <p className="font-semibold">{info.forecast}</p>}
+          </div>
+        )}
         {info.flags && (
           <ul className="py-2 space-y-0.5">
             <Flag on={info.flags.walkable} label={t(info.flags.walkable ? 'map.menu.walkable' : 'map.menu.notWalkable')} />

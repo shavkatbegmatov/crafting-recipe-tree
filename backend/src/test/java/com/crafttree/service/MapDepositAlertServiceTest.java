@@ -187,6 +187,36 @@ class MapDepositAlertServiceTest {
     }
 
     @Test
+    @DisplayName("protofluid xabarida o'rnida kutilayotgan jinslar bor, oddiy kon xabarida yo'q")
+    void protofluidForecast() throws Exception {
+        byte[] hidden = fill(GameMapService.DARKNESS);
+        byte[] pool = fill(11);
+        Arrays.fill(pool, 0, 200, (byte) 45);
+        Arrays.fill(pool, 200, 500, (byte) 28);
+        Arrays.fill(pool, 500, 600, (byte) 17);
+        Arrays.fill(pool, 600, 620, (byte) 24); // 5% — aytilmaydi
+        assertThat(MapDepositAlertService.likelyRocks(pool, hidden)).containsExactly("carbonaceousRock", "regolith");
+
+        // jinsi deyarli yo'q (эгидоскала qayta o'smaydi) — taxminsiz
+        byte[] bare = fill(15);
+        Arrays.fill(bare, 0, 200, (byte) 45);
+        Arrays.fill(bare, 200, 229, (byte) 28);
+        assertThat(MapDepositAlertService.likelyRocks(bare, hidden)).isEmpty();
+
+        byte[] dense = fill(24);
+        assertThat(service.onNewChunks(owner, List.of(
+                new MapDepositAlertService.ChunkSummary(81, 95, pool, hidden),
+                new MapDepositAlertService.ChunkSummary(10, 10, dense, hidden)), NOW)).isEqualTo(2);
+        ArgumentCaptor<String> params = ArgumentCaptor.forClass(String.class);
+        verify(notificationService, times(2)).notifyUser(eq(owner), eq(NotificationType.MAP_DEPOSIT_ALERT), isNull(),
+                anyString(), params.capture());
+        ObjectMapper json = new ObjectMapper();
+        assertThat(json.readTree(params.getAllValues().get(0)).has("likely")).isFalse();
+        assertThat(json.readTree(params.getAllValues().get(1)).get("likely"))
+                .extracting(k -> k.asText()).containsExactly("carbonaceousRock", "regolith");
+    }
+
+    @Test
     @DisplayName("jins kodlari o'yindagi Cell enum bilan bir xil")
     void rockCodes() {
         assertThat(MapDepositAlertService.rockKey(24)).isEqualTo("denseOre");

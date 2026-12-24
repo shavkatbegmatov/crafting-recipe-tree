@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static com.crafttree.dto.MapChunksIngestRequest.CELLS;
 import static com.crafttree.dto.MapChunksIngestRequest.CHUNK_SIZE;
@@ -47,6 +48,9 @@ public class MapDepositAlertService {
     static final int MAX_CHUNK_ALERTS_PER_INGEST = 3;
     /** Bundan ko'p qismi bo'sh (qazib olingan) chunk haqida xabar berilmaydi, %. */
     private static final int MAX_HOLLOW_PCT = 70;
+    /** Protofluid xabarida: shuncha ulushi (%) bor jinslar aytiladi, jinsi bundan kam (hujayra) chunk'da — taxminsiz. */
+    private static final int LIKELY_SHARE_PCT = 15;
+    private static final int LIKELY_MIN_CELLS = 30;
     private static final int MAX_COOLDOWN_ENTRIES = 5000;
     private static final int MAX_CHUNK_CACHE_ENTRIES = 2000;
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -64,6 +68,11 @@ public class MapDepositAlertService {
             new RockSpec(30, "pressurizedIce", 120, 4),
             new RockSpec(45, "protofluid", 8, 1)
     );
+    /** Protofluid o'rnida qayta o'sadigan jinslar (17..31), frontend {@code map.cell.*} kalitlari bilan. */
+    private static final List<String> REGROWING = List.of("regolith", "chondrite", "breccia", "sinterCrust",
+            "sulfideRock", "metallicRock", "phosphateRock", "denseOre", "silicateRock", "consolidatedRock", "waterIce",
+            "carbonaceousRock", "cryoIce", "pressurizedIce", "reactiveSulfide");
+    private static final int REGROWING_FIRST = 17;
     private static final Map<Integer, RockSpec> ROCK_BY_CODE = TRACKED_ROCKS.stream()
             .collect(Collectors.toMap(RockSpec::code, Function.identity()));
 
@@ -97,7 +106,7 @@ public class MapDepositAlertService {
     private record CachedChunk(byte[] terrain, byte[] visible, Instant fetchedAt) {
     }
 
-    private record ChunkCandidate(RockSpec spec, int cx, int cy, int tileX, int tileY, int count) {
+    private record ChunkCandidate(RockSpec spec, int cx, int cy, int tileX, int tileY, int count, List<String> likely) {
     }
 
     private final JdbcTemplate jdbc;
@@ -110,6 +119,36 @@ public class MapDepositAlertService {
     public static String rockKey(int code) {
         RockSpec s = ROCK_BY_CODE.get(code);
         return s != null ? s.key() : null;
+    }
+
+    /**
+     * Protofluid o'rnida paydo bo'lishi kutiladigan jinslar, ko'pidan: bir joyda doim bir xil jinslar qayta
+     * chiqadi, shuning uchun shu chunk'da hozir turganlari (xarita tarixida aytilgan rudalarning 90% i to'g'ri
+     * chiqqan). Ma'lumot kam bo'lsa — bo'sh.
+     */
+    static List<String> likelyRocks(byte[] terrain, byte[] visible) {
+        int[] counts = new int[REGROWING.size()];
+        int total = 0;
+        for (int i = 0; i < CELLS; i++) {
+            int k = GameMapService.standing(terrain, visible, i) - REGROWING_FIRST;
+            if (k >= 0 && k < counts.length) {
+                counts[k]++;
+                total++;
+            }
+        }
+        if (total < LIKELY_MIN_CELLS) {
+            return List.of();
+        }
+        int min = total * LIKELY_SHARE_PCT;
+        return IntStream.range(0, counts.length).boxed()
+                .filter(k -> counts[k] * 100 >= min)
+                .sorted(Comparator.comparingInt((Integer k) -> counts[k]).reversed())
+                .map(REGROWING::get)
+                .toList();
+    }
+
+    private static List<String> likelyFor(RockSpec spec, byte[] terrain, byte[] visible) {
+        return "protofluid".equals(spec.key()) ? likelyRocks(terrain, visible) : List.of();
     }
 
     /** Chunk qaysi yo'ldoshga tegishli; noma'lum bo'lsa null. */
@@ -163,7 +202,8 @@ public class MapDepositAlertService {
                 String key = spec.code() + "|" + tx + "," + ty;
                 ChunkCandidate prev = bestByTileRock.get(key);
                 if (prev == null || cnt > prev.count()) {
-                    bestByTileRock.put(key, new ChunkCandidate(spec, c.cx(), c.cy(), tx, ty, cnt));
+                    bestByTileRock.put(key, new ChunkCandidate(spec, c.cx(), c.cy(), tx, ty, cnt,
+                            likelyFor(spec, c.terrain(), c.visible())));
                 }
             }
         }
@@ -188,7 +228,7 @@ public class MapDepositAlertService {
             int wy = cand.cy() * CHUNK_SIZE + CHUNK_SIZE / 2;
             String link = "/map?x=" + wx + "&y=" + wy + "&z=6";
             String params = buildParams("chunk", null, null, cand.spec(), wx, wy,
-                    satelliteId(cand.cx(), cand.cy()), cand.count());
+                    satelliteId(cand.cx(), cand.cy()), cand.count(), cand.likely());
             notificationService.notifyUser(uploader, NotificationType.MAP_DEPOSIT_ALERT, null, link, params);
             sent++;
         }
@@ -247,7 +287,7 @@ public class MapDepositAlertService {
                     : "Bot " + b.id().toString().substring(0, 8);
             String link = "/map?x=" + b.x() + "&y=" + b.y() + "&z=6";
             String params = buildParams("bot", b.id().toString(), botName, hit, b.x(), b.y(),
-                    satelliteId(cx, cy), counts[hit.code()]);
+                    satelliteId(cx, cy), counts[hit.code()], likelyFor(hit, chunk.terrain(), chunk.visible()));
             notificationService.notifyUser(owner, NotificationType.MAP_DEPOSIT_ALERT, null, link, params);
             sent++;
         }
@@ -293,7 +333,7 @@ public class MapDepositAlertService {
     }
 
     private static String buildParams(String trigger, String botId, String botName, RockSpec spec,
-                                      int x, int y, String satellite, int cells) {
+                                      int x, int y, String satellite, int cells, List<String> likely) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("trigger", trigger);
         if (botId != null) {
@@ -310,6 +350,9 @@ public class MapDepositAlertService {
             m.put("satellite", satellite);
         }
         m.put("cells", cells);
+        if (!likely.isEmpty()) {
+            m.put("likely", likely);
+        }
         try {
             return JSON.writeValueAsString(m);
         } catch (JsonProcessingException e) {

@@ -911,6 +911,7 @@
       "MAP_DEPOSIT_CHUNK": "Найдена богатая жила: {{rock}} ({{place}}, {{coords}})",
       "MAP_PROTOFLUID_BOT": "Протофлюид: здесь формируется новая порода, рядом {{bot}} ({{place}}, {{coords}})",
       "MAP_PROTOFLUID_CHUNK": "Протофлюид: здесь формируется новая порода ({{place}}, {{coords}})",
+      "MAP_PROTOFLUID_LIKELY": "{{text}}. Скорее всего появится: {{rocks}}",
       "CONTRACT_DEADLINE": "Срок контракта «{{title}}» — осталось {{timeLeft}} (выполнено {{progress}}%)",
       "RECORDER_ALERT_NO_TRAFFIC": "Рекордер «{{recorder}}» не видит игру уже {{minutes}} мин — цены, склады и боты на сайт не приходят. Перезапустите рекордер",
       "RECORDER_ALERT_RESUMED": "Рекордер «{{recorder}}» снова видит трафик игры"
@@ -1375,7 +1376,8 @@
       "mark": "Поставить метку",
       "unmark": "Убрать метку",
       "value": "В деньгах за раз",
-      "valueHint": "В среднем за одну добычу блока по лучшей цене покупки на рынке"
+      "valueHint": "В среднем за одну добычу блока по лучшей цене покупки на рынке",
+      "protofluidForecast": "Скорее всего здесь появится: {{rocks}}."
     },
     "formation": {
       "alumiteBlock": "Алюмитный блок",

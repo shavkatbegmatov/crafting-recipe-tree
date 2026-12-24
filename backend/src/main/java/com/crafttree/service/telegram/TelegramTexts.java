@@ -11,7 +11,10 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.StreamSupport;
 
 /**
  * Bot xabarlari matnlari (sayt tillari: ru, uz, uz-cyr, en) va bildirishnomalarni formatlash.
@@ -47,6 +50,25 @@ public final class TelegramTexts {
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
+    /** Oddiy jins nomlari (frontend {@code map.cell.*} bilan bir xil), tillar tartibi — {@link #ROCK_LANGS}. */
+    private static final List<String> ROCK_LANGS = List.of("ru", "uz", "uz-cyr", "en");
+    private static final Map<String, List<String>> ROCK_NAMES = Map.ofEntries(
+            Map.entry("regolith", List.of("Реголит", "Regolit", "Реголит", "Regolith")),
+            Map.entry("chondrite", List.of("Хондрит", "Xondrit", "Хондрит", "Chondrite")),
+            Map.entry("breccia", List.of("Брекчия", "Brekchiya", "Брекчия", "Breccia")),
+            Map.entry("sinterCrust", List.of("Спёкшаяся корка", "Pishgan qobiq", "Пишган қобиқ", "Sinter Crust")),
+            Map.entry("sulfideRock", List.of("Сульфидная порода", "Sulfid jinsi", "Сульфид жинси", "Sulfide Rock")),
+            Map.entry("metallicRock", List.of("Металлическая порода", "Metall jinsi", "Металл жинси", "Metallic Rock")),
+            Map.entry("phosphateRock", List.of("Фосфатная порода", "Fosfat jinsi", "Фосфат жинси", "Phosphate Rock")),
+            Map.entry("denseOre", List.of("Плотная руда", "Zich ruda", "Зич руда", "Dense Ore")),
+            Map.entry("silicateRock", List.of("Силикатная порода", "Silikat jinsi", "Силикат жинси", "Silicate Rock")),
+            Map.entry("consolidatedRock", List.of("Уплотнённая порода", "Zichlashgan jins", "Зичлашган жинс", "Consolidated Rock")),
+            Map.entry("waterIce", List.of("Водяной лёд", "Suv muzi", "Сув музи", "Water Ice")),
+            Map.entry("carbonaceousRock", List.of("Углистая порода", "Uglerodli jins", "Углеродли жинс", "Carbonaceous Rock")),
+            Map.entry("cryoIce", List.of("Криолёд", "Kriomuz", "Криомуз", "Cryo-Ice")),
+            Map.entry("pressurizedIce", List.of("Сжатый лёд", "Siqilgan muz", "Сиқилган муз", "Pressurized Ice")),
+            Map.entry("reactiveSulfide", List.of("Реактивный сульфид", "Reaktiv sulfid", "Реактив сульфид", "Reactive Sulfide")));
+
     private static final Map<String, Map<String, String>> TEXTS = Map.of(
             "ru", Map.ofEntries(
                     Map.entry("orderTitle", "Ваши ордера перебили"),
@@ -78,6 +100,7 @@ public final class TelegramTexts {
                     Map.entry("protofluidTitle", "Протофлюид: здесь формируется новая порода"),
                     Map.entry("protofluidBotLine", "<b>{bot}</b> рядом ({place}, {coords})"),
                     Map.entry("protofluidChunkLine", "{place}, {coords}"),
+                    Map.entry("protofluidLikely", "Скорее всего появится: <b>{rocks}</b>"),
                     Map.entry("openMap", "Открыть на карте"),
                     Map.entry("recorderNoTrafficTitle", "Рекордер не видит игру"),
                     Map.entry("recorderNoTrafficLine", "<b>{recorder}</b>: игра подключена к серверу, но трафика нет уже <b>{time}</b> — цены, склады и боты на сайт не приходят. Перезапустите рекордер."),
@@ -205,6 +228,7 @@ public final class TelegramTexts {
                     Map.entry("protofluidTitle", "Protoflyuid: bu yerda yangi jins hosil bo'lmoqda"),
                     Map.entry("protofluidBotLine", "<b>{bot}</b> yonida ({place}, {coords})"),
                     Map.entry("protofluidChunkLine", "{place}, {coords}"),
+                    Map.entry("protofluidLikely", "Katta ehtimol bilan paydo bo'ladi: <b>{rocks}</b>"),
                     Map.entry("openMap", "Xaritada ochish"),
                     Map.entry("recorderNoTrafficTitle", "Recorder o'yinni ko'rmayapti"),
                     Map.entry("recorderNoTrafficLine", "<b>{recorder}</b>: o'yin serverga ulangan, lekin <b>{time}</b> davomida trafik yo'q — narxlar, omborlar va botlar saytga kelmayapti. Recorder'ni qayta ishga tushiring."),
@@ -332,6 +356,7 @@ public final class TelegramTexts {
                     Map.entry("protofluidTitle", "Протофлюид: бу ерда янги жинс ҳосил бўлмоқда"),
                     Map.entry("protofluidBotLine", "<b>{bot}</b> ёнида ({place}, {coords})"),
                     Map.entry("protofluidChunkLine", "{place}, {coords}"),
+                    Map.entry("protofluidLikely", "Катта эҳтимол билан пайдо бўлади: <b>{rocks}</b>"),
                     Map.entry("openMap", "Харитада очиш"),
                     Map.entry("recorderNoTrafficTitle", "Рекордер ўйинни кўрмаяпти"),
                     Map.entry("recorderNoTrafficLine", "<b>{recorder}</b>: ўйин серверга уланган, лекин <b>{time}</b> давомида трафик йўқ — нархлар, омборлар ва ботлар сайтга келмаяпти. Рекордерни қайта ишга туширинг."),
@@ -459,6 +484,7 @@ public final class TelegramTexts {
                     Map.entry("protofluidTitle", "Protofluid: new rock is forming here"),
                     Map.entry("protofluidBotLine", "<b>{bot}</b> is nearby ({place}, {coords})"),
                     Map.entry("protofluidChunkLine", "{place}, {coords}"),
+                    Map.entry("protofluidLikely", "Most likely to appear: <b>{rocks}</b>"),
                     Map.entry("openMap", "Open on map"),
                     Map.entry("recorderNoTrafficTitle", "Recorder can't see the game"),
                     Map.entry("recorderNoTrafficLine", "<b>{recorder}</b>: the game is connected, but there has been no traffic for <b>{time}</b> — prices, storages and bots aren't reaching the site. Restart the recorder."),
@@ -977,6 +1003,14 @@ public final class TelegramTexts {
                     "bot", esc(botName),
                     "place", esc(place),
                     "coords", esc(coords));
+            String rocks = StreamSupport.stream(p.path("likely").spliterator(), false)
+                    .map(k -> ROCK_NAMES.get(k.asText()))
+                    .filter(Objects::nonNull)
+                    .map(names -> names.get(ROCK_LANGS.indexOf(l)))
+                    .collect(Collectors.joining(", "));
+            if (!rocks.isEmpty()) {
+                body += "\n" + text(l, "protofluidLikely", "rocks", esc(rocks));
+            }
         } else if (byBot) {
             body = "💎 <b>" + text(l, "depositBotTitle") + "</b>\n" + text(l, "depositBotLine",
                     "bot", esc(botName),

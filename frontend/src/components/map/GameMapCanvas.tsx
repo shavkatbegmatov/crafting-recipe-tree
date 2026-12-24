@@ -13,6 +13,7 @@ import { botMining, formatMiningDuration, formatMiningRate, miningElapsed } from
 import { blockDrops, rockBlockAt, rockDepositInfo } from '../../utils/mapDepositInfo'
 import { satelliteAtCell } from '../../utils/mapSatellites'
 import { miningBotFor } from '../../utils/miningBreakdown'
+import { PROTOFLUID, protofluidForecast } from '../../utils/protofluid'
 import { hasMark, loadMarks, saveMarks, toggleMark } from '../../utils/mapMarks'
 import type { CellRect, MapMark } from '../../utils/mapMarks'
 import {
@@ -109,10 +110,9 @@ const NO_HIGHLIGHT: ReadonlySet<number> = new Set()
 const TRACK_RUN = 48
 const BOT_RADIUS = 6.5
 
-/** Tog' jinslari kodlari (o'yinda «Скала») va protofluid. */
+/** Tog' jinslari kodlari (o'yinda «Скала»). */
 const FIRST_ROCK = 15
 const LAST_ROCK = 31
-const PROTOFLUID = 45
 
 const SPAN = TILE * CHUNK
 const BUTTON_ZOOM = 1.6
@@ -337,6 +337,9 @@ export default function GameMapCanvas({
   }, [cellAt])
   const hoverRect = useMemo(() => blockRect(hover), [blockRect, hover])
   const menuRect = useMemo(() => blockRect(menu), [blockRect, menu])
+
+  /** Tanlangan protofluid o'rnida paydo bo'lishi kutiladigan jinslar. */
+  const forecast = useMemo(() => (menu ? protofluidForecast(cellAt, menu[0], menu[1]) : null), [cellAt, menu])
 
   const closeMenu = useCallback(() => setMenu(null), [])
   const toggleMenuMark = useCallback(() => {
@@ -809,7 +812,12 @@ export default function GameMapCanvas({
     info = cellInfo(hover[0], hover[1])
   }
 
-  const menuInfo = menu && cellInfo(menu[0], menu[1]).menu
+  const menuInfo = menu && {
+    ...cellInfo(menu[0], menu[1]).menu,
+    forecast: forecast && t('map.menu.protofluidForecast', {
+      rocks: forecast.map((k) => t(`map.cell.${k}`)).join(', '),
+    }),
+  }
   const menuMining = ((): CellMenuMining | null => {
     if (!menu || !miningProfile?.capturedAt) return null
     const known = bots.flatMap((b) => {
