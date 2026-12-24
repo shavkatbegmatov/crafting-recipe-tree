@@ -118,6 +118,9 @@ describe('ContractsPage', () => {
     expect(cards[0].textContent).not.toContain('Best deal')
     expect(cards[1].textContent).toContain('Best deal')
     expect(cards[1].textContent).toContain('covers deliveries: 2')
+    // hammasi bitta bazada bor / yetmasa — qaysi bazada qancha borligi
+    expect(cards[1].textContent).toContain('Everything is available at: Base')
+    expect(cards[0].textContent).toContain('Where to pick up:Base — Quartz 20 kg')
   })
 
   it('kontrakt olingan bo\'lsa takliflar yig\'ilgan, bosilsa ochiladi', () => {

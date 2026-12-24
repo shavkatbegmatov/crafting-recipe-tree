@@ -10,6 +10,7 @@ import { formatPrice, intlLocale } from '../../utils/market'
 import CompanyTag from './CompanyTag'
 import DeadlineBadge from './DeadlineBadge'
 import GameMoney from './GameMoney'
+import GamePickup from './GamePickup'
 import GameRequirements from './GameRequirements'
 import ZoneLink from './ZoneLink'
 
@@ -124,6 +125,7 @@ export default function GameContractCard({ contract: c, economics, stock, hasSto
         <p className="text-sm text-skin-base font-mono">{c.objectiveProgress} / {c.objectiveTarget}</p>
       )}
 
+      {hasStockData && c.requirements.length > 0 && <GamePickup requirements={c.requirements} economics={economics} />}
       {c.requirements.length > 0 && <GameMoney economics={economics} hasStockData={hasStockData} />}
 
       <ul className="text-xs text-skin-muted space-y-1">
