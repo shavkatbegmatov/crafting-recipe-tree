@@ -17,6 +17,7 @@ import com.crafttree.service.GameBotLiveService;
 import com.crafttree.service.GameBotTrackService;
 import com.crafttree.service.GameContractService;
 import com.crafttree.service.MarketService;
+import com.crafttree.service.MiningSale;
 import com.crafttree.service.OrderStanding;
 import com.crafttree.service.RouteFinder;
 import com.crafttree.util.GameUnits;
@@ -164,19 +165,14 @@ public class TelegramCommandService {
         telegram.reply(chatId, withLink(html.toString(), telegram.siteUrl("/map"), text(lang, "openMap")));
     }
 
-    /** Qazilayotgan minerallar nomi va eng yaxshi xarid narxi (₣/kg) — normallashtirilgan kod bo'yicha. */
-    record MiningContext(Map<String, CraftItem> catalog, Map<String, Double> bestBid) {
+    /** Qazilayotgan minerallar nomi va hablardagi xarid buyurtmalari — normallashtirilgan kod bo'yicha. */
+    record MiningContext(Map<String, CraftItem> catalog, Map<String, List<List<RouteFinder.Order>>> bids) {
         static final MiningContext EMPTY = new MiningContext(Map.of(), Map.of());
     }
 
     private MiningContext miningContext() {
-        Map<String, Double> bids = new HashMap<>();
-        for (MarketService.LatestHubPrice p : marketService.latestPrices()) {
-            if (p.bestBid() != null && p.bestBid() > 0.0) {
-                bids.merge(MarketService.normalize(p.itemCode()), p.bestBid(), Math::max);
-            }
-        }
-        return new MiningContext(marketService.catalogByCode(), bids);
+        List<String> hubs = marketService.bases().stream().map(MarketBaseDto::id).toList();
+        return new MiningContext(marketService.catalogByCode(), MiningSale.bidsByCode(marketService.latestBooks(hubs)));
     }
 
     /** Joriy qazish seansi: bot qazish qadami {@link GameBotLiveService#EXTRACTION_STALE_MS} ichida bo'lsa. */
@@ -234,7 +230,7 @@ public class TelegramCommandService {
 
     /**
      * Qazilayotgan minerallar: hozir qazilayotganlari (tezligi bilan; bo'sh jins oxirida), qolganlari
-     * "+N"; oxirida soatiga taxminiy qiymat (eng yaxshi xarid narxida) va olinmay qolganlar.
+     * "+N"; oxirida soatiga taxminiy qiymat ({@link MiningSale}) va olinmay qolganlar.
      */
     static String formatMined(BotTelemetryDto.Extraction ext, String lang, MiningContext mining) {
         List<BotTelemetryDto.ExtractionItem> got = ext.items().stream().filter(i -> i.amount() > 0.0).toList();
@@ -260,13 +256,9 @@ public class TelegramCommandService {
         if (rest > 0) {
             sb.append(" +").append(rest);
         }
-        double value = 0.0;
-        for (BotTelemetryDto.ExtractionItem i : active) {
-            Double bid = mining.bestBid().get(MarketService.normalize(i.code()));
-            if (bid != null) {
-                value += bid * i.rate();
-            }
-        }
+        Map<String, Double> rates = new HashMap<>();
+        active.forEach(i -> rates.merge(MarketService.normalize(i.code()), i.rate(), Double::sum));
+        double value = MiningSale.valuePerHour(rates, mining.bids());
         if (value >= 1.0) {
             sb.append(" · ").append(text(lang, "minedValue", "value", formatPrice(value, lang)));
         }

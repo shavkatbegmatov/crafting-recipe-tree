@@ -187,8 +187,10 @@ describe('jonli botlar', () => {
     expect(formatBotCargo(6143.4, 'en-US')).toBe('6,143')
     expect(formatBotCargo(29.15, 'en-US')).toBe('29.2')
 
-    const bids = new Map([['alumite', 2.5], ['quartz', 4.0]])
-    expect(botCargoValue([{ code: 'Alumite', amount: 100 }, { code: 'Unknown', amount: 50 }], bids)).toBe(250)
-    expect(botCargoValue([], bids)).toBeNull()
+    // xaridorlar 60 kg oladi — qolgan 40 kg hisobga kirmaydi
+    const sale = (c: string, kg: number) => (c === 'Alumite' ? Math.min(kg, 60) * 2.5 : null)
+    expect(botCargoValue([{ code: 'Alumite', amount: 100 }, { code: 'Unknown', amount: 50 }], sale)).toBe(150)
+    expect(botCargoValue([{ code: 'Unknown', amount: 50 }, { code: 'Alumite', amount: 0 }], sale)).toBeNull()
+    expect(botCargoValue([], sale)).toBeNull()
   })
 })

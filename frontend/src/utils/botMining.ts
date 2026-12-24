@@ -1,4 +1,5 @@
 import type { BotExtraction, BotExtractionItem, BotTelemetry } from '../api/map'
+import { tripValue, type SaleRevenue } from './miningValue'
 
 /** Qazish qadami shundan beri kelmagan bo'lsa — seans tugagan (backend `EXTRACTION_STALE_MS`). */
 export const MINING_STALE_MS = 30_000
@@ -41,21 +42,9 @@ export function botMining(
   return { startedAt: ext.startedAt, at: ext.at, active, earlier, missed }
 }
 
-/** Hozir qazilayotganlar soatiga taxminiy qiymati (eng yaxshi bid bo'yicha); narx topilmasa null. */
-export function miningValuePerHour(
-  mining: BotMining,
-  bestBidByCode: ReadonlyMap<string, number>,
-): number | null {
-  let sum = 0
-  let priced = false
-  for (const i of mining.active) {
-    const bid = bestBidByCode.get(i.code.toLowerCase())
-    if (bid != null) {
-      sum += bid * i.rate
-      priced = true
-    }
-  }
-  return priced ? sum : null
+/** Hozir qazilayotganlar soatiga qancha tushiradi, ₣ ({@link tripValue}); xaridor topilmasa null. */
+export function miningValuePerHour(mining: BotMining, sale: SaleRevenue): number | null {
+  return tripValue(mining.active.map((i) => ({ code: i.code, kg: i.rate })), sale)
 }
 
 /**

@@ -202,10 +202,15 @@ class TelegramCommandServiceTest {
         when(marketService.catalogByCode()).thenReturn(Map.of(
                 "chalcopyrite", CraftItem.builder().gameCode("Chalcopyrite").name("\u041C\u0435\u0434\u043D\u0430\u044F \u0440\u0443\u0434\u0430").build(),
                 "alumite", CraftItem.builder().gameCode("Alumite").name("\u0410\u043B\u0443\u043D\u0438\u0442").build()));
-        when(marketService.latestPrices()).thenReturn(List.of(
-                new MarketService.LatestHubPrice("dia", "\u0414\u0438\u0430", NOW, "Chalcopyrite", 12.0, 10.0, 1.0, 1.0),
-                new MarketService.LatestHubPrice("carpo", "\u041A\u0430\u0440\u043F\u043E", NOW, "Chalcopyrite", 12.0, 11.0, 1.0, 1.0),
-                new MarketService.LatestHubPrice("dia", "\u0414\u0438\u0430", NOW, "Alumite", null, null, 1.0, 1.0)));
+        when(marketService.bases()).thenReturn(List.of(
+                new MarketBaseDto("dia", "Диа", 1, NOW, NOW), new MarketBaseDto("carpo", "Карпо", 1, NOW, NOW)));
+        when(marketService.latestBooks(List.of("dia", "carpo"))).thenReturn(Map.of(
+                "dia", Map.of("chalcopyrite", new RouteFinder.Book("Chalcopyrite", List.of(),
+                        List.of(new RouteFinder.Order(10.0, 5000)))),
+                "carpo", Map.of(
+                        "chalcopyrite", new RouteFinder.Book("Chalcopyrite", List.of(),
+                                List.of(new RouteFinder.Order(50.0, 1), new RouteFinder.Order(11.0, 5000))),
+                        "alumite", new RouteFinder.Book("Alumite", List.of(new RouteFinder.Order(9.0, 5000)), List.of()))));
 
         commands.handleUpdate(update("/bots", "private"), NOW);
 
@@ -217,8 +222,8 @@ class TelegramCommandServiceTest {
                         + "Cobaltite 1,0 \u043A\u0433 (9,5/\u0447) +2")
                 .contains("\u26A0\uFE0F \u043D\u0435 \u0441\u043E\u0431\u0440\u0430\u043D\u043E: Cobaltite 0,3")
                 .contains("\uD83D\uDCE6 \u0442\u0440\u044E\u043C 69,80 \u043A\u0433");
-        // 411,6 kg/soat \u00D7 eng yaxshi bid 11 \u20A3 (Alumite narxsiz, bo'sh jins narxsiz) \u2248 4 528 \u20A3/soat
-        assertThat(reply).containsPattern("\\+2 \u00B7 \u2248 4\\D528 \u20A3/\u0447");
+        // 1 000 kg yukda 666 kg mis rudasi: 1 kg 50 \u20A3 dan, qolgani 11 \u20A3 dan \u2248 4 552 \u20A3/soat (50 \u20A3 bo'yicha 20 580 emas)
+        assertThat(reply).containsPattern("\\+2 \u00B7 \u2248 4\\D552 \u20A3/\u0447");
     }
 
     @Test

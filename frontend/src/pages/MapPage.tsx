@@ -250,19 +250,6 @@ export default function MapPage() {
     }
   })), [visibleBots, at])
 
-  const bestBidByCode = useMemo(() => {
-    const m = new Map<string, number>()
-    for (const h of market.hubs) {
-      for (const it of h.items) {
-        if (it.bestBid != null) {
-          const k = it.code.toLowerCase()
-          const prev = m.get(k)
-          if (prev == null || it.bestBid > prev) m.set(k, it.bestBid)
-        }
-      }
-    }
-    return m
-  }, [market.hubs])
   const sale = useMemo(() => saleRevenue(market.hubs), [market.hubs])
   const trackFrom = botsData ? Date.parse(botsData.from) : 0
 
@@ -628,7 +615,7 @@ export default function MapPage() {
                         const idleMin = tel ? botIdleMinutes(tel, now) : null
                         const cargoOpen = expandedCargo === b.id
                         const cargoItems = tel?.cargo?.filter((c) => c.amount > 0) ?? []
-                        const cargoEst = tel?.cargo ? botCargoValue(tel.cargo, bestBidByCode) : null
+                        const cargoEst = tel?.cargo ? botCargoValue(tel.cargo, sale) : null
                         const mining = tel ? botMining(tel, b.lastSeenAt ? Date.parse(b.lastSeenAt) : null) : null
                         return (
                           <li key={b.id} className="space-y-0.5">
@@ -725,7 +712,7 @@ export default function MapPage() {
                                     open={expandedMining === b.id}
                                     onToggle={() => setExpandedMining(expandedMining === b.id ? null : b.id)}
                                     itemLabel={itemLabel}
-                                    bestBidByCode={bestBidByCode}
+                                    sale={sale}
                                     locale={locale}
                                   />
                                 )}
@@ -742,7 +729,9 @@ export default function MapPage() {
                                         <Package size={10} className="text-dark-gold/80 shrink-0" />
                                         {formatBotCargo(tel.cargoKg, locale)} {t('map.botStatus.kg')}
                                         {cargoEst != null && (
-                                          <span className="text-green-300/90">· ≈ {formatPrice(cargoEst, locale)} ₣</span>
+                                          <span className="text-green-300/90" title={t('map.botStatus.cargoValueHint')}>
+                                            · ≈ {formatPrice(cargoEst, locale)} ₣
+                                          </span>
                                         )}
                                       </button>
                                     ) : (

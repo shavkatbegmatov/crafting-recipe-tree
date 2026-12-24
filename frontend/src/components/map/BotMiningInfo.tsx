@@ -9,6 +9,7 @@ import {
 } from '../../utils/botMining'
 import { formatBotCargo } from '../../utils/mapBots'
 import { formatPrice } from '../../utils/market'
+import type { SaleRevenue } from '../../utils/miningValue'
 
 export interface MiningItemLabel {
   name: string
@@ -22,7 +23,7 @@ interface Props {
   open: boolean
   onToggle: () => void
   itemLabel: (code: string) => MiningItemLabel
-  bestBidByCode: ReadonlyMap<string, number>
+  sale: SaleRevenue
   locale: string
 }
 
@@ -34,7 +35,7 @@ const NAMED = 3
  * va seans taymeri; ochilganda — seans jami, hozirgi tezlik, soatiga qiymat va olinmay qolganlar.
  */
 export default function BotMiningInfo({
-  mining, running, open, onToggle, itemLabel, bestBidByCode, locale,
+  mining, running, open, onToggle, itemLabel, sale, locale,
 }: Props) {
   const { t } = useTranslation()
   const now = useNow(1000)
@@ -42,7 +43,7 @@ export default function BotMiningInfo({
   const shown = mining.active.length > 0 ? mining.active : mining.earlier
   const total = mining.active.length + mining.earlier.length
   const more = total - Math.min(NAMED, shown.length)
-  const value = miningValuePerHour(mining, bestBidByCode)
+  const value = miningValuePerHour(mining, sale)
   const kg = t('map.botStatus.kg')
 
   const row = (i: BotExtractionItem, dim: boolean) => {
