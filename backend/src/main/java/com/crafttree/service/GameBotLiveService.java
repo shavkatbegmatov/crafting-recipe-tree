@@ -310,15 +310,19 @@ public class GameBotLiveService {
         boolean fullUpdate = hasTelemetry(b);
         Double cargoKg = b.cargoKg() != null ? b.cargoKg() : (prev != null ? prev.cargoKg() : null);
         List<BotTelemetryDto.CargoItem> cargo;
+        Boolean cargoFull;
         if (cargoKg != null && cargoKg <= 0.0) {
             cargo = List.of();
+            cargoFull = true;
         } else if (b.cargo() != null) {
             cargo = b.cargo().stream()
                     .filter(c -> c.amount() > 0.0)
                     .map(c -> new BotTelemetryDto.CargoItem(c.code().strip(), c.amount()))
                     .toList();
+            cargoFull = b.cargoFull();
         } else {
             cargo = prev != null ? prev.cargo() : null;
+            cargoFull = prev != null ? prev.cargoFull() : null;
         }
         Double energy = b.energy() != null ? b.energy() : (prev != null ? prev.energy() : null);
         Double hull = b.hull() != null ? b.hull() : (prev != null ? prev.hull() : null);
@@ -381,7 +385,7 @@ public class GameBotLiveService {
             status = "moving";
         }
         return new BotTelemetryDto(cargoKg, cargo, energy, hull, baseId, baseName, hasProgram, queueLen, status,
-                act.lastActiveAt, extraction);
+                act.lastActiveAt, extraction, cargoFull);
     }
 
     /**

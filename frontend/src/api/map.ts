@@ -107,6 +107,8 @@ export interface BotExtraction {
 export interface BotTelemetry {
   cargoKg?: number | null
   cargo?: BotCargoItem[] | null
+  /** `cargo` trumdagi hamma narsami; false — faqat bir qismi ma'lum, null — recorder buni bilmaydi (eski). */
+  cargoFull?: boolean | null
   energy?: number | null
   hull?: number | null
   baseId?: string | null

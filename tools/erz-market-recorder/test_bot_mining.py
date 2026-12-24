@@ -38,6 +38,13 @@ def inventory_patch(bot: str, code: str, raw: float) -> bytes:
             + struct.pack('<d', raw))
 
 
+def inventory_full(bot: str, items: dict[str, float]) -> bytes:
+    """54 | uuid | 00 | u8 itemlar soni | har item o'z indeksida f64 (o'yinga kirishda keladi)."""
+    raw = [items.get(code, 0.0) for code in ep.ITEMS]
+    return (bytes([ep.TYPE_BOT_INVENTORY]) + uuid.UUID(bot).bytes + bytes([ep.INV_FULL, len(raw)])
+            + struct.pack(f'<{len(raw)}d', *raw))
+
+
 class ParseExtractionTest(unittest.TestCase):
     def test_parses_real_layout(self):
         msg = extraction_msg(BOT, {'Chalcopyrite': 6042.0, 'Bismuth': 582.0, 'Block': 3.0},
@@ -168,6 +175,25 @@ class RecorderMiningTest(unittest.TestCase):
         # xabar kelmay qo'ysa — keyingi holatda qazish yo'q
         rec.on_bot_frame(inventory_patch(BOT, 'Chalcopyrite', 6100.0), t0 + 1 + bot_mining.STALE + 1)
         self.assertNotIn('extraction', live.updates[-1])
+
+    def test_cargo_is_partial_until_full_list_seen(self):
+        db = market_db.connect(':memory:')
+        self.addCleanup(db.close)
+        market_db.mark_own_bot(db, BOT, 1.0)
+        live = _FakeLive()
+        rec = Recorder(db, verbose=False, raw_dir=None, live=live)
+        t0 = 1_800_000_000.0
+        rec.tracks.observe(BOT, t0, 8212, 26132)
+        # recorder o'yin davomida ishga tushgan: faqat o'zgargan mineral keladi
+        rec.on_bot_frame(inventory_patch(BOT, 'Chalcopyrite', 6042.0), t0 + 1)
+        self.assertIs(live.updates[-1]['cargoFull'], False)
+        # o'yinga qayta kirish: to'liq ro'yxat, keyingi o'zgarishlar uni buzmaydi
+        rec.on_bot_frame(inventory_full(BOT, {'Chalcopyrite': 6042.0, 'Rhodium': 500.0}), t0 + 2)
+        self.assertIs(live.updates[-1]['cargoFull'], True)
+        rec.on_bot_frame(inventory_patch(BOT, 'Chalcopyrite', 6100.0), t0 + 3)
+        status = live.updates[-1]
+        self.assertIs(status['cargoFull'], True)
+        self.assertEqual({i['code']: i['amount'] for i in status['cargo']}, {'Chalcopyrite': 61.0, 'Rhodium': 5.0})
 
 
 class LivePusherExtractionTest(unittest.TestCase):

@@ -1,5 +1,5 @@
 import type { BotExtraction, BotExtractionItem, BotTelemetry } from '../api/map'
-import { tripValue, type SaleRevenue } from './miningValue'
+import { MINERALS, tripValue, type SaleRevenue } from './miningValue'
 
 /** Qazish qadami shundan beri kelmagan bo'lsa — seans tugagan (backend `EXTRACTION_STALE_MS`). */
 export const MINING_STALE_MS = 30_000
@@ -72,4 +72,18 @@ export function formatMiningDuration(ms: number): string {
 export function formatMiningRate(perHour: number, locale: string): string {
   const digits = perHour >= 10 ? 0 : 1
   return perHour.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })
+}
+
+/**
+ * Bot yukining faqat bir qismi ma'lummi. O'yin to'liq ro'yxatni kirishda yuboradi: recorder keyin ishga tushgan
+ * bo'lsa, oldin yig'ilganini bilmaydi va buni `cargoFull` bilan aytadi. Eski recorder aytmaydi — unda trum
+ * og'irligiga qaraymiz: bo'sh jins va metallar trumda yengilroq sanaladi, ya'ni to'liq ro'yxat yig'indisi trum
+ * og'irligidan kam bo'lolmaydi. Dona itemlar (modul, blok) vazni noma'lum — ular bo'lsa xulosa yo'q.
+ */
+export function cargoPartial(telemetry: BotTelemetry): boolean {
+  const cargo = telemetry.cargo?.filter((c) => c.amount > 0) ?? []
+  if (cargo.length === 0) return false
+  if (telemetry.cargoFull != null) return !telemetry.cargoFull
+  if (telemetry.cargoKg == null || !cargo.every((c) => isWasteRock(c.code) || MINERALS.includes(c.code))) return false
+  return telemetry.cargoKg > cargo.reduce((s, c) => s + c.amount, 0) * 1.02 + 5
 }
