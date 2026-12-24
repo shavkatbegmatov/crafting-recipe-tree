@@ -133,4 +133,10 @@ describe('MineralValueTable', () => {
     expect(zircon.match(/—/g)).toHaveLength(4)
     expect(rows().indexOf(zircon)).toBeGreaterThan(1)
   })
+
+  it("yo'ldosh ro'yxatida yo'q ruda ham bor — qaysi jinsdan chiqishi bilan", () => {
+    render()
+    expect(rows().find((r) => r.startsWith('Rhodium'))).toContain('Metallic Rock 4×3')
+    expect(rows().find((r) => r.startsWith('Cobaltite'))).toContain('Sulfide Rock 3×2')
+  })
 })
