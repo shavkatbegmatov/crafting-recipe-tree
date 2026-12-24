@@ -229,7 +229,7 @@ describe('DepositFinderPanel', () => {
           locale="en-US"
           onSelectDeposit={vi.fn()}
           onClearTarget={vi.fn()}
-          priceOf={(c) => prices[c] ?? null}
+          sale={(c, kg) => (prices[c] ? prices[c] * kg : null)}
           miningProfile={{
             capturedAt: new Date().toISOString(),
             skills: [{ code: 'Mining', level: 10, mult: 2 }],

@@ -203,7 +203,8 @@
     "login": "Sign in",
     "register": "Sign up",
     "logout": "Sign out",
-    "admin": "Admin"
+    "admin": "Admin",
+    "reconnecting": "The server is temporarily unavailable. Reconnecting…"
   },
   "edit": {
     "button": "Edit",
@@ -1392,7 +1393,7 @@
       "blockSeenHint": "When this place was last in the map data: the block may have been mined since",
       "blocksWiden": "Search the whole map",
       "topBlocks": "Most profitable to dig, per dig",
-      "topBlocksHint": "On average per block dig with your skills and the bot's modules, at the best buy price on the market. Rock hardness and how many such blocks exist are not counted"
+      "topBlocksHint": "On average per block dig with your skills and the bot's modules, if you gather 1,000 kg and sell it at once to buyers on the market. Rock hardness and how many such blocks exist are not counted"
     },
     "menu": {
       "rock": "Rock",
@@ -1438,7 +1439,7 @@
       "mark": "Place mark",
       "unmark": "Remove mark",
       "value": "In money, per dig",
-      "valueHint": "On average per block dig, at the best buy price on the market",
+      "valueHint": "On average per block dig, if you gather 1,000 kg and sell it at once to buyers on the market",
       "protofluidForecast": "Most likely to appear here: {{rocks}}."
     },
     "formation": {

@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import type { AuthUser, RegisterRequest, UpdateProfileRequest, LayoutWidth } from '../api/auth'
 import {
   login as apiLogin,
@@ -6,6 +7,7 @@ import {
   updateProfile as apiUpdateProfile,
   getMe,
 } from '../api/auth'
+import { isSessionRejected, reconnectDelay } from '../utils/session'
 
 type LoginResult =
   | { success: true }
@@ -17,6 +19,8 @@ interface AuthContextType {
   isSuperAdmin: boolean
   layoutWidth: LayoutWidth
   isLoading: boolean
+  /** Sahifa ochilganda server javob bermadi — kirish saqlangan, ulanish qayta urinilyapti. */
+  isReconnecting: boolean
   login: (username: string, password: string) => Promise<LoginResult>
   register: (data: RegisterRequest) => Promise<void>
   updateProfile: (data: UpdateProfileRequest) => Promise<void>
@@ -32,6 +36,7 @@ const AuthContext = createContext<AuthContextType>({
   isSuperAdmin: false,
   layoutWidth: 'CENTERED',
   isLoading: true,
+  isReconnecting: false,
   login: async () => ({ success: false as const, errorCode: 'LOGIN_FAILED' }),
   register: async () => {},
   updateProfile: async () => {},
@@ -43,6 +48,8 @@ const AuthContext = createContext<AuthContextType>({
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [isReconnecting, setIsReconnecting] = useState(false)
+  const queryClient = useQueryClient()
   const [error, setError] = useState<string | null>(null)
 
   // SUPER_ADMIN barcha ADMIN huquqlariga ega (backend RoleHierarchy bilan mos).
@@ -50,21 +57,52 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const isSuperAdmin = user?.role === 'SUPER_ADMIN'
   const layoutWidth: LayoutWidth = user?.layoutWidth ?? 'CENTERED'
 
-  // Check existing token on mount
+  const finishLoading = useCallback(() => {
+    setIsLoading(false)
+    setIsReconnecting(false)
+  }, [])
+
+  // Saqlangan token bo'yicha profilni yuklash. Token faqat server uni rad etsa o'chiriladi: deploy paytida
+  // backend bir necha soniya javob bermaydi, internet ham uzilishi mumkin — bunda ulanguncha qayta urinamiz.
   useEffect(() => {
     const token = localStorage.getItem('token')
-    if (token) {
-      getMe()
-        .then((u) => setUser({ ...u, token }))
-        .catch(() => {
-          localStorage.removeItem('token')
-          setUser(null)
-        })
-        .finally(() => setIsLoading(false))
-    } else {
-      setIsLoading(false)
+    if (!token) {
+      finishLoading()
+      return
     }
-  }, [])
+    let cancelled = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    // Kutish davomida boshqa akkauntga kirilgan yoki chiqilgan bo'lsa — bu urinish endi kerak emas
+    const replaced = () => localStorage.getItem('token') !== token
+    const load = async (attempt: number) => {
+      try {
+        const u = await getMe()
+        if (cancelled) return
+        finishLoading()
+        if (replaced()) return
+        setUser({ ...u, token })
+        // Uzilish paytida yiqilgan so'rovlar (masalan joriy o'yin versiyasi) ham qayta yuklansin
+        if (attempt > 0) {
+          queryClient.refetchQueries({ type: 'active', predicate: (q) => q.state.status === 'error' })
+        }
+      } catch (e) {
+        if (cancelled) return
+        if (replaced() || isSessionRejected(e)) {
+          // Orada qo'yilgan yangi tokenga tegmaymiz (401 da eskisini api/client o'chiradi)
+          if (!replaced()) localStorage.removeItem('token')
+          finishLoading()
+          return
+        }
+        setIsReconnecting(true)
+        timer = setTimeout(() => load(attempt + 1), reconnectDelay(attempt))
+      }
+    }
+    load(0)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [finishLoading, queryClient])
 
   const login = useCallback<AuthContextType['login']>(async (username: string, password: string) => {
     setError(null)
@@ -86,6 +124,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     localStorage.setItem('token', res.token)
     setUser(authUser)
+    finishLoading()
     // Login javobi (LoginResponse) to'liq profilni (displayName, referal kodi, a'zo sanasi,
     // referallar soni) o'z ichiga olmaydi — register kabi darhol getMe() bilan to'ldiramiz,
     // shunda profil menyusi sahifani yangilamasdan (F5'siz) to'liq ko'rinadi.
@@ -96,7 +135,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       /* login muvaffaqiyatli; to'liq profil keyingi yuklashda keladi */
     }
     return { success: true as const }
-  }, [])
+  }, [finishLoading])
 
   const register = useCallback(async (data: RegisterRequest) => {
     setError(null)
@@ -105,6 +144,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (res.token) {
         localStorage.setItem('token', res.token)
         setUser(res)
+        finishLoading()
         // Register javobi (RegisterResponse) createdAt/referralCount'ni o'z ichiga olmaydi —
         // to'liq profilni darhol yuklab, profil menyusini (a'zo sanasi, referal kodi/statistikasi)
         // ro'yxatdan o'tgandan keyin sahifani yangilamasdan to'ldiramiz.
@@ -120,7 +160,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setError(code)
       throw new Error(code)
     }
-  }, [])
+  }, [finishLoading])
 
   const updateProfile = useCallback(async (data: UpdateProfileRequest) => {
     const res = await apiUpdateProfile(data)
@@ -137,7 +177,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const u = await getMe()
       setUser({ ...u, token })
-    } catch {
+    } catch (e) {
+      if (!isSessionRejected(e)) return // server vaqtincha javob bermadi — hozirgi profil qoladi
       localStorage.removeItem('token')
       setUser(null)
     }
@@ -150,7 +191,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, isAdmin, isSuperAdmin, layoutWidth, isLoading, login, register, updateProfile, refreshUser, logout, error }}
+      value={{ user, isAdmin, isSuperAdmin, layoutWidth, isLoading, isReconnecting, login, register, updateProfile, refreshUser, logout, error }}
     >
       {children}
     </AuthContext.Provider>

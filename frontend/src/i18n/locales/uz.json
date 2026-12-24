@@ -203,7 +203,8 @@
     "login": "Kirish",
     "register": "Ro'yxatdan o'tish",
     "logout": "Chiqish",
-    "admin": "Admin"
+    "admin": "Admin",
+    "reconnecting": "Server vaqtincha javob bermayapti. Qayta ulanmoqdamiz…"
   },
   "edit": {
     "button": "Tahrirlash",
@@ -1392,7 +1393,7 @@
       "blockSeenHint": "Bu joy xarita ma'lumotiga oxirgi marta qachon tushgan: shundan beri blok qazib olingan bo'lishi mumkin",
       "blocksWiden": "Butun xaritadan qidirish",
       "topBlocks": "Qazish foydaliroq, bir martada",
-      "topBlocksHint": "Blokni bir marta qazishda o'rtacha: ko'nikmalaringiz va bot modullari bilan, bozordagi eng yaxshi xarid narxida. Jins mustahkamligi va bunday bloklar soni hisobga olinmagan"
+      "topBlocksHint": "Blokni bir marta qazishda o'rtacha: ko'nikmalaringiz va bot modullari bilan 1 000 kg yig'ib, bozordagi xaridorlarga birdan sotilsa. Jins mustahkamligi va bunday bloklar soni hisobga olinmagan"
     },
     "menu": {
       "rock": "Qoya",
@@ -1438,7 +1439,7 @@
       "mark": "Belgi qo'yish",
       "unmark": "Belgini olib tashlash",
       "value": "Pulda, bir martada",
-      "valueHint": "Blokni bir marta qazishda o'rtacha, bozordagi eng yaxshi xarid narxida",
+      "valueHint": "Blokni bir marta qazishda o'rtacha: 1 000 kg yig'ib, bozordagi xaridorlarga birdan sotilsa",
       "protofluidForecast": "Bu yerda katta ehtimol bilan paydo bo'ladi: {{rocks}}."
     },
     "formation": {

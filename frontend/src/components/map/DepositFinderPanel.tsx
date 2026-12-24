@@ -15,6 +15,7 @@ import {
 import type { TileShape } from '../../utils/mapTiling'
 import { formatPrice, humanizeCode } from '../../utils/market'
 import { rankedBlocks } from '../../utils/miningBreakdown'
+import type { SaleRevenue } from '../../utils/miningValue'
 import { BLOCK_ORES, toOreBlocks, type BlockOre, type OreBlock } from '../../utils/oreBlocks'
 import { toast } from '../../utils/toast'
 import type { CanvasBot } from './GameMapCanvas'
@@ -43,7 +44,7 @@ interface Props {
   onBlocks?: (blocks: readonly OreBlock[] | null) => void
   /** Qazish ko'paytmalari va bozor narxi (₣/kg) — qaysi blokni qazish foydaliroq. */
   miningProfile?: MiningProfile
-  priceOf?: (code: string) => number | null
+  sale?: SaleRevenue
 }
 
 function readOpen(): boolean {
@@ -73,7 +74,7 @@ export default function DepositFinderPanel({
   onSelectBlock,
   onBlocks,
   miningProfile,
-  priceOf,
+  sale,
 }: Props) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(readOpen)
@@ -207,7 +208,7 @@ export default function DepositFinderPanel({
 
   // Tanlangan hududda uchraydigan jinslarning eng qimmat bloklari — shu botning modullari va ko'nikmalarim bilan
   const topBlocks = useMemo(() => {
-    if (!priceOf) return []
+    if (!sale) return []
     const sat = SATELLITES.find((e) => e.id === effectiveSatId)
     let mask = 0
     for (const c of chunks) if (!sat || satelliteAt(c[0], c[1]) === sat) mask |= c[4]
@@ -216,10 +217,10 @@ export default function DepositFinderPanel({
       bot: miningProfile.bots.find((b) => b.id === originBot?.id) ?? null,
       region: sat?.rockMining ?? 1,
     } : null
-    return rankedBlocks(priceOf, mining)
+    return rankedBlocks(sale, mining)
       .filter(({ ore: o }) => (mask & codesMask([o.rockCode])) !== 0)
       .slice(0, TOP_BLOCKS)
-  }, [chunks, effectiveSatId, miningProfile, originBot?.id, priceOf])
+  }, [chunks, effectiveSatId, miningProfile, originBot?.id, sale])
 
   const toggleOpen = () => {
     setOpen((prev) => {
