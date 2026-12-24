@@ -164,6 +164,12 @@ describe('notificationText', () => {
     })
     expect(notificationText({ ...n, params }, i18n.t, 'ru-RU', getField))
       .toBe('Срок контракта «MAREX — Тормозная секция» — осталось 2 ч 45 мин (выполнено 40%)')
+    // O'yindan kelgan kontrakt: nom sayt tilida
+    const fromGame = JSON.stringify({
+      corporation: 'Marex', title: 'Заливка фундамента', titleUz: 'Poydevor quyish', stage: '24h', minutesLeft: 600, progressPct: 5,
+    })
+    const uzField = (o: unknown, f: string) => (o as Record<string, string>)[`${f}Uz`]
+    expect(notificationText({ ...n, params: fromGame }, i18n.t, 'ru-RU', uzField)).toContain('«Marex — Poydevor quyish»')
     expect(notificationText({ ...n, params: null }, i18n.t, 'ru-RU', getField))
       .toBe('Истекает срок контракта')
   })

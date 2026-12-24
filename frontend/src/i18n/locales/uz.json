@@ -491,7 +491,8 @@
     "noContracts": "Faol kontrakt yo'q",
     "manageContracts": "Kontraktlarni boshqarish",
     "contractLoaded": "«{{name}}» kontraktining qolgan talablari yuklandi",
-    "contractDone": "«{{name}}» kontrakti to'liq bajarilgan — hisoblash uchun hech narsa qolmagan"
+    "contractDone": "«{{name}}» kontrakti to'liq bajarilgan — hisoblash uchun hech narsa qolmagan",
+    "gameContract": "{{name}} (o'yindan)"
   },
   "craftable": {
     "title": "Nima yasay olaman?",
@@ -754,7 +755,7 @@
   },
   "contracts": {
     "title": "Mening kontraktlarim",
-    "subtitle": "O'yindagi kontrakt talablarini saqlang, topshirishni belgilang va qolganini kalkulyatorda hisoblang",
+    "subtitle": "O'yindagi kontraktlar, kompaniyalar takliflari va o'z rejalaringiz — qoldiq, ombor va foyda bilan",
     "menuLink": "Kontraktlar",
     "loginRequired": "Kontraktlar uchun tizimga kiring",
     "new": "Yangi kontrakt",
@@ -816,7 +817,68 @@
     "missingCost": "Yetishmayotganini olish",
     "summaryReady": "ombordan tayyor: {{count}}",
     "summaryReward": "Mukofot",
-    "summaryProfit": "Sof foyda"
+    "summaryProfit": "Sof foyda",
+    "manualTitle": "Qo'lda qo'shilganlar",
+    "manualEmpty": "O'z rejangizni ham yuritishingiz mumkin: «Yangi kontrakt» tugmasi talab, mukofot va muddat bilan kontraktni qo'lda qo'shadi.",
+    "game": {
+      "title": "O'yindan",
+      "updated": "yangilangan: {{ago}}",
+      "stale": "Ma'lumot eskirgan. Recorder'ni ishga tushiring va o'yinda kontraktlar oynasini oching — holat o'zi yangilanadi.",
+      "connectTitle": "Kontraktlar to'g'ridan-to'g'ri o'yindan",
+      "connectText": "Recorder olingan kontrakt, topshirilgan materiallar, muddat, uchta kompaniya takliflari va smena bonusini saytga o'zi yuboradi — qo'lda hech narsa kiritish shart emas.",
+      "connectStep1": "Recorder'ni ishga tushiring (25.12.2026 dan keyingi versiya):",
+      "connectLink": "ulash va yuklab olish",
+      "connectStep2": "O'yinda kontraktlar oynasini oching — ma'lumot shu yerda paydo bo'ladi.",
+      "offers": "Kompaniyalar takliflari",
+      "offersHint": "Bir vaqtda faqat bitta kontrakt olinadi. Mukofot har to'liq topshirish uchun beriladi; foyda bozor narxlari bo'yicha hisoblangan.",
+      "nothing": "Hozir o'yinda olingan kontrakt ham, takliflar ham yo'q.",
+      "best": "Foydaliroq",
+      "perDelivery": "Bitta to'liq topshirish mukofoti",
+      "bonusHint": "Smena bonusi: birinchi topshirish mukofoti {{coef}} ga ko'payadi",
+      "duration": "Bajarish vaqti",
+      "stockDeliveries": "Ombordagisi shuncha topshirishga yetadi: {{n}}",
+      "calculate": "Xomashyoni hisoblash",
+      "zone": "Topshirish zonasi",
+      "zoneHint": "Topshirish zonasi — xaritada ochish",
+      "claimable": "Shartlar bajarildi — mukofotni o'yinda oling",
+      "received": "Olindi",
+      "deliveries": "topshirish: {{n}}",
+      "stageProgress": "Loyiha bosqichi",
+      "stageDelta": "har topshirishga +{{n}}",
+      "fromBase": "Materiallar baza omboridan yechiladi",
+      "fromCargo": "Materiallarni robot kontrakt zonasida yukidan topshiradi",
+      "refund": {
+        "Base": "Bekor qilinsa, topshirilgani eng yaqin bazaga qaytadi",
+        "Box": "Bekor qilinsa, topshirilgani zona yonidagi qutida qoladi",
+        "Burn": "Bekor qilinsa, topshirilgani yo'qoladi"
+      },
+      "season": "Mavsum",
+      "seasonHint": "Faol qismdan keyin kontraktlar kompaniyalar hissasiga ta'sir qilmaydi",
+      "seasonPhase": {
+        "active": "Mavsumning faol qismi: yana {{time}}",
+        "final": "Natija belgilangan, mavsum tugashiga: {{time}}",
+        "over": "Mavsum tugagan"
+      },
+      "bonusReady": "Smena bonusi ×{{coef}} tayyor",
+      "bonusIn": "Smena bonusi ×{{coef}} tayyor bo'lishiga: {{time}}",
+      "influence": "Kompaniyalar ta'siri",
+      "influenceHint": "Mavsumda kontraktlar orqali kompaniyalarga kiritilgan kapital. Eng ko'p hissa yig'gan kompaniya g'olib bo'ladi",
+      "mine": "sizning hissangiz {{sum}} ₣",
+      "daysHours": "{{days}} kun {{hours}} soat",
+      "days": "{{days}} kun",
+      "check": {
+        "EarnFed": "{{fed}} ₣ ishlab topish",
+        "UnlockTech": "To'p texnologiyasini ochish",
+        "CraftOrBuy": "To'pni yasash yoki sotib olish",
+        "InstallEquip": "To'pni dokda robotga o'rnatish",
+        "UnlockTechNode": "Kerakli texnologiyani ochish",
+        "InHotbar": "Yo'lni tezkor panelga qo'shish",
+        "OwnProgram": "Katalogdan istalgan dasturni sotib olish",
+        "VisitedSatellites": "Sputniklarga borish: {{done}} / {{total}}",
+        "BuildCells": "Yo'l qurish: {{done}} / {{total}}",
+        "other": "Kontrakt sharti"
+      }
+    }
   },
   "compare": {
     "title": "Itemlarni taqqoslash",

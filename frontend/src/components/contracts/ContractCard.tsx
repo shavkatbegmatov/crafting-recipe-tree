@@ -132,7 +132,7 @@ export default function ContractCard({
         <div className="flex flex-col items-start sm:items-end gap-1 shrink-0">
           {contract.reward !== null && (
             <span className="flex items-center gap-1 text-sm font-mono text-dark-gold" title={t('contracts.reward')}>
-              <Coins size={14} /> {formatMoney(contract.reward)} F
+              <Coins size={14} /> {formatMoney(contract.reward)} ₣
             </span>
           )}
           {done ? (

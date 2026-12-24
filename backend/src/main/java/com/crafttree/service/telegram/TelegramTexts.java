@@ -184,6 +184,11 @@ public final class TelegramTexts {
                     Map.entry("contractsExpired", "просрочен"),
                     Map.entry("contractsNoDeadline", "без срока"),
                     Map.entry("contractsRemainingCount", "осталось поз.: {n}"),
+                    Map.entry("contractsGame", "🛰 <b>Из игры</b> · {age}"),
+                    Map.entry("contractsOffers", "📋 <b>Предложения компаний</b> · {age}"),
+                    Map.entry("contractsReceived", "получено {sum} ₣ (сдач: {n})"),
+                    Map.entry("contractsClaim", "можно забрать награду"),
+                    Map.entry("contractsManual", "📝 <b>Добавленные вручную ({n})</b>"),
                     Map.entry("durDayHour", "{d} дн {h} ч"),
                     Map.entry("durHourMin", "{h} ч {m} мин"),
                     Map.entry("durHour", "{h} ч"),
@@ -312,6 +317,11 @@ public final class TelegramTexts {
                     Map.entry("contractsExpired", "muddati o'tgan"),
                     Map.entry("contractsNoDeadline", "muddatsiz"),
                     Map.entry("contractsRemainingCount", "qolgan poz.: {n}"),
+                    Map.entry("contractsGame", "🛰 <b>O'yindan</b> · {age}"),
+                    Map.entry("contractsOffers", "📋 <b>Kompaniyalar takliflari</b> · {age}"),
+                    Map.entry("contractsReceived", "{sum} ₣ olindi (topshirish: {n})"),
+                    Map.entry("contractsClaim", "mukofotni olish mumkin"),
+                    Map.entry("contractsManual", "📝 <b>Qo'lda qo'shilganlar ({n})</b>"),
                     Map.entry("durDayHour", "{d} kun {h} s"),
                     Map.entry("durHourMin", "{h} s {m} daq"),
                     Map.entry("durHour", "{h} s"),
@@ -440,6 +450,11 @@ public final class TelegramTexts {
                     Map.entry("contractsExpired", "муддати ўтган"),
                     Map.entry("contractsNoDeadline", "муддатсиз"),
                     Map.entry("contractsRemainingCount", "қолган поз.: {n}"),
+                    Map.entry("contractsGame", "🛰 <b>Ўйиндан</b> · {age}"),
+                    Map.entry("contractsOffers", "📋 <b>Компаниялар таклифлари</b> · {age}"),
+                    Map.entry("contractsReceived", "{sum} ₣ олинди (топшириш: {n})"),
+                    Map.entry("contractsClaim", "мукофотни олиш мумкин"),
+                    Map.entry("contractsManual", "📝 <b>Қўлда қўшилганлар ({n})</b>"),
                     Map.entry("durDayHour", "{d} кун {h} с"),
                     Map.entry("durHourMin", "{h} с {m} дақ"),
                     Map.entry("durHour", "{h} с"),
@@ -568,6 +583,11 @@ public final class TelegramTexts {
                     Map.entry("contractsExpired", "overdue"),
                     Map.entry("contractsNoDeadline", "no deadline"),
                     Map.entry("contractsRemainingCount", "{n} item(s) left"),
+                    Map.entry("contractsGame", "🛰 <b>From the game</b> · {age}"),
+                    Map.entry("contractsOffers", "📋 <b>Company offers</b> · {age}"),
+                    Map.entry("contractsReceived", "{sum} ₣ received (deliveries: {n})"),
+                    Map.entry("contractsClaim", "reward ready to claim"),
+                    Map.entry("contractsManual", "📝 <b>Added manually ({n})</b>"),
                     Map.entry("durDayHour", "{d}d {h}h"),
                     Map.entry("durHourMin", "{h}h {m}m"),
                     Map.entry("durHour", "{h}h"),
@@ -1103,7 +1123,7 @@ public final class TelegramTexts {
         }
         String l = normalizeLang(lang);
         String corp = p.path("corporation").asText(null);
-        String title = p.path("title").asText();
+        String title = localizedTitle(p, l);
         String label = corp != null && !corp.isBlank() ? corp + " — " + title : title;
         String timeLeft = formatDurationMinutes(Math.max(1L, p.path("minutesLeft").asLong()), l);
         long pct = Math.max(0L, Math.min(100L, p.path("progressPct").asLong(0L)));
@@ -1116,6 +1136,17 @@ public final class TelegramTexts {
                 "pct", pct,
                 "rem", rem);
         return withLink(html, url, text(l, "openContracts"));
+    }
+
+    /** O'yindan kelgan kontrakt nomi to'rt tilda; qo'lda kiritilganida faqat {@code title}. */
+    private static String localizedTitle(JsonNode p, String lang) {
+        String field = switch (lang) {
+            case "uz" -> "titleUz";
+            case "uz-cyr" -> "titleUzCyr";
+            case "en" -> "titleEn";
+            default -> "title";
+        };
+        return firstNonBlank(p.path(field).asText(null), p.path("title").asText());
     }
 
     /**

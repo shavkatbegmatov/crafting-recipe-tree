@@ -1,11 +1,13 @@
 package com.crafttree;
 
+import com.crafttree.dto.GameContractsRequest;
 import com.crafttree.dto.MarketHubStatsDto;
 import com.crafttree.dto.MarketItemStatsDto;
 import com.crafttree.dto.MiningProfileDto;
 import com.crafttree.dto.MiningProfileRequest;
 import com.crafttree.entity.User;
 import com.crafttree.migration.V48__Map_chunk_summaries;
+import com.crafttree.service.GameContractService;
 import com.crafttree.service.GameMiningProfileService;
 import com.crafttree.service.MapBlockService;
 import com.crafttree.service.MarketService;
@@ -61,6 +63,9 @@ class SmokeIntegrationTest {
 
     @Autowired
     GameMiningProfileService miningService;
+
+    @Autowired
+    GameContractService contractStates;
 
     @Autowired
     MapBlockService blockService;
@@ -173,6 +178,48 @@ class SmokeIntegrationTest {
 
         jdbc.update("DELETE FROM users WHERE id = ?", id);
         assertThat(miningService.get(user).capturedAt()).isNull();
+    }
+
+    @Test
+    void gameContractsRequireTokenOrLogin() {
+        var read = rest.getForEntity("/api/contracts/game", String.class);
+        assertThat(read.getStatusCode()).isIn(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN);
+        var body = Map.of("capturedAt", "2026-12-01T00:00:00Z", "offers", List.of(), "active", List.of(),
+                "totals", List.of(), "mine", List.of());
+        var write = rest.postForEntity("/api/market/contracts", body, String.class);
+        assertThat(write.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    /** V50: real PostgreSQL'da saqlanadi, eskirog'i bosmaydi, muddati yaqini eslatma uchun topiladi. */
+    @Test
+    void gameContractsKeepNewestAndFindDeadlines() {
+        Long id = jdbc.queryForObject("INSERT INTO users (username, password_hash, referral_code) "
+                + "VALUES ('trader', 'x', 'TRADER01') RETURNING id", Long.class);
+        User user = User.builder().id(id).username("trader").build();
+        assertThat(contractStates.get(user).capturedAt()).isNull();
+
+        Instant at = Instant.parse("2026-12-01T10:00:00Z");
+        Instant deadline = at.plusSeconds(5 * 3600);
+        var active = new GameContractsRequest.Active("Marex", "SolarFarm", "SetAnchors", 1, 2, UUID.randomUUID(),
+                List.of(new GameContractsRequest.Amount("Quartz", 50)), List.of(), 2500, 1, 4, 10, 5, -7, at, deadline,
+                0, 0, 3, true, "Base", 0, 0, List.of(), false);
+        assertThat(contractStates.ingest(user, contracts(at, List.of(active))).saved()).isEqualTo(1);
+        assertThat(contractStates.ingest(user, contracts(at.minusSeconds(60), List.of())).skipped()).isEqualTo(1);
+        assertThat(contractStates.get(user).active()).singleElement()
+                .satisfies(c -> assertThat(c.instanceId()).isEqualTo(active.instanceId()));
+
+        assertThat(contractStates.upcoming(at, at.plusSeconds(24 * 3600))).singleElement()
+                .satisfies(u -> assertThat(u.userId()).isEqualTo(id));
+        assertThat(contractStates.upcoming(at, at.plusSeconds(3600))).isEmpty();
+
+        assertThat(contractStates.ingest(user, contracts(at.plusSeconds(60), List.of())).saved()).isEqualTo(1);
+        assertThat(contractStates.upcoming(at, at.plusSeconds(24 * 3600))).isEmpty();
+        jdbc.update("DELETE FROM users WHERE id = ?", id);
+        assertThat(contractStates.get(user).capturedAt()).isNull();
+    }
+
+    private static GameContractsRequest contracts(Instant at, List<GameContractsRequest.Active> active) {
+        return new GameContractsRequest(at, List.of(), active, List.of(), List.of(), null, null, false, null, 0);
     }
 
     /** Statistika SQL'i real PostgreSQL'da: davrdan oldingi holat, bo'sh snapshot, oxirgi kuzatuv. */

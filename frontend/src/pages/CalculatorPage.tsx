@@ -9,6 +9,8 @@ import { useContentWidth } from '../hooks/useContentWidth'
 import { useGoBack } from '../hooks/useGoBack'
 import { useAuth } from '../contexts/AuthContext'
 import { useContracts } from '../hooks/useContracts'
+import { useGameContracts } from '../hooks/useGameContracts'
+import { useNow } from '../hooks/useNow'
 import { useGameStorage } from '../hooks/useGameStorage'
 import { useInventory } from '../hooks/useInventory'
 import MaterialPicker, { type PickedItem } from '../components/items/MaterialPicker'
@@ -18,7 +20,9 @@ import { DEFAULT_CATEGORY_COLOR } from '../utils/constants'
 import { formatQty } from '../utils/decimal'
 import { toCalculatorItems } from '../utils/contracts'
 import { buildStockMap, toMissingCalculatorItems } from '../utils/contractEconomics'
+import { currentContracts, knownRequirements, parseNeed } from '../utils/gameContracts'
 import type { Contract } from '../api/contracts'
+import type { GameActiveContract } from '../api/gameContracts'
 
 const contractLabel = (c: Contract) => (c.corporation ? `${c.corporation} — ${c.title}` : c.title)
 
@@ -34,18 +38,40 @@ export default function CalculatorPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const contractParam = Number(searchParams.get('contract')) || null
   const missingParam = searchParams.get('missing') === '1'
+  const needParam = searchParams.get('need')
+  const needFor = (searchParams.get('for') ?? '').slice(0, 120)
+  const game = useGameContracts(!!user)
+  const now = useNow()
   const storages = useGameStorage(!!user && missingParam)
   const inventory = useInventory(!!user && missingParam)
 
   const [selected, setSelected] = useState<PickedItem[]>([])
-  /** Kalkulyatorga qoldig'i yuklangan kontrakt (banner uchun). */
-  const [loadedContract, setLoadedContract] = useState<Contract | null>(null)
+  /** Kalkulyatorga qoldig'i yuklangan kontrakt (banner va ro'yxat uchun); `g:` — o'yindagisi. */
+  const [loaded, setLoaded] = useState<{ key: string; label: string; done: boolean } | null>(null)
   const calc = useCalculator(selected)
 
   const loadContract = (c: Contract) => {
-    setSelected(toCalculatorItems(c))
-    setLoadedContract(c)
+    const left = toCalculatorItems(c)
+    setSelected(left)
+    setLoaded({ key: String(c.id), label: contractLabel(c), done: left.length === 0 })
   }
+  const gameLabel = (c: GameActiveContract) => `${c.stage.company} — ${getField(c.stage.templateName, 'name')}`
+  const loadGame = (c: GameActiveContract) => {
+    const left = toCalculatorItems({ requirements: knownRequirements(c.requirements) })
+    setSelected(left)
+    setLoaded({ key: `g:${c.instanceId}`, label: gameLabel(c), done: left.length === 0 })
+  }
+
+  // "/calculator?need=ID:MIQDOR,...&for=NOM" — o'yindagi kontrakt yoki taklifdan tayyor ro'yxat.
+  const appliedNeedRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (!needParam || appliedNeedRef.current === needParam) return
+    appliedNeedRef.current = needParam
+    const items = parseNeed(needParam)
+    if (items.length === 0) return
+    setSelected(items)
+    setLoaded(needFor ? { key: '', label: needFor, done: false } : null)
+  }, [needParam, needFor])
 
   // "/calculator?contract=ID[&missing=1]" — kontraktlar sahifasidan kelganda qoldiqni bir marta yuklaymiz.
   const appliedParamRef = useRef<string | null>(null)
@@ -63,10 +89,12 @@ export default function CalculatorPage() {
     } else {
       setSelected(toCalculatorItems(c))
     }
-    setLoadedContract(c)
+    setLoaded({ key: String(c.id), label: contractLabel(c), done: toCalculatorItems(c).length === 0 })
   }, [contractParam, missingParam, contracts, storages.data, storages.isLoading, inventory.data, inventory.isLoading])
 
   const openContracts = contracts?.filter((c) => !c.completed) ?? []
+  const gameContracts = currentContracts(game.data, now).filter((c) => c.requirements.length > 0)
+  const optionKeys = [...openContracts.map((c) => String(c.id)), ...gameContracts.map((c) => `g:${c.instanceId}`)]
 
   const colorOf = (code?: string) => categories?.find((c) => c.code === code)?.color || DEFAULT_CATEGORY_COLOR
 
@@ -94,11 +122,17 @@ export default function CalculatorPage() {
           <label htmlFor="calc-contract" className="text-xs text-skin-muted flex items-center gap-1.5">
             <ClipboardList size={14} className="text-dark-gold" /> {t('calculator.fromContract')}
           </label>
-          {openContracts.length > 0 ? (
+          {optionKeys.length > 0 ? (
             <select
               id="calc-contract"
-              value={loadedContract && openContracts.some((c) => c.id === loadedContract.id) ? loadedContract.id : ''}
+              value={loaded && optionKeys.includes(loaded.key) ? loaded.key : ''}
               onChange={(e) => {
+                const g = gameContracts.find((x) => `g:${x.instanceId}` === e.target.value)
+                if (g) {
+                  loadGame(g)
+                  setSearchParams({}, { replace: true })
+                  return
+                }
                 const c = openContracts.find((x) => x.id === Number(e.target.value))
                 if (!c) return
                 loadContract(c)
@@ -108,6 +142,11 @@ export default function CalculatorPage() {
                 focus:outline-none focus:border-dark-gold/50"
             >
               <option value="" disabled>{t('calculator.chooseContract')}</option>
+              {gameContracts.map((c) => (
+                <option key={c.instanceId} value={`g:${c.instanceId}`}>
+                  {t('calculator.gameContract', { name: gameLabel(c) })}
+                </option>
+              ))}
               {openContracts.map((c) => (
                 <option key={c.id} value={c.id}>{contractLabel(c)}</option>
               ))}
@@ -121,11 +160,11 @@ export default function CalculatorPage() {
         </div>
       )}
 
-      {loadedContract && (
+      {loaded && (
         <div className="panel px-3 py-2 text-xs text-skin-muted border-dark-gold/30">
-          {selected.length === 0 && toCalculatorItems(loadedContract).length === 0
-            ? t('calculator.contractDone', { name: contractLabel(loadedContract) })
-            : t('calculator.contractLoaded', { name: contractLabel(loadedContract) })}
+          {selected.length === 0 && loaded.done
+            ? t('calculator.contractDone', { name: loaded.label })
+            : t('calculator.contractLoaded', { name: loaded.label })}
         </div>
       )}
 

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CalendarPlus, Loader2, Save, X } from 'lucide-react'
 import type { Contract, SaveContractPayload } from '../../api/contracts'
@@ -11,12 +11,16 @@ import MaterialPicker, { type PickedItem } from '../items/MaterialPicker'
 interface Props {
   /** Berilmasa — yangi kontrakt. */
   initial?: Contract
+  /** Avval kiritilgan kontraktlar — korporatsiya, nom va loyihaga takliflar. */
+  suggestFrom?: readonly Contract[]
   onDone: () => void
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const QUICK_DAYS = [1, 2, 3, 7]
 const MAX_REWARD = 1_000_000_000
+/** O'yindagi kompaniyalar (hamma tilda bir xil yoziladi). */
+const COMPANIES = ['Marex', 'Valtera', 'Clarion']
 
 const inputCls =
   'w-full bg-dark-bg border border-dark-border rounded px-3 py-2 text-sm text-skin-base placeholder:text-skin-muted/50 focus:outline-none focus:border-dark-gold/50'
@@ -25,11 +29,18 @@ const labelCls = 'block text-[11px] font-medium text-skin-muted mb-1'
 /** Bo'sh matn → null (backend ham shunday saqlaydi). */
 const orNull = (s: string) => (s.trim() ? s.trim() : null)
 
+/** Takrorlanmas (harf kattaligiga qaramay) va bo'sh bo'lmagan qiymatlar. */
+function distinct(values: readonly (string | null)[]): string[] {
+  const seen = new Map<string, string>()
+  for (const v of values) if (v && !seen.has(v.toLowerCase())) seen.set(v.toLowerCase(), v)
+  return [...seen.values()]
+}
+
 /**
  * Kontrakt qo'shish / tahrirlash formasi. O'yindagi kontrakt oynasidagi maydonlar:
  * korporatsiya, nom, loyiha, raqam, mukofot, muddat va talablar (kasr miqdor bilan).
  */
-export default function ContractEditor({ initial, onDone }: Props) {
+export default function ContractEditor({ initial, suggestFrom, onDone }: Props) {
   const { t } = useTranslation()
   const create = useCreateContract()
   const update = useUpdateContract()
@@ -46,6 +57,15 @@ export default function ContractEditor({ initial, onDone }: Props) {
     initial?.requirements.map((r) => ({ id: r.itemId, quantity: r.requiredQuantity })) ?? [],
   )
   const [error, setError] = useState<string | null>(null)
+
+  const suggestions = useMemo(() => {
+    const past = suggestFrom ?? []
+    return {
+      corporation: distinct([...past.map((c) => c.corporation), ...COMPANIES]),
+      title: distinct(past.map((c) => c.title)),
+      project: distinct(past.map((c) => c.project)),
+    }
+  }, [suggestFrom])
 
   // Tahrirlashda topshirilgan miqdorlar saqlanib qoladi (kerakli miqdordan oshmagan holda).
   const deliveredOf = (itemId: number) => initial?.requirements.find((r) => r.itemId === itemId)?.deliveredQuantity ?? 0
@@ -90,21 +110,25 @@ export default function ContractEditor({ initial, onDone }: Props) {
     <form onSubmit={submit} className="panel p-4 space-y-4" aria-label={initial ? t('contracts.edit') : t('contracts.new')}>
       <h2 className="text-sm font-semibold text-skin-base">{initial ? t('contracts.edit') : t('contracts.new')}</h2>
 
+      <datalist id="contract-corporations">{suggestions.corporation.map((v) => <option key={v} value={v} />)}</datalist>
+      <datalist id="contract-titles">{suggestions.title.map((v) => <option key={v} value={v} />)}</datalist>
+      <datalist id="contract-projects">{suggestions.project.map((v) => <option key={v} value={v} />)}</datalist>
+
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
           <label className={labelCls} htmlFor="contract-corporation">{t('contracts.corporation')}</label>
           <input id="contract-corporation" value={corporation} maxLength={100} onChange={(e) => setCorporation(e.target.value)}
-            placeholder="MAREX" className={inputCls} />
+            placeholder="Marex" className={inputCls} list="contract-corporations" autoComplete="off" />
         </div>
         <div>
           <label className={labelCls} htmlFor="contract-title">{t('contracts.titleField')} *</label>
           <input id="contract-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)}
-            placeholder={t('contracts.titlePlaceholder')} className={inputCls} required />
+            placeholder={t('contracts.titlePlaceholder')} className={inputCls} list="contract-titles" autoComplete="off" required />
         </div>
         <div>
           <label className={labelCls} htmlFor="contract-project">{t('contracts.project')}</label>
           <input id="contract-project" value={project} maxLength={200} onChange={(e) => setProject(e.target.value)}
-            placeholder={t('contracts.projectPlaceholder')} className={inputCls} />
+            placeholder={t('contracts.projectPlaceholder')} className={inputCls} list="contract-projects" autoComplete="off" />
         </div>
         <div>
           <label className={labelCls} htmlFor="contract-ref">{t('contracts.referenceCode')}</label>
@@ -112,7 +136,7 @@ export default function ContractEditor({ initial, onDone }: Props) {
             placeholder="18207/23" className={`${inputCls} font-mono`} />
         </div>
         <div>
-          <label className={labelCls} htmlFor="contract-reward">{t('contracts.reward')} (F)</label>
+          <label className={labelCls} htmlFor="contract-reward">{t('contracts.reward')} (₣)</label>
           <input id="contract-reward" value={rewardText} inputMode="decimal" onChange={(e) => setRewardText(e.target.value)}
             placeholder="5000.00" className={`${inputCls} font-mono`} />
         </div>

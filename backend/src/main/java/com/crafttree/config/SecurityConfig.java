@@ -81,6 +81,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/market/map/bots").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/market/map/bots/live").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/market/map/mining").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/market/contracts").permitAll()
                 .requestMatchers("/api/market/**").authenticated()
                 // Public endpoints
                 .requestMatchers(HttpMethod.GET, "/api/**").permitAll()

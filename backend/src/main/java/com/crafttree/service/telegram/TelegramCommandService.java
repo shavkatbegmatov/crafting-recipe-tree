@@ -2,6 +2,7 @@ package com.crafttree.service.telegram;
 
 import com.crafttree.dto.BotTelemetryDto;
 import com.crafttree.dto.ContractDto;
+import com.crafttree.dto.GameContractsDto;
 import com.crafttree.dto.MarketBaseDto;
 import com.crafttree.entity.CraftItem;
 import com.crafttree.entity.OrderWatch;
@@ -10,9 +11,11 @@ import com.crafttree.entity.User;
 import com.crafttree.repository.OrderWatchRepository;
 import com.crafttree.repository.TelegramLinkRepository;
 import com.crafttree.repository.UserRepository;
+import com.crafttree.service.ContractNames;
 import com.crafttree.service.ContractService;
 import com.crafttree.service.GameBotLiveService;
 import com.crafttree.service.GameBotTrackService;
+import com.crafttree.service.GameContractService;
 import com.crafttree.service.MarketService;
 import com.crafttree.service.OrderStanding;
 import com.crafttree.service.RouteFinder;
@@ -21,6 +24,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -77,6 +82,7 @@ public class TelegramCommandService {
     private final OrderWatchRepository orderWatches;
     private final MarketService marketService;
     private final ContractService contractService;
+    private final GameContractService gameContractService;
 
     public void handleUpdate(JsonNode update) {
         handleUpdate(update, Instant.now());
@@ -671,8 +677,16 @@ public class TelegramCommandService {
         List<ContractDto> open = contractService.list(user, null).stream()
                 .filter(c -> !c.completed())
                 .toList();
+        Map<String, CraftItem> catalog = marketService.catalogByCode();
+        Set<String> codes = new LinkedHashSet<>();
+        String game = formatGameContracts(gameContractService.get(user), catalog, codes, lang, now);
         if (open.isEmpty()) {
-            telegram.reply(chatId, withLink(text(lang, "contractsEmpty"), link, linkLabel));
+            String body = game.isEmpty() ? text(lang, "contractsEmpty") : game;
+            if (codes.isEmpty()) {
+                telegram.reply(chatId, withLink(body, link, linkLabel));
+            } else {
+                telegram.reply(chatId, withLink(body, link, linkLabel), imageMode, List.copyOf(codes));
+            }
             return;
         }
         List<ContractDto> active = new ArrayList<>();
@@ -689,7 +703,6 @@ public class TelegramCommandService {
         ordered.addAll(expired);
 
         Map<Long, String> codeById = new HashMap<>();
-        Map<String, CraftItem> catalog = marketService.catalogByCode();
         if (catalog != null) {
             for (CraftItem ci : catalog.values()) {
                 if (ci.getId() != null && ci.getGameCode() != null && !ci.getGameCode().isBlank()) {
@@ -697,9 +710,10 @@ public class TelegramCommandService {
                 }
             }
         }
-        Set<String> codes = new LinkedHashSet<>();
 
-        StringBuilder html = new StringBuilder(text(lang, "contractsTitle", "n", ordered.size()));
+        StringBuilder html = new StringBuilder(game.isEmpty()
+                ? text(lang, "contractsTitle", "n", ordered.size())
+                : game + "\n\n" + text(lang, "contractsManual", "n", ordered.size()));
         int shown = 0;
         for (ContractDto c : ordered) {
             String line = "\n\n" + formatContractLine(c, lang, now);
@@ -718,6 +732,65 @@ public class TelegramCommandService {
             html.append("\n").append(text(lang, "routeMore", "n", ordered.size() - shown));
         }
         telegram.reply(chatId, withLink(html.toString(), link, linkLabel), imageMode, List.copyOf(codes));
+    }
+
+    /** O'yindagi olingan kontrakt; olinmagan bo'lsa — kompaniyalar takliflari. Ma'lumot bo'lmasa — bo'sh matn. */
+    private static String formatGameContracts(GameContractsDto game, Map<String, CraftItem> catalog, Set<String> codes,
+                                              String lang, Instant now) {
+        String age = formatAge(game.capturedAt(), now, lang);
+        List<GameContractsDto.Active> active = game.active().stream()
+                .filter(c -> c.expiresAt() == null || c.expiresAt().isAfter(now))
+                .toList();
+        if (!active.isEmpty()) {
+            StringBuilder sb = new StringBuilder(text(lang, "contractsGame", "age", age));
+            for (GameContractsDto.Active c : active) {
+                sb.append("\n📌 <b>").append(esc(stageLabel(c.stage(), lang))).append("</b>");
+                List<String> meta = new ArrayList<>();
+                meta.add(c.progressPct() + "%");
+                meta.add("🪙 " + formatPrice(c.reward() * (c.deliveredCount() == 0 && c.bonusCoef() > 1
+                        ? c.bonusCoef() : 1), lang) + " ₣");
+                meta.add(c.expiresAt() == null ? "∞ " + text(lang, "contractsNoDeadline")
+                        : "⏰ " + esc(formatRemaining(c.expiresAt(), now, lang)));
+                sb.append("\n").append(String.join(" · ", meta));
+                if (c.claimable()) {
+                    sb.append("\n✅ ").append(text(lang, "contractsClaim"));
+                }
+                if (c.deliveredCount() > 0) {
+                    sb.append("\n").append(text(lang, "contractsReceived",
+                            "sum", formatPrice(c.deliveredFed(), lang), "n", c.deliveredCount()));
+                }
+                for (GameContractsDto.Requirement r : c.requirements()) {
+                    sb.append("\n").append(r.delivered() >= r.required() ? "✔ " : "• ").append(esc(itemName(
+                                    catalog.get(MarketService.normalize(r.code())), r.code(), lang)))
+                            .append(": ").append(formatQty(r.delivered())).append(" / ").append(formatQty(r.required()))
+                            .append(" ").append(text(lang, r.pieces() ? "unitPcs" : "unitKg"));
+                    if (r.delivered() < r.required()) {
+                        addCode(codes, r.code());
+                    }
+                }
+            }
+            return sb.toString();
+        }
+        if (game.offers().isEmpty()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder(text(lang, "contractsOffers", "age", age));
+        for (GameContractsDto.Offer o : game.offers()) {
+            sb.append("\n• <b>").append(esc(stageLabel(o.stage(), lang))).append("</b>");
+            if (o.reward() > 0) {
+                sb.append(" · 🪙 ").append(formatPrice(o.reward(), lang)).append(" ₣");
+            }
+        }
+        return sb.toString();
+    }
+
+    private static String stageLabel(GameContractsDto.Stage s, String lang) {
+        return s.company() + " — " + ContractNames.in(s.templateName(), lang);
+    }
+
+    /** Miqdor ortiqcha nolsiz: 12.5, 50, 1200. */
+    private static String formatQty(double v) {
+        return BigDecimal.valueOf(v).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
     }
 
     private static void addCode(Set<String> codes, String code) {

@@ -110,7 +110,7 @@ export function toMissingCalculatorItems(
  * va mukofotga nisbatan sof foydasini hisoblaydi.
  */
 export function evaluateContract(
-  contract: Contract,
+  contract: Pick<Contract, 'requirements' | 'reward'>,
   stock: Map<number, StockEntry>,
   hubs: HubBook[],
 ): ContractEconomics {
