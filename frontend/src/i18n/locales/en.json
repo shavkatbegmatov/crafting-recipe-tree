@@ -490,7 +490,8 @@
     "noContracts": "No active contracts",
     "manageContracts": "Manage contracts",
     "contractLoaded": "Loaded the remaining requirements of “{{name}}”",
-    "contractDone": "“{{name}}” is fully completed — nothing left to calculate"
+    "contractDone": "“{{name}}” is fully completed — nothing left to calculate",
+    "gameContract": "{{name}} (from the game)"
   },
   "craftable": {
     "title": "What can I craft?",
@@ -753,7 +754,7 @@
   },
   "contracts": {
     "title": "My contracts",
-    "subtitle": "Save in-game contract requirements, track deliveries and calculate what's left",
+    "subtitle": "Contracts from the game, company offers and your own plans — with what is left, storage and profit",
     "menuLink": "Contracts",
     "loginRequired": "Log in to track contracts",
     "new": "New contract",
@@ -815,7 +816,68 @@
     "missingCost": "To buy (with stock)",
     "summaryReady": "ready from stock: {{count}}",
     "summaryReward": "Reward",
-    "summaryProfit": "Profit"
+    "summaryProfit": "Profit",
+    "manualTitle": "Added manually",
+    "manualEmpty": "You can also keep your own plan: “New contract” adds a contract with requirements, reward and deadline by hand.",
+    "game": {
+      "title": "From the game",
+      "updated": "updated {{ago}}",
+      "stale": "The data is outdated. Start the recorder and open the contracts window in the game — it will refresh by itself.",
+      "connectTitle": "Contracts straight from the game",
+      "connectText": "The recorder sends your current contract, delivered materials, deadline, offers from the three companies and the shift bonus — nothing to type in by hand.",
+      "connectStep1": "Run the recorder (version after 25 Dec 2026):",
+      "connectLink": "setup and download",
+      "connectStep2": "Open the contracts window in the game — the data will appear here.",
+      "offers": "Company offers",
+      "offersHint": "Only one contract can be taken at a time. The reward is paid for every full delivery; profit is based on market prices.",
+      "nothing": "There is no active contract and no offers in the game right now.",
+      "best": "Best deal",
+      "perDelivery": "Reward for one full delivery",
+      "bonusHint": "Shift bonus: the first delivery reward is multiplied by {{coef}}",
+      "duration": "Time to complete",
+      "stockDeliveries": "Your storage covers deliveries: {{n}}",
+      "calculate": "Calculate materials",
+      "zone": "Delivery zone",
+      "zoneHint": "Delivery zone — open on the map",
+      "claimable": "Conditions met — claim the reward in the game",
+      "received": "Received",
+      "deliveries": "deliveries: {{n}}",
+      "stageProgress": "Project stage",
+      "stageDelta": "+{{n}} per delivery",
+      "fromBase": "Materials are taken from the base storage",
+      "fromCargo": "A robot delivers materials from its cargo in the contract zone",
+      "refund": {
+        "Base": "If cancelled, delivered materials return to the nearest base",
+        "Box": "If cancelled, delivered materials stay in a box near the zone",
+        "Burn": "If cancelled, delivered materials are lost"
+      },
+      "season": "Season",
+      "seasonHint": "After the active part contracts no longer affect company contributions",
+      "seasonPhase": {
+        "active": "Active part of the season: {{time}} left",
+        "final": "Outcome locked in, season ends in {{time}}",
+        "over": "Season is over"
+      },
+      "bonusReady": "Shift bonus ×{{coef}} is ready",
+      "bonusIn": "Shift bonus ×{{coef}} in {{time}}",
+      "influence": "Company influence",
+      "influenceHint": "Capital invested in companies through contracts this season. The company with the largest contribution wins",
+      "mine": "your share {{sum}} ₣",
+      "daysHours": "{{days}}d {{hours}}h",
+      "days": "{{days}}d",
+      "check": {
+        "EarnFed": "Earn {{fed}} ₣",
+        "UnlockTech": "Research the gun technology",
+        "CraftOrBuy": "Craft or buy the gun",
+        "InstallEquip": "Equip the gun on a robot in the dock",
+        "UnlockTechNode": "Research the required technology",
+        "InHotbar": "Add the road to the hotbar",
+        "OwnProgram": "Buy any program from the catalog",
+        "VisitedSatellites": "Visit satellites: {{done}} / {{total}}",
+        "BuildCells": "Build road: {{done}} / {{total}}",
+        "other": "Contract condition"
+      }
+    }
   },
   "compare": {
     "title": "Compare items",

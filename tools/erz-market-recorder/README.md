@@ -278,6 +278,22 @@ jinslari bo'yicha ko'rsatadi: uzoqdan — har chunk asosiy jins rangida, yaqinla
 - Recorder har chunkning faqat oxirgi holatini saqlaydi; o'zgarmagan chunk qayta yuborilmaydi.
   Sayt ham eskiroq holatni yangisining ustiga yozmaydi.
 
+## Kontraktlar → saytdagi "Контракты" sahifasi
+
+O'yin kontraktlar holatini bitta xabarda yuboradi — `SCContractsState` (tur 28): uchta kompaniya takliflari,
+olingan kontrakt (retsept, topshirilgani, muddat, olingan pul), kompaniyalarga kiritilgan kapital, mavsum
+vaqtlari va smena bonusi. `contracts.py` uni o'qiydi (to'liq tuzilishi fayl boshida), o'zgarsa
+`POST /api/market/contracts` ga ketadi va faqat token egasiga ko'rinadi. Logda:
+
+```
+[2026-12-25 02:59:36] Kontraktlar: 3 taklif; olingani: Marex InstallExitCalibration
+```
+
+- Tuzilishi o'yin klientidagi `deserialize` dan olingan. O'yin yangilanib o'zgarsa, logda bir marta
+  «Kontraktlar xabari o'qilmadi» chiqadi, xom freym esa `data/raw/` da qoladi — shundan tuzatiladi.
+- Yangi loyiha, bosqich yoki topshiriq kodi `#40` ko'rinishida ketadi. Nomlari `contracts.py` dagi ro'yxatlar
+  oxiriga va 4 tilda `backend/src/main/resources/contracts/names.json` ga qo'shiladi.
+
 ## Botlar yo'li → xaritada
 
 Recorder o'z botlaringiz qayerda yurganini yig'adi va saytga yuboradi (`/api/market/map/bots`, o'sha

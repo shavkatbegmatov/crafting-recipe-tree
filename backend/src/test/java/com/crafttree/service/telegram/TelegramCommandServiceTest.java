@@ -2,6 +2,7 @@ package com.crafttree.service.telegram;
 
 import com.crafttree.dto.BotTelemetryDto;
 import com.crafttree.dto.ContractDto;
+import com.crafttree.dto.GameContractsDto;
 import com.crafttree.dto.MarketBaseDto;
 import com.crafttree.entity.CraftItem;
 import com.crafttree.entity.OrderWatch;
@@ -10,8 +11,10 @@ import com.crafttree.entity.User;
 import com.crafttree.repository.OrderWatchRepository;
 import com.crafttree.repository.TelegramLinkRepository;
 import com.crafttree.repository.UserRepository;
+import com.crafttree.service.ContractNames;
 import com.crafttree.service.ContractService;
 import com.crafttree.service.GameBotTrackService;
+import com.crafttree.service.GameContractService;
 import com.crafttree.service.MarketService;
 import com.crafttree.service.OrderStanding;
 import com.crafttree.service.RouteFinder;
@@ -59,6 +62,8 @@ class TelegramCommandServiceTest {
     MarketService marketService;
     @Mock
     ContractService contractService;
+    @Mock
+    GameContractService gameContractService;
     @InjectMocks
     TelegramCommandService commands;
 
@@ -337,6 +342,7 @@ class TelegramCommandServiceTest {
                 NOW.minusSeconds(3600), null, false, LocalDateTime.now(), LocalDateTime.now(),
                 List.of(new ContractDto.ContractRequirementDto(6L, new BigDecimal("2"), BigDecimal.ZERO)));
         when(contractService.list(user, null)).thenReturn(List.of(done, active, expired));
+        when(gameContractService.get(user)).thenReturn(game(List.of(), List.of()));
         when(marketService.catalogByCode()).thenReturn(Map.of(
                 "steel", CraftItem.builder().id(5L).gameCode("SteelPlate").build()));
 
@@ -353,5 +359,55 @@ class TelegramCommandServiceTest {
                 .contains("просрочен")
                 .contains("https://erz-online.uz/contracts");
         assertThat(reply.indexOf("📌")).isLessThan(reply.indexOf("⚠️"));
+    }
+
+    private static GameContractsDto.Stage stage(String company, String template) {
+        return new GameContractsDto.Stage(company, "CargoCatapult", ContractNames.project("CargoCatapult"),
+                template, ContractNames.template(template), null, 1);
+    }
+
+    private static GameContractsDto game(List<GameContractsDto.Offer> offers, List<GameContractsDto.Active> active) {
+        return new GameContractsDto(NOW.minusSeconds(300), offers, active, List.of(), null, null,
+                new GameContractsDto.ShiftBonus(false, null, 3));
+    }
+
+    @Test
+    @DisplayName("/contracts — o'yindagi olingan kontrakt: talablar, bonusli mukofot, muddat")
+    void gameContract() throws Exception {
+        stubLinked("ru");
+        when(contractService.list(user, null)).thenReturn(List.of());
+        when(marketService.catalogByCode()).thenReturn(Map.of(
+                "quartz", CraftItem.builder().id(5L).name("Кварц").gameCode("Quartz").build()));
+        when(gameContractService.get(user)).thenReturn(game(List.of(), List.of(new GameContractsDto.Active(
+                stage("Marex", "PourFoundation"), UUID.randomUUID(),
+                List.of(new GameContractsDto.Requirement("Quartz", 5L, false, 50, 12.5),
+                        new GameContractsDto.Requirement("Block", null, true, 4, 4)),
+                2500, 1, 4, 10, null, NOW, NOW.plusSeconds(4 * 3600), 0, 0, 3, true, "Base", 0, 0, List.of(),
+                false, 62))));
+
+        commands.handleUpdate(update("/contracts", "private"), NOW);
+
+        assertThat(captureMediaReply(List.of("Quartz")))
+                .contains("Из игры</b> · 5")
+                .contains("<b>Marex — Заливка фундамента</b>")
+                .containsPattern("62% · 🪙 7.?500 ₣ · ⏰ 4 ч")
+                .contains("• Кварц: 12.5 / 50 кг")
+                .contains("✔ Block: 4 / 4 шт")
+                .doesNotContain("Активных контрактов");
+    }
+
+    @Test
+    @DisplayName("/contracts — kontrakt olinmagan bo'lsa takliflar")
+    void gameOffers() throws Exception {
+        stubLinked("en");
+        when(contractService.list(user, null)).thenReturn(List.of());
+        when(gameContractService.get(user)).thenReturn(game(List.of(new GameContractsDto.Offer(
+                stage("Valtera", "SetAnchors"), List.of(), 900, 1, 0, 5, null, false, 86400L, 0)), List.of()));
+
+        commands.handleUpdate(update("/contracts", "private"), NOW);
+
+        assertThat(captureReply())
+                .contains("Company offers")
+                .contains("<b>Valtera — Anchoring</b> · 🪙 900.00 ₣");
     }
 }

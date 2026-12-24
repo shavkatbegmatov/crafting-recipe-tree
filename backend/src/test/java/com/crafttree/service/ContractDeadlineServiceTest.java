@@ -1,5 +1,6 @@
 package com.crafttree.service;
 
+import com.crafttree.dto.GameContractsDto;
 import com.crafttree.entity.Contract;
 import com.crafttree.entity.ContractRequirement;
 import com.crafttree.entity.CraftItem;
@@ -7,6 +8,7 @@ import com.crafttree.entity.NotificationType;
 import com.crafttree.entity.User;
 import com.crafttree.repository.ContractRepository;
 import com.crafttree.repository.NotificationRepository;
+import com.crafttree.repository.UserRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -18,6 +20,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
@@ -33,6 +37,10 @@ class ContractDeadlineServiceTest {
     NotificationRepository notificationRepository;
     @Mock
     NotificationService notificationService;
+    @Mock
+    GameContractService gameContractService;
+    @Mock
+    UserRepository userRepository;
     @InjectMocks
     ContractDeadlineService service;
 
@@ -102,5 +110,42 @@ class ContractDeadlineServiceTest {
         verify(notificationService).notifyUser(eq(user), eq(NotificationType.CONTRACT_DEADLINE),
                 isNull(), eq("/contracts"), params.capture());
         assertThat(params.getValue()).contains("\"stage\":\"3h\"").contains("\"key\":\"" + key3h + "\"");
+    }
+
+    private GameContractsDto.Active gameContract(UUID id, Instant expires, double delivered) {
+        var stage = new GameContractsDto.Stage("Marex", "CargoCatapult", ContractNames.project("CargoCatapult"),
+                "PourFoundation", ContractNames.template("PourFoundation"), null, 2);
+        return new GameContractsDto.Active(stage, id,
+                List.of(new GameContractsDto.Requirement("Quartz", null, false, 50, delivered)), 2500, 1, 4, 10, null,
+                NOW.minusSeconds(3600), expires, 1, 2500, 3, true, "Base", 0, 0, List.of(), false,
+                (int) (delivered * 2));
+    }
+
+    @Test
+    @DisplayName("o'yindagi kontrakt uchun ham eslatma: nomi 4 tilda; topshirib bo'lingani o'tkazib yuboriladi")
+    void remindsAboutGameContract() {
+        UUID id = UUID.randomUUID();
+        Instant dl = NOW.plusSeconds(2 * 3600);
+        when(contractRepository.findWithUpcomingDeadline(any(), any())).thenReturn(List.of());
+        when(gameContractService.upcoming(NOW, NOW.plus(ContractDeadlineService.WARN_24H))).thenReturn(List.of(
+                new GameContractService.Upcoming(1L, gameContract(id, dl, 10)),
+                new GameContractService.Upcoming(1L, gameContract(UUID.randomUUID(), dl, 50))));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(notificationRepository.existsByRecipientAndTypeAndParamsLike(anyLong(), anyString(), anyString()))
+                .thenReturn(false);
+
+        assertThat(service.checkDeadlines(NOW)).isEqualTo(1);
+        ArgumentCaptor<String> params = ArgumentCaptor.forClass(String.class);
+        verify(notificationService).notifyUser(eq(user), eq(NotificationType.CONTRACT_DEADLINE),
+                isNull(), eq("/contracts"), params.capture());
+        assertThat(params.getValue())
+                .contains("\"key\":\"g:" + id + "|3h|" + dl.getEpochSecond() + "\"")
+                .contains("\"corporation\":\"Marex\"")
+                .contains("\"title\":\"Заливка фундамента\"")
+                .contains("\"titleUz\":\"Poydevor quyish\"")
+                .contains("\"titleEn\":\"Pour Foundation\"")
+                .contains("\"progressPct\":20")
+                .contains("\"codes\":[\"Quartz\"]")
+                .doesNotContain("contractId");
     }
 }

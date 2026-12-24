@@ -1,0 +1,308 @@
+{
+  "projects": {
+    "SolarFarm": {
+      "name": "Солнечная ферма",
+      "nameUz": "Quyosh fermasi",
+      "nameEn": "Solar Farm",
+      "nameUzCyr": "Қуёш фермаси"
+    },
+    "SolarArray": {
+      "name": "Солнечный массив",
+      "nameUz": "Quyosh massivi",
+      "nameEn": "Solar Array",
+      "nameUzCyr": "Қуёш массиви"
+    },
+    "CargoCatapult": {
+      "name": "Грузовая катапульта",
+      "nameUz": "Yuk katapultasi",
+      "nameEn": "Cargo Catapult",
+      "nameUzCyr": "Юк катапультаси"
+    },
+    "DirectionFindingArray": {
+      "name": "Пеленгационный массив",
+      "nameUz": "Pelengatsiya massivi",
+      "nameEn": "Direction-Finding Array",
+      "nameUzCyr": "Пеленгация массиви"
+    },
+    "Introduction": {
+      "name": "Знакомство",
+      "nameUz": "Tanishuv",
+      "nameEn": "Introduction",
+      "nameUzCyr": "Танишув"
+    }
+  },
+  "templates": {
+    "SurveyMarkout": {
+      "name": "Разметка",
+      "nameUz": "Belgilash",
+      "nameEn": "Markout",
+      "nameUzCyr": "Белгилаш"
+    },
+    "DrillWells": {
+      "name": "Бурение скважин",
+      "nameUz": "Quduqlarni burg'ulash",
+      "nameEn": "Drill Wells",
+      "nameUzCyr": "Қудуқларни бурғулаш"
+    },
+    "SetAnchors": {
+      "name": "Анкерирование",
+      "nameUz": "Ankerlash",
+      "nameEn": "Anchoring",
+      "nameUzCyr": "Анкерлаш"
+    },
+    "PressureGrout": {
+      "name": "Инъекция состава",
+      "nameUz": "Qorishma quyish",
+      "nameEn": "Compound Injection",
+      "nameUzCyr": "Қоришма қуйиш"
+    },
+    "InstallPylons": {
+      "name": "Монтаж пилонов",
+      "nameUz": "Pilonlarni o'rnatish",
+      "nameEn": "Pylon Assembly",
+      "nameUzCyr": "Пилонларни ўрнатиш"
+    },
+    "ErectDrillMast": {
+      "name": "Монтаж буровой мачты",
+      "nameUz": "Burg'ulash machtasini o'rnatish",
+      "nameEn": "Erect Drill Mast",
+      "nameUzCyr": "Бурғулаш мачтасини ўрнатиш"
+    },
+    "InstallSolarFrame": {
+      "name": "Монтаж рамы",
+      "nameUz": "Ramani o'rnatish",
+      "nameEn": "Frame Assembly",
+      "nameUzCyr": "Рамани ўрнатиш"
+    },
+    "InstallBatterySection": {
+      "name": "Батарейная секция",
+      "nameUz": "Batareya seksiyasi",
+      "nameEn": "Battery Section",
+      "nameUzCyr": "Батарея секцияси"
+    },
+    "LinearSurveyMarkout": {
+      "name": "Линейная разметка",
+      "nameUz": "Chiziqli belgilash",
+      "nameEn": "Linear Markout",
+      "nameUzCyr": "Чизиқли белгилаш"
+    },
+    "PourFoundation": {
+      "name": "Заливка фундамента",
+      "nameUz": "Poydevor quyish",
+      "nameEn": "Pour Foundation",
+      "nameUzCyr": "Пойдевор қуйиш"
+    },
+    "InstallInitialSection": {
+      "name": "Начальная секция",
+      "nameUz": "Boshlang'ich seksiya",
+      "nameEn": "Initial Section",
+      "nameUzCyr": "Бошланғич секция"
+    },
+    "InstallTruss": {
+      "name": "Монтаж фермы",
+      "nameUz": "Fermani o'rnatish",
+      "nameEn": "Truss Assembly",
+      "nameUzCyr": "Фермани ўрнатиш"
+    },
+    "InstallGuideway": {
+      "name": "Направляющая магистраль",
+      "nameUz": "Yo'naltiruvchi magistral",
+      "nameEn": "Guideway",
+      "nameUzCyr": "Йўналтирувчи магистраль"
+    },
+    "InstallAccelerator": {
+      "name": "Монтаж ускорителя",
+      "nameUz": "Tezlatgichni o'rnatish",
+      "nameEn": "Accelerator",
+      "nameUzCyr": "Тезлатгични ўрнатиш"
+    },
+    "InstallExitCalibration": {
+      "name": "Секция выходной калибровки",
+      "nameUz": "Chiqish kalibrovkasi seksiyasi",
+      "nameEn": "Exit Calibration",
+      "nameUzCyr": "Чиқиш калибровкаси секцияси"
+    },
+    "InstallBrakingSection": {
+      "name": "Тормозная секция",
+      "nameUz": "Tormoz seksiyasi",
+      "nameEn": "Braking Section",
+      "nameUzCyr": "Тормоз секцияси"
+    },
+    "InstallCableTrunk": {
+      "name": "Кабельная магистраль",
+      "nameUz": "Kabel magistrali",
+      "nameEn": "Cable Trunk",
+      "nameUzCyr": "Кабель магистрали"
+    },
+    "InstallCentralModule": {
+      "name": "Центральный техмодуль",
+      "nameUz": "Markaziy texmodul",
+      "nameEn": "Central Module",
+      "nameUzCyr": "Марказий техмодуль"
+    },
+    "AssembleSupportMasts": {
+      "name": "Несущие мачты",
+      "nameUz": "Tayanch machtalar",
+      "nameEn": "Support Masts",
+      "nameUzCyr": "Таянч мачталар"
+    },
+    "InstallProtectiveFrame": {
+      "name": "Защитная рама",
+      "nameUz": "Himoya ramasi",
+      "nameEn": "Protective Frame",
+      "nameUzCyr": "Ҳимоя рамаси"
+    },
+    "DeploySensorPosts": {
+      "name": "Сенсорные посты",
+      "nameUz": "Sensor postlari",
+      "nameEn": "Sensor Posts",
+      "nameUzCyr": "Сенсор постлари"
+    },
+    "InstallReceiverAntennas": {
+      "name": "Приёмные антенны",
+      "nameUz": "Qabul qiluvchi antennalar",
+      "nameEn": "Receiver Antennas",
+      "nameUzCyr": "Қабул қилувчи антенналар"
+    },
+    "ChildContract1": {
+      "name": "Малый заказ",
+      "nameUz": "Kichik buyurtma",
+      "nameEn": "Small order",
+      "nameUzCyr": "Кичик буюртма"
+    },
+    "ChildContract2": {
+      "name": "Средний заказ",
+      "nameUz": "O'rta buyurtma",
+      "nameEn": "Medium order",
+      "nameUzCyr": "Ўрта буюртма"
+    },
+    "ChildContract3": {
+      "name": "Крупный заказ",
+      "nameUz": "Yirik buyurtma",
+      "nameEn": "Large order",
+      "nameUzCyr": "Йирик буюртма"
+    },
+    "ChildClarionArm": {
+      "name": "Вооружить робота",
+      "nameUz": "Robotni qurollantirish",
+      "nameEn": "Arm the robot",
+      "nameUzCyr": "Роботни қуроллантириш"
+    },
+    "ChildClarionProbes": {
+      "name": "Уничтожение зондов",
+      "nameUz": "Zondlarni yo'q qilish",
+      "nameEn": "Destroy probes",
+      "nameUzCyr": "Зондларни йўқ қилиш"
+    },
+    "ChildValteraProgram": {
+      "name": "Купить другую программу",
+      "nameUz": "Boshqa dastur sotib olish",
+      "nameEn": "Buy a program",
+      "nameUzCyr": "Бошқа дастур сотиб олиш"
+    },
+    "ChildValteraRoad": {
+      "name": "Постройка трассы",
+      "nameUz": "Yo'l qurish",
+      "nameEn": "Lay the road",
+      "nameUzCyr": "Йўл қуриш"
+    },
+    "ChildMarexSatellites": {
+      "name": "Посетить другие спутники",
+      "nameUz": "Boshqa sputniklarga borish",
+      "nameEn": "Visit other satellites",
+      "nameUzCyr": "Бошқа спутникларга бориш"
+    },
+    "ChildMarexHub": {
+      "name": "Посетить логистический хаб",
+      "nameUz": "Logistika habiga borish",
+      "nameEn": "Visit the logistics hub",
+      "nameUzCyr": "Логистика хабига бориш"
+    }
+  },
+  "hints": {
+    "ChildClarionArm": {
+      "name": "Открой технологию «Плазменная пушка», скрафти или купи пушку и установи её на робота.",
+      "nameUz": "«Плазменная пушка» texnologiyasini oching, plazma to'pini yasang yoki sotib oling va robotga o'rnating.",
+      "nameEn": "Research Plasma Gun, craft or buy one and equip it on the robot.",
+      "nameUzCyr": "«Плазменная пушка» технологиясини очинг, плазма тўпини ясанг ёки сотиб олинг ва роботга ўрнатинг."
+    },
+    "ChildClarionProbes": {
+      "name": "Найди и уничтожь 5 зондов на Карпо и Валетудо.",
+      "nameUz": "Karpo va Valetudoda 5 ta zondni toping va yo'q qiling.",
+      "nameEn": "Find and destroy 5 probes on Carpo and Valetudo.",
+      "nameUzCyr": "Карпо ва Валетудода 5 та зондни топинг ва йўқ қилинг."
+    },
+    "ChildValteraProgram": {
+      "name": "Открой технологию «Каталог программ» и купи любую программу.",
+      "nameUz": "«Каталог программ» texnologiyasini oching va istalgan dasturni sotib oling.",
+      "nameEn": "Research Program Catalog and buy any program.",
+      "nameUzCyr": "«Каталог программ» технологиясини очинг ва исталган дастурни сотиб олинг."
+    },
+    "ChildValteraRoad": {
+      "name": "Открой технологию «Дорожный сектор», добавь его в быструю панель и построй 50 клеток дороги.",
+      "nameUz": "«Дорожный сектор» texnologiyasini oching, uni tezkor panelga qo'shing va 50 katak yo'l quring.",
+      "nameEn": "Research Road Sector, add it to the hotbar and build 50 cells of road.",
+      "nameUzCyr": "«Дорожный сектор» технологиясини очинг, уни тезкор панелга қўшинг ва 50 катак йўл қуринг."
+    },
+    "ChildMarexSatellites": {
+      "name": "Открой технологию «Глобальная карта» и посети минимум три других спутника.",
+      "nameUz": "«Глобальная карта» texnologiyasini oching va kamida uchta boshqa sputnikka boring.",
+      "nameEn": "Research Global Map and visit at least three other satellites.",
+      "nameUzCyr": "«Глобальная карта» технологиясини очинг ва камида учта бошқа спутникка боринг."
+    },
+    "ChildMarexHub": {
+      "name": "Дойди до логистического хаба и купи в нём информацию.",
+      "nameUz": "Logistika habiga yetib boring va u yerdan ma'lumot sotib oling.",
+      "nameEn": "Reach the logistics hub and buy information there.",
+      "nameUzCyr": "Логистика хабига етиб боринг ва у ердан маълумот сотиб олинг."
+    },
+    "Marex:1": {
+      "name": "Реголит для смеси: новые корпуса базы",
+      "nameUz": "Qorishma uchun regolit: bazaning yangi korpuslari",
+      "nameEn": "Regolith for the mix: new base hulls",
+      "nameUzCyr": "Қоришма учун реголит: базанинг янги корпуслари"
+    },
+    "Marex": {
+      "name": "Реголит для смеси: фундамент под катапульту",
+      "nameUz": "Qorishma uchun regolit: katapulta poydevori",
+      "nameEn": "Regolith for the mix: catapult foundation",
+      "nameUzCyr": "Қоришма учун реголит: катапульта пойдевори"
+    },
+    "Valtera:1": {
+      "name": "Улучшение дока: укрепление опор",
+      "nameUz": "Dokni yaxshilash: tayanchlarni mustahkamlash",
+      "nameEn": "Dock upgrade: support reinforcement",
+      "nameUzCyr": "Докни яхшилаш: таянчларни мустаҳкамлаш"
+    },
+    "Valtera:2": {
+      "name": "Ремонт зарядника: обновление электродов",
+      "nameUz": "Zaryadlagichni ta'mirlash: elektrodlarni yangilash",
+      "nameEn": "Charger repair: electrode replacement",
+      "nameUzCyr": "Зарядлагични таъмирлаш: электродларни янгилаш"
+    },
+    "Valtera": {
+      "name": "Улучшение дока: гидроизоляция грузовой платформы",
+      "nameUz": "Dokni yaxshilash: yuk platformasini gidroizolyatsiyalash",
+      "nameEn": "Dock upgrade: cargo platform waterproofing",
+      "nameUzCyr": "Докни яхшилаш: юк платформасини гидроизоляциялаш"
+    },
+    "Clarion:1": {
+      "name": "Геологические пробы: анализ углеродистых пород",
+      "nameUz": "Geologik namunalar: uglerodli jinslar tahlili",
+      "nameEn": "Geological samples: carbonaceous rock analysis",
+      "nameUzCyr": "Геологик намуналар: углеродли жинслар таҳлили"
+    },
+    "Clarion:2": {
+      "name": "Геологические пробы: ионный анализ воды",
+      "nameUz": "Geologik namunalar: suvning ion tahlili",
+      "nameEn": "Geological samples: ionic water analysis",
+      "nameUzCyr": "Геологик намуналар: сувнинг ион таҳлили"
+    },
+    "Clarion": {
+      "name": "Геологические пробы: анализ кристаллического углерода",
+      "nameUz": "Geologik namunalar: kristall uglerod tahlili",
+      "nameEn": "Geological samples: crystalline carbon analysis",
+      "nameUzCyr": "Геологик намуналар: кристалл углерод таҳлили"
+    }
+  }
+}

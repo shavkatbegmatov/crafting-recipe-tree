@@ -32,6 +32,7 @@ from datetime import datetime
 
 import bot_mining
 import bot_tracks
+import contracts
 import erz_capture
 import market_db
 import mining_stats
@@ -49,8 +50,9 @@ BASES_FILE = os.path.join(HERE, 'bases.json')
 SITE_FILE = os.path.join(HERE, 'data', 'site.json')
 RAW_DIR = os.path.join(HERE, 'data', 'raw')
 # Tuzilishi hali to'liq o'rganilmagan xabarlar — keyin tahlil qilish uchun xom holda saqlanadi
-RAW_TYPES = {TYPE_USER_BASE_INVENTORY, TYPE_INIT_GAMEPLAY}
+RAW_TYPES = {TYPE_USER_BASE_INVENTORY, TYPE_INIT_GAMEPLAY, contracts.TYPE_CONTRACTS_STATE}
 RAW_MAX_BYTES = 50 * 1024 * 1024
+CONTRACTS_REFRESH = 60.0     # kontraktlar o'zgarmagan bo'lsa ham shuncha soniyada bir tasdiqlanadi
 RAW_LOOKBACK = 10     # saqlangan kirish freymi shuncha oxirgi fayldan qidiriladi
 
 
@@ -214,6 +216,8 @@ class Recorder:
         self._mining_last: dict[str, dict] = {}         # bot -> oxirgi qazish holati (konsol xulosasi uchun)
         # Qazish ko'paytmalari (ko'nikmalar, bur, korpus) — xaritadagi hujayra oynasi uchun
         self.stats = mining_stats.MiningStats(_load_json(market_db.get_meta(db, site_sync.MINING_META)))
+        self._contracts = _load_json(market_db.get_meta(db, site_sync.CONTRACTS_META))
+        self._contracts_unread = False
         self.pusher = pusher
         self.live = live           # site_sync.LivePusher: botlar joyi saytga real vaqtda
         self.raw_dir = raw_dir
@@ -262,6 +266,7 @@ class Recorder:
             self.on_map_chunks(chunks, ts)
         self.on_bot_frame(frame, ts)
         self.on_mining_stats(frame, ts)
+        self.on_contracts(frame, ts)
 
     def on_mining_stats(self, frame: bytes, ts: float):
         """Ko'nikma darajasi yoki bot jihozi o'zgarsa — saqlab, saytga yuborishga qo'yadi."""
@@ -275,6 +280,31 @@ class Recorder:
         if self.verbose:
             skills = ', '.join(f'{k} ×{v["mult"]:.2f}' for k, v in self.stats.skills.items())
             print(f'[{_stamp(ts)}] Qazish ko\'paytmalari: {skills or "—"}; botlar: {len(self.stats.bots)}')
+        if self.pusher:
+            self.pusher.notify()
+
+    def on_contracts(self, frame: bytes, ts: float):
+        """Kontraktlar (takliflar, olingani, mavsum) — oxirgi holat saqlanadi, saytga Pusher yuboradi."""
+        state = contracts.find_contracts(frame)
+        if state is None:
+            if frame[:1] == bytes([contracts.TYPE_CONTRACTS_STATE]) and not self._contracts_unread:
+                # O'yin yangilanib tuzilishi o'zgargan bo'lishi mumkin — xom freym `data/raw` da qoladi
+                self._contracts_unread = True
+                print(f'[{_stamp(ts)}] Kontraktlar xabari o\'qilmadi ({len(frame)} bayt) — format o\'zgargan bo\'lishi mumkin')
+            return
+        prev = self._contracts or {}
+        changed = {k: v for k, v in prev.items() if k != 'captured'} != state
+        if not changed and ts - prev.get('captured', 0.0) < CONTRACTS_REFRESH:
+            return
+        self._contracts = {'captured': ts, **state}
+        try:
+            market_db.set_meta(self.db, site_sync.CONTRACTS_META, json.dumps(self._contracts, ensure_ascii=False))
+        except sqlite3.OperationalError:
+            self.db.rollback()
+            return
+        if changed and self.verbose:
+            taken = ', '.join(f'{c["company"]} {c["template"]}' for c in state['active'])
+            print(f'[{_stamp(ts)}] Kontraktlar: {len(state["offers"])} taklif; olingani: {taken or "—"}')
         if self.pusher:
             self.pusher.notify()
 

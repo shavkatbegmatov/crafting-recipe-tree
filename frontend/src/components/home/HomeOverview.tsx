@@ -5,6 +5,7 @@ import { ArrowRight, ClipboardList, Clock, Coins, Hammer, LayoutDashboard, Route
 import { useLocalizedField } from '../../hooks/useLanguage'
 import { useCategories, useItems } from '../../hooks/useItems'
 import { useContracts } from '../../hooks/useContracts'
+import { useGameContracts } from '../../hooks/useGameContracts'
 import { useInventory } from '../../hooks/useInventory'
 import { useGameStorage } from '../../hooks/useGameStorage'
 import { useCraftable } from '../../hooks/useCraftable'
@@ -17,6 +18,7 @@ import DeadlineBadge from '../contracts/DeadlineBadge'
 import ItemImageIcon from '../ui/ItemImageIcon'
 import Spinner from '../ui/Spinner'
 import { contractProgress, groupContracts } from '../../utils/contracts'
+import { currentContracts } from '../../utils/gameContracts'
 import { DEFAULT_CATEGORY_COLOR } from '../../utils/constants'
 import { bestHubRows, hubProfit } from '../../utils/craftProfit'
 import { formatKg, formatPrice, formatSigned, humanizeCode, intlLocale, relativeTime } from '../../utils/market'
@@ -68,6 +70,7 @@ export default function HomeOverview() {
   const items = useItems()
   const categories = useCategories()
   const contracts = useContracts()
+  const game = useGameContracts()
   const now = useNow(60_000)
   const inventory = useInventory()
   const storages = useGameStorage()
@@ -100,7 +103,21 @@ export default function HomeOverview() {
     [storages.data, market.hubs],
   )
   const fresh = useMemo(() => marketFreshness(market.hubs), [market.hubs])
-  const activeContracts = useMemo(() => groupContracts(contracts.data ?? [], now).active, [contracts.data, now])
+  // O'yinda olingani birinchi, keyin qo'lda kiritilganlari
+  const activeContracts = useMemo(() => [
+    ...currentContracts(game.data, now).map((c) => ({
+      key: `g:${c.instanceId}`,
+      label: `${c.stage.company} — ${getField(c.stage.templateName, 'name')}`,
+      pct: c.progressPct,
+      deadline: c.expiresAt,
+    })),
+    ...groupContracts(contracts.data ?? [], now).active.map((c) => ({
+      key: String(c.id),
+      label: c.corporation ? `${c.corporation} — ${c.title}` : c.title,
+      pct: Math.round(contractProgress(c) * 100),
+      deadline: c.deadline,
+    })),
+  ], [contracts.data, game.data, now, getField])
 
   const fully = craftable.data?.filter((c) => c.fullyCraftable) ?? []
   const chain = craftable.data?.filter(isChainCraftable) ?? []
@@ -295,21 +312,17 @@ export default function HomeOverview() {
             to="/contracts"
           >
             <ul className="space-y-2">
-              {activeContracts.slice(0, TOP).map((c) => {
-                const label = c.corporation ? `${c.corporation} — ${c.title}` : c.title
-                const pct = Math.round(contractProgress(c) * 100)
-                return (
-                  <li key={c.id} className="flex items-center justify-between gap-2 text-xs min-w-0">
-                    <div className="min-w-0 flex-1">
-                      <Link to="/contracts" className="block truncate text-skin-base hover:text-skin-accent transition-colors">
-                        {label}
-                      </Link>
-                      <span className="text-[11px] font-mono text-skin-muted">{pct}%</span>
-                    </div>
-                    <DeadlineBadge deadline={c.deadline} now={now} />
-                  </li>
-                )
-              })}
+              {activeContracts.slice(0, TOP).map((c) => (
+                <li key={c.key} className="flex items-center justify-between gap-2 text-xs min-w-0">
+                  <div className="min-w-0 flex-1">
+                    <Link to="/contracts" className="block truncate text-skin-base hover:text-skin-accent transition-colors">
+                      {c.label}
+                    </Link>
+                    <span className="text-[11px] font-mono text-skin-muted">{c.pct}%</span>
+                  </div>
+                  <DeadlineBadge deadline={c.deadline} now={now} />
+                </li>
+              ))}
             </ul>
           </Tile>
         )}

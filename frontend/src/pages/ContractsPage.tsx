@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, ChevronDown, ChevronRight, ClipboardList, LogIn, Plus, Warehouse } from 'lucide-react'
+import { ArrowLeft, ChevronDown, ChevronRight, ClipboardList, LogIn, PenLine, Plus, Warehouse } from 'lucide-react'
 import type { Contract } from '../api/contracts'
 import { useAuth } from '../contexts/AuthContext'
 import { useContracts } from '../hooks/useContracts'
+import { useGameContracts } from '../hooks/useGameContracts'
 import { useGameStorage } from '../hooks/useGameStorage'
 import { useInventory } from '../hooks/useInventory'
 import { useMarketHubs } from '../hooks/useMarket'
@@ -14,6 +15,7 @@ import { useGoBack } from '../hooks/useGoBack'
 import { useNow } from '../hooks/useNow'
 import ContractCard from '../components/contracts/ContractCard'
 import ContractEditor from '../components/contracts/ContractEditor'
+import GameContractsSection from '../components/contracts/GameContractsSection'
 import TelegramConnect from '../components/market/TelegramConnect'
 import Spinner from '../components/ui/Spinner'
 import { groupContracts, type ContractState } from '../utils/contracts'
@@ -33,6 +35,7 @@ export default function ContractsPage() {
   const goBack = useGoBack('/')
   const now = useNow()
   const { data: contracts, isLoading, isError } = useContracts(!!user)
+  const game = useGameContracts(!!user, true)
   const storages = useGameStorage(!!user)
   const inventory = useInventory(!!user)
   const market = useMarketHubs(!!user)
@@ -61,23 +64,7 @@ export default function ContractsPage() {
     return map
   }, [contracts, stockMap, market.hubs])
 
-  if (!user) {
-    return (
-      <div className={`${contentWidth} text-center py-16`}>
-        <ClipboardList size={32} className="mx-auto text-skin-dark mb-3" />
-        <p className="text-sm text-skin-muted mb-4">{t('contracts.loginRequired')}</p>
-        <Link
-          to="/login"
-          className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg
-            bg-dark-gold/15 text-dark-gold border border-dark-gold/30 hover:bg-dark-gold/25 transition-colors"
-        >
-          <LogIn size={13} /> {t('auth.login')}
-        </Link>
-      </div>
-    )
-  }
-
-  const groups = groupContracts(contracts ?? [], now)
+  const groups = useMemo(() => groupContracts(contracts ?? [], now), [contracts, now])
   const summary = useMemo(() => {
     let readyFromStock = 0
     let rewardSum = 0
@@ -95,11 +82,27 @@ export default function ContractsPage() {
     return { readyFromStock, rewardSum, netProfitSum, profitCount }
   }, [groups.active, economicsById])
 
+  if (!user) {
+    return (
+      <div className={`${contentWidth} text-center py-16`}>
+        <ClipboardList size={32} className="mx-auto text-skin-dark mb-3" />
+        <p className="text-sm text-skin-muted mb-4">{t('contracts.loginRequired')}</p>
+        <Link
+          to="/login"
+          className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg
+            bg-dark-gold/15 text-dark-gold border border-dark-gold/30 hover:bg-dark-gold/25 transition-colors"
+        >
+          <LogIn size={13} /> {t('auth.login')}
+        </Link>
+      </div>
+    )
+  }
+
   const renderList = (list: Contract[]) => (
     <div className="space-y-3">
       {list.map((c) =>
         editing === c.id ? (
-          <ContractEditor key={c.id} initial={c} onDone={() => setEditing(null)} />
+          <ContractEditor key={c.id} initial={c} suggestFrom={contracts} onDone={() => setEditing(null)} />
         ) : (
           <ContractCard
             key={c.id}
@@ -161,7 +164,24 @@ export default function ContractsPage() {
         )}
       </div>
 
-      {editing === 'new' && <ContractEditor onDone={() => setEditing(null)} />}
+      {editing === 'new' && <ContractEditor suggestFrom={contracts} onDone={() => setEditing(null)} />}
+
+      {game.data && (
+        <GameContractsSection
+          data={game.data}
+          stock={stockMap}
+          hubs={market.hubs}
+          hasStockData={hasStockData}
+          hubLabelOf={hubLabelOf}
+          now={now}
+        />
+      )}
+
+      {game.data?.capturedAt && (contracts?.length ?? 0) > 0 && (
+        <h2 className="flex items-center gap-1.5 text-sm font-medium text-skin-base">
+          <PenLine size={15} className="text-dark-gold" /> {t('contracts.manualTitle')}
+        </h2>
+      )}
 
       {!isLoading && !isError && groups.active.length > 0 && (
         <div className="panel px-3.5 py-2.5 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs">
@@ -197,7 +217,11 @@ export default function ContractsPage() {
         <div className="py-8 text-center text-sm text-red-400">{t('common.loadFailed')}</div>
       ) : (contracts?.length ?? 0) === 0 ? (
         editing !== 'new' && (
-          <div className="panel py-10 px-4 text-center text-sm text-skin-dark">{t('contracts.empty')}</div>
+          game.data?.capturedAt ? (
+            <p className="text-xs text-skin-dark">{t('contracts.manualEmpty')}</p>
+          ) : (
+            <div className="panel py-10 px-4 text-center text-sm text-skin-dark">{t('contracts.empty')}</div>
+          )
         )
       ) : (
         <div className="space-y-6">
