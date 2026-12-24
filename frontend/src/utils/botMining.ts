@@ -21,6 +21,9 @@ export interface BotMining {
 
 const isWasteRock = (code: string) => code.toLowerCase() === WASTE_ROCK
 
+/** Qazib olinadigan (kg bilan o'lchanadigan) narsami: mineral yoki bo'sh jins. */
+export const isMineral = (code: string) => isWasteRock(code) || MINERALS.includes(code)
+
 /**
  * Botning joriy qazish seansi yoki null: seans yo'q, bot bazada yoki oxirgi qadam
  * bot oxirgi ko'ringan paytdan `MINING_STALE_MS` dan eski.
@@ -84,6 +87,6 @@ export function cargoPartial(telemetry: BotTelemetry): boolean {
   const cargo = telemetry.cargo?.filter((c) => c.amount > 0) ?? []
   if (cargo.length === 0) return false
   if (telemetry.cargoFull != null) return !telemetry.cargoFull
-  if (telemetry.cargoKg == null || !cargo.every((c) => isWasteRock(c.code) || MINERALS.includes(c.code))) return false
+  if (telemetry.cargoKg == null || !cargo.every((c) => isMineral(c.code))) return false
   return telemetry.cargoKg > cargo.reduce((s, c) => s + c.amount, 0) * 1.02 + 5
 }

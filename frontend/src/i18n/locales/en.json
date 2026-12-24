@@ -1339,10 +1339,19 @@
       "idleShort": "zZz",
       "idleMin": "zZz {{min}}m",
       "cargo": "Cargo",
-      "cargoValueHint": "What buyers on the market would pay for this cargo right now. Anything without a buyer is not counted",
+      "cargoValueHint": "What the whole cargo would fetch at one hub — “{{hub}}” (prices: {{when}}), the best place for it. Anything without a buyer is not counted. Click to compare hubs",
       "cargoPartial": "Only part of the cargo is known. Re-enter the game to see all of it",
       "kg": "kg",
       "noEnergy": "Out of energy"
+    },
+    "cargoHubs": {
+      "title": "Where to sell",
+      "unsold": "{{kg}} kg won’t sell",
+      "unsoldHint": "This hub has no buyers for this part of the cargo, or they need less",
+      "ageHint": "When the recorder last saw this hub’s prices",
+      "staleHint": "These prices are old and may have changed. Open this hub’s market in the game to refresh them",
+      "split": "Split across hubs: {{value}} ₣",
+      "splitHint": "If each mineral goes to the hub that pays the most for it"
     },
     "botMining": {
       "toggle": "Mining: what and how much the bot is mining",

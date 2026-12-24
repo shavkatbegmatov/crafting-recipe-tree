@@ -13,6 +13,7 @@ import { useMapBots, useMapHistory, useMapOverview, useMiningProfile } from '../
 import { useMarketHubs } from '../hooks/useMarket'
 import { useNow } from '../hooks/useNow'
 import { useThrottledValue } from '../hooks/useThrottledValue'
+import BotCargoHubs from '../components/map/BotCargoHubs'
 import BotMiningInfo from '../components/map/BotMiningInfo'
 import BotWatchSettings from '../components/map/BotWatchSettings'
 import DepositFinderPanel from '../components/map/DepositFinderPanel'
@@ -40,6 +41,7 @@ import MineralValueTable from '../components/map/MineralValueTable'
 import type { ChunkBounds, MapView } from '../utils/mapView'
 import { formatPrice, intlLocale, relativeTime } from '../utils/market'
 import { saleRevenue } from '../utils/miningValue'
+import { cargoSeller } from '../utils/cargoSale'
 
 /**
  * O'yin xaritasi: recorder o'yin trafigidan yig'gan chunk'lar va foydalanuvchi botlarining yo'li.
@@ -251,6 +253,7 @@ export default function MapPage() {
   })), [visibleBots, at])
 
   const sale = useMemo(() => saleRevenue(market.hubs), [market.hubs])
+  const sellCargo = useMemo(() => cargoSeller(market.hubs), [market.hubs])
   const trackFrom = botsData ? Date.parse(botsData.from) : 0
 
   const clearHighlight = () => setParams((p) => {
@@ -615,7 +618,8 @@ export default function MapPage() {
                         const idleMin = tel ? botIdleMinutes(tel, now) : null
                         const cargoOpen = expandedCargo === b.id
                         const cargoItems = tel?.cargo?.filter((c) => c.amount > 0) ?? []
-                        const cargoEst = tel?.cargo ? botCargoValue(tel.cargo, sale) : null
+                        const cargoSales = sellCargo(cargoItems)
+                        const bestSale = cargoSales[0]
                         const partial = tel != null && cargoPartial(tel)
                         const mining = tel ? botMining(tel, b.lastSeenAt ? Date.parse(b.lastSeenAt) : null) : null
                         return (
@@ -729,12 +733,17 @@ export default function MapPage() {
                                       >
                                         <Package size={10} className="text-dark-gold/80 shrink-0" />
                                         {formatBotCargo(tel.cargoKg, locale)} {t('map.botStatus.kg')}
-                                        {cargoEst != null && (
+                                        {bestSale && (
                                           <span
                                             className="text-green-300/90"
-                                            title={t(partial ? 'map.botStatus.cargoPartial' : 'map.botStatus.cargoValueHint')}
+                                            title={partial
+                                              ? t('map.botStatus.cargoPartial')
+                                              : t('map.botStatus.cargoValueHint', {
+                                                hub: bestSale.hubName,
+                                                when: bestSale.capturedAt ? relativeTime(bestSale.capturedAt, locale, now) : '—',
+                                              })}
                                           >
-                                            · {partial ? '≥' : '≈'} {formatPrice(cargoEst, locale)} ₣
+                                            · {partial ? '≥' : '≈'} {formatPrice(bestSale.revenue, locale)} ₣
                                           </span>
                                         )}
                                       </button>
@@ -762,6 +771,15 @@ export default function MapPage() {
                                     ))}
                                     {partial && <li className="text-amber-300/90">{t('map.botStatus.cargoPartial')}</li>}
                                   </ul>
+                                )}
+                                {cargoOpen && (
+                                  <BotCargoHubs
+                                    sales={cargoSales}
+                                    split={botCargoValue(cargoItems, sale)}
+                                    partial={partial}
+                                    now={now}
+                                    locale={locale}
+                                  />
                                 )}
                               </div>
                             )}

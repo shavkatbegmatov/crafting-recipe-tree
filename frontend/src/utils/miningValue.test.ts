@@ -18,6 +18,9 @@ describe('MINERALS', () => {
     expect(MINERALS).toContain('Wolframite')
     expect(MINERALS).toContain('Zircon')
     expect(MINERALS).not.toContain('Plastic')
+    // o'yin yo'ldosh ro'yxatida ko'rsatmaydi, lekin bloklardan chiqadi
+    expect(MINERALS).toEqual(expect.arrayContaining(['Rhodium', 'Cobaltite']))
+    expect(MINERALS).not.toContain('WasteRock')
   })
 })
 

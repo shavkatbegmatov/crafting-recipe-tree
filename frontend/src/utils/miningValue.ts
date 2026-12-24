@@ -2,11 +2,18 @@ import type { MarketItemPrice, MarketOrder } from '../api/market'
 import type { CraftItem } from '../api/types'
 import { normCode } from './craftProfit'
 import { amountAtBest } from './itemMarket'
+import { ALL_ORES } from './mapDepositInfo'
 import { SATELLITES, miningSites, type Satellite } from './mapSatellites'
 import { sellInto, type HubBook, type Sale } from './trade'
 
-/** Yo'ldoshlarda uchraydigan barcha minerallar (o'yin kodlari) — yo'ldoshlar tartibida, takrorsiz. */
-export const MINERALS: readonly string[] = [...new Set(SATELLITES.flatMap((s) => [...s.minerals, ...s.rare]))]
+/**
+ * Qazib olinadigan barcha minerallar (o'yin kodlari), takrorsiz: avval yo'ldoshlar tartibida, keyin o'yin
+ * yo'ldosh ro'yxatida ko'rsatmaydigan, lekin kon bloklaridan chiqadiganlari (Rhodium, Cobaltite).
+ */
+export const MINERALS: readonly string[] = [...new Set([
+  ...SATELLITES.flatMap((s) => [...s.minerals, ...s.rare]),
+  ...ALL_ORES.filter((c) => c !== 'WasteRock'),
+])]
 
 export interface MineralQuote {
   hubId: string

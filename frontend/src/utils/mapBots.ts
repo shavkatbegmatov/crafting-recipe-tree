@@ -286,7 +286,10 @@ export function formatBotCargo(kg: number, locale: string): string {
   return kg.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })
 }
 
-/** Bot trumidagi yukni hozir xaridorlarga sotish tushumi, ₣; xaridori yo'q qismi hisobga kirmaydi. */
+/**
+ * Bot trumidagi yukni hozir xaridorlarga sotish tushumi, ₣ — har mineral o'zi eng qimmat turadigan habda;
+ * xaridori yo'q qismi hisobga kirmaydi. Bitta habda sotish — `cargoSeller` (`utils/cargoSale.ts`).
+ */
 export function botCargoValue(
   cargo: readonly BotCargoItem[] | null | undefined,
   sale: SaleRevenue,

@@ -13,6 +13,7 @@ import Spinner from '../ui/Spinner'
 import SatelliteBadges from './SatelliteBadges'
 import { satelliteName } from '../../utils/mapSatellites'
 import { formatKg, formatPrice, formatSignedPct, humanizeCode, intlLocale } from '../../utils/market'
+import { BLOCK_ORES } from '../../utils/oreBlocks'
 import { mineralValues, type MineralQuote, type MineralValue } from '../../utils/miningValue'
 import { processingByMaterial, type ProcessingOption } from '../../utils/processing'
 import { hubLabel, isStale, sortByKey } from '../../utils/trade'
@@ -195,6 +196,12 @@ export default function MineralValueTable() {
                             </span>
                             {rare && <span className="text-[10px] text-skin-dark">{t('mining.rare')}</span>}
                             <SatelliteBadges satellite={satellite} />
+                          </span>
+                        ))}
+                        {/* Yo'ldosh ro'yxatida yo'q ruda — qaysi jins blokidan chiqishi */}
+                        {v.sites.length === 0 && BLOCK_ORES.filter((o) => o.oreCode === v.code).map((o) => (
+                          <span key={o.kindKey} className="text-skin-muted" title={t(`map.formation.${o.kindKey}`)}>
+                            {t(`map.cell.${o.rockKey}`)} {o.shape.replace('x', '×')}
                           </span>
                         ))}
                       </span>

@@ -1339,10 +1339,19 @@
       "idleShort": "zZz",
       "idleMin": "zZz {{min}} daq",
       "cargo": "Trum",
-      "cargoValueHint": "Bozordagi xaridorlar shu yukka hozir qancha beradi. Xaridori yo'q qismi hisobga olinmagan",
+      "cargoValueHint": "Butun yukka bitta habda shuncha berishadi — «{{hub}}» (narxlar: {{when}}), eng foydalisi shu. Xaridori yo'q qismi hisobga olinmagan. Hablarni solishtirish uchun bosing",
       "cargoPartial": "Yukning faqat bir qismi ma'lum. Hammasini ko'rish uchun o'yinga qayta kiring",
       "kg": "kg",
       "noEnergy": "Energiya tugagan"
+    },
+    "cargoHubs": {
+      "title": "Qayerda sotish",
+      "unsold": "{{kg}} kg ni olishmaydi",
+      "unsoldHint": "Yukning shu qismiga habda xaridor yo'q yoki ularga kamroq kerak",
+      "ageHint": "Recorder bu hab narxlarini oxirgi marta qachon ko'rgan",
+      "staleHint": "Narxlar eski, o'zgargan bo'lishi mumkin. Yangilash uchun o'yinda shu hab bozorini oching",
+      "split": "Turli hablarga bo'lib sotilsa: {{value}} ₣",
+      "splitHint": "Har mineral eng qimmat olinadigan habga olib borilsa"
     },
     "botMining": {
       "toggle": "Qazish: bot nimani va qancha qazayapti",
