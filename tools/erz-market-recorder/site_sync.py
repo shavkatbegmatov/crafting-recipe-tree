@@ -552,8 +552,8 @@ _EXTRACTION_REFRESH_SEC = 10.0   # qazish davom etsa — miqdor va tezlik shunch
 _LIVE_TIMEOUT = 5
 _LIVE_MAX_DELAY = 60.0
 _LIVE_MAX_PENDING = 200
-_TELEMETRY_KEYS = ('cargoKg', 'cargo', 'energy', 'hull', 'baseId', 'baseName', 'hasProgram', 'queueLen',
-                   'extraction')
+_TELEMETRY_KEYS = ('cargoKg', 'cargo', 'cargoFull', 'energy', 'hull', 'baseId', 'baseName', 'hasProgram',
+                   'queueLen', 'extraction')
 
 
 def _active_codes(st: dict | None) -> frozenset[str]:
@@ -587,6 +587,8 @@ def _status_changed_notably(prev: dict | None, cur: dict | None) -> bool:
     if prev is None:
         return True
     if abs((cur.get('cargoKg') or 0.0) - (prev.get('cargoKg') or 0.0)) >= _CARGO_DELTA_KG:
+        return True
+    if prev.get('cargoFull') != cur.get('cargoFull'):
         return True
     prev_codes = {i['code'] for i in prev.get('cargo') or ()}
     cur_codes = {i['code'] for i in cur.get('cargo') or ()}

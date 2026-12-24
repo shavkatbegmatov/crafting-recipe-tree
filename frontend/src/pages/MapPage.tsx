@@ -29,7 +29,7 @@ import {
   BOT_PERIODS, DEFAULT_BOT_PERIOD, botCargoValue, botColor, botFocus, botIdleMinutes, botLabel,
   botPosition, formatBotCargo, formatCoord, isBotLive, parseBotPeriod, withLive,
 } from '../utils/mapBots'
-import { botMining } from '../utils/botMining'
+import { botMining, cargoPartial } from '../utils/botMining'
 import type { DepositCluster } from '../utils/mapDeposits'
 import { oreBlockBounds, type BlockOre, type OreBlock } from '../utils/oreBlocks'
 import { toast } from '../utils/toast'
@@ -616,6 +616,7 @@ export default function MapPage() {
                         const cargoOpen = expandedCargo === b.id
                         const cargoItems = tel?.cargo?.filter((c) => c.amount > 0) ?? []
                         const cargoEst = tel?.cargo ? botCargoValue(tel.cargo, sale) : null
+                        const partial = tel != null && cargoPartial(tel)
                         const mining = tel ? botMining(tel, b.lastSeenAt ? Date.parse(b.lastSeenAt) : null) : null
                         return (
                           <li key={b.id} className="space-y-0.5">
@@ -729,8 +730,11 @@ export default function MapPage() {
                                         <Package size={10} className="text-dark-gold/80 shrink-0" />
                                         {formatBotCargo(tel.cargoKg, locale)} {t('map.botStatus.kg')}
                                         {cargoEst != null && (
-                                          <span className="text-green-300/90" title={t('map.botStatus.cargoValueHint')}>
-                                            · ≈ {formatPrice(cargoEst, locale)} ₣
+                                          <span
+                                            className="text-green-300/90"
+                                            title={t(partial ? 'map.botStatus.cargoPartial' : 'map.botStatus.cargoValueHint')}
+                                          >
+                                            · {partial ? '≥' : '≈'} {formatPrice(cargoEst, locale)} ₣
                                           </span>
                                         )}
                                       </button>
@@ -756,6 +760,7 @@ export default function MapPage() {
                                         <span className="shrink-0 text-skin-base">{formatBotCargo(c.amount, locale)}</span>
                                       </li>
                                     ))}
+                                    {partial && <li className="text-amber-300/90">{t('map.botStatus.cargoPartial')}</li>}
                                   </ul>
                                 )}
                               </div>

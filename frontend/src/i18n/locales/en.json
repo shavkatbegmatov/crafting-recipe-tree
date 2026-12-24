@@ -1340,6 +1340,7 @@
       "idleMin": "zZz {{min}}m",
       "cargo": "Cargo",
       "cargoValueHint": "What buyers on the market would pay for this cargo right now. Anything without a buyer is not counted",
+      "cargoPartial": "Only part of the cargo is known. Re-enter the game to see all of it",
       "kg": "kg",
       "noEnergy": "Out of energy"
     },

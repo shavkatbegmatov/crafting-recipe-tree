@@ -49,21 +49,30 @@ public record MapBotsLiveRequest(@NotNull @Size(min = 1, max = 50) List<@Valid @
             @Size(max = 128) String baseName,
             Boolean hasProgram,
             Integer queueLen,
-            @Valid Extraction extraction) {
+            @Valid Extraction extraction,
+            /* Yuk ro'yxati to'liqmi; null — eski recorder, u buni bilmaydi */
+            Boolean cargoFull) {
 
         public Bot(UUID id, String name, Long t, Integer x, Integer y) {
-            this(id, name, t, x, y, null, null, null, null, null, null, null, null, null, null);
+            this(id, name, t, x, y, null, null, null, null, null, null, null, null, null, null, null);
         }
 
         public Bot(UUID id, String name, Long t, Integer x, Integer y, List<long[]> points) {
-            this(id, name, t, x, y, points, null, null, null, null, null, null, null, null, null);
+            this(id, name, t, x, y, points, null, null, null, null, null, null, null, null, null, null);
         }
 
         public Bot(UUID id, String name, Long t, Integer x, Integer y, List<long[]> points, Double cargoKg,
                    List<CargoItem> cargo, Double energy, Double hull, String baseId, String baseName,
                    Boolean hasProgram, Integer queueLen) {
             this(id, name, t, x, y, points, cargoKg, cargo, energy, hull, baseId, baseName, hasProgram, queueLen,
-                    null);
+                    null, null);
+        }
+
+        public Bot(UUID id, String name, Long t, Integer x, Integer y, List<long[]> points, Double cargoKg,
+                   List<CargoItem> cargo, Double energy, Double hull, String baseId, String baseName,
+                   Boolean hasProgram, Integer queueLen, Extraction extraction) {
+            this(id, name, t, x, y, points, cargoKg, cargo, energy, hull, baseId, baseName, hasProgram, queueLen,
+                    extraction, null);
         }
     }
 }

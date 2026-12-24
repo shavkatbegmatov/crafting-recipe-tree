@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { BotTelemetry } from '../api/map'
 import {
-  MINING_STALE_MS, botMining, formatMiningDuration, formatMiningRate, miningElapsed, miningValuePerHour,
+  MINING_STALE_MS, botMining, cargoPartial, formatMiningDuration, formatMiningRate, miningElapsed, miningValuePerHour,
 } from './botMining'
 
 const AT = 1_800_000_000_000
@@ -55,6 +55,19 @@ describe('botMining', () => {
     expect(miningElapsed(m, AT + 60_000, true)).toBe(393_000)
     expect(miningElapsed(m, AT - 5000, true)).toBe(378_000)
     expect(miningElapsed(m, AT + 5000, false)).toBe(378_000)
+  })
+
+  it("yuk ro'yxati to'liqmi: recorder aytadi, eskisida — trum og'irligidan", () => {
+    const cargo = [{ code: 'MeteoricIron', amount: 1023 }, { code: 'Iridium', amount: 516 }]
+    expect(cargoPartial(tel({ cargoKg: 1000, cargo, cargoFull: false }))).toBe(true)
+    expect(cargoPartial(tel({ cargoKg: 3984, cargo, cargoFull: true }))).toBe(false)
+    expect(cargoPartial(tel({ cargoKg: 3984, cargo }))).toBe(true)
+    // metallar trumda yengil sanaladi: yig'indi katta bo'lishi normal
+    expect(cargoPartial(tel({ cargoKg: 600, cargo }))).toBe(false)
+    expect(cargoPartial(tel({ cargoKg: 1540, cargo }))).toBe(false)
+    // dona itemlar vazni noma'lum
+    expect(cargoPartial(tel({ cargoKg: 3984, cargo: [...cargo, { code: 'GeoRadar', amount: 28 }] }))).toBe(false)
+    expect(cargoPartial(tel({ cargoKg: 3984, cargo: [], cargoFull: false }))).toBe(false)
   })
 
   it('formatlar o\'yindagidek', () => {
