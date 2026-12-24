@@ -754,9 +754,9 @@ export default function MapPage() {
                                 )}
                                 {cargoOpen && cargoItems.length > 0 && (
                                   <ul className="pl-3 border-l border-dark-border space-y-0.5 text-[10px] text-skin-muted">
-                                    {cargoItems.slice(0, 8).map((c) => (
+                                    {cargoItems.map((c) => (
                                       <li key={c.code} className="flex items-center justify-between gap-2 tabular-nums">
-                                        <span className="truncate">{itemName(c.code)}</span>
+                                        <span className="min-w-0 break-words">{itemName(c.code)}</span>
                                         <span className="shrink-0 text-skin-base">{formatBotCargo(c.amount, locale)}</span>
                                       </li>
                                     ))}
