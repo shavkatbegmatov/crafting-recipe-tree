@@ -39,6 +39,7 @@ import SatelliteBadges from '../components/map/SatelliteBadges'
 import MineralValueTable from '../components/map/MineralValueTable'
 import type { ChunkBounds, MapView } from '../utils/mapView'
 import { formatPrice, intlLocale, relativeTime } from '../utils/market'
+import { saleRevenue } from '../utils/miningValue'
 
 /**
  * O'yin xaritasi: recorder o'yin trafigidan yig'gan chunk'lar va foydalanuvchi botlarining yo'li.
@@ -262,7 +263,7 @@ export default function MapPage() {
     }
     return m
   }, [market.hubs])
-  const priceOf = useCallback((code: string) => bestBidByCode.get(code.toLowerCase()) ?? null, [bestBidByCode])
+  const sale = useMemo(() => saleRevenue(market.hubs), [market.hubs])
   const trackFrom = botsData ? Date.parse(botsData.from) : 0
 
   const clearHighlight = () => setParams((p) => {
@@ -565,7 +566,7 @@ export default function MapPage() {
                 blocks={time == null ? blockRects : undefined}
                 itemLabel={itemLabel}
                 miningProfile={mining.data}
-                priceOf={priceOf}
+                sale={sale}
               />
               <MapTimeline
                 index={index}
@@ -888,7 +889,7 @@ export default function MapPage() {
           onSelectBlock={selectBlock}
           onBlocks={setOreBlocks}
           miningProfile={mining.data}
-          priceOf={priceOf}
+          sale={sale}
         />
       )}
 

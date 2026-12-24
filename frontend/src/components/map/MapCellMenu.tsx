@@ -5,6 +5,7 @@ import ItemImageIcon from '../ui/ItemImageIcon'
 import type { MiningBot, MiningProfile } from '../../api/map'
 import type { BlockDrop } from '../../utils/mapDepositInfo'
 import { dropBreakdown, dropsValue, type DropStage } from '../../utils/miningBreakdown'
+import type { SaleRevenue } from '../../utils/miningValue'
 import { formatPrice } from '../../utils/market'
 
 /** Xaritadagi o'ng tugma oynasida ko'rsatiladigan hujayra (yoki blok) ma'lumoti. */
@@ -45,7 +46,7 @@ interface Props {
   onClose: () => void
   itemLabel: (code: string) => { name: string; imageUrl?: string | null }
   /** Bozordagi eng yaxshi xarid narxi, ₣/kg — blokning puldagi qiymati uchun. */
-  priceOf?: (code: string) => number | null
+  sale?: SaleRevenue
   locale: string
 }
 
@@ -58,7 +59,7 @@ const EDGE = 8
  * Escape bosilsa yopiladi.
  */
 export default function MapCellMenu({
-  cell, info, mining = null, anchor, size, marked, onToggleMark, onClose, itemLabel, priceOf, locale,
+  cell, info, mining = null, anchor, size, marked, onToggleMark, onClose, itemLabel, sale, locale,
 }: Props) {
   const { t } = useTranslation()
   const ref = useRef<HTMLDivElement>(null)
@@ -105,7 +106,7 @@ export default function MapCellMenu({
   const amount = (kg: number, pct: number) => t('map.menu.dropLine', { kg: num(kg, 2, 2), pct: num(pct, 0, 1) })
 
   const bot = mining?.bots.find((b) => b.id === mining.botId) ?? null
-  const value = priceOf ? dropsValue(info.drops, priceOf,
+  const value = sale ? dropsValue(info.drops, sale,
     mining && { skills: mining.skills, bot: bot?.mining ?? null, region: mining.region }) : null
   const stageLabel = (s: DropStage): string => {
     if (s.kind === 'skill') return t(`map.menu.skill.${s.code}`)

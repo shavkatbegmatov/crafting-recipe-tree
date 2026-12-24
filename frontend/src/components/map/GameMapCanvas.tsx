@@ -13,6 +13,7 @@ import { botMining, formatMiningDuration, formatMiningRate, miningElapsed } from
 import { blockDrops, rockBlockAt, rockDepositInfo } from '../../utils/mapDepositInfo'
 import { satelliteAtCell } from '../../utils/mapSatellites'
 import { miningBotFor } from '../../utils/miningBreakdown'
+import type { SaleRevenue } from '../../utils/miningValue'
 import { PROTOFLUID, protofluidForecast } from '../../utils/protofluid'
 import { hasMark, loadMarks, saveMarks, toggleMark } from '../../utils/mapMarks'
 import type { CellRect, MapMark } from '../../utils/mapMarks'
@@ -80,7 +81,7 @@ interface Props {
   /** Qazish ko'paytmalari; kelmagan bo'lsa oynada faqat bazaviy drop. */
   miningProfile?: MiningProfile
   /** Bozordagi eng yaxshi xarid narxi, ₣/kg. */
-  priceOf?: (code: string) => number | null
+  sale?: SaleRevenue
 }
 
 export interface MapTarget {
@@ -190,7 +191,7 @@ function pill(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h:
 export default function GameMapCanvas({
   overview, mode, highlight, initialView, home, focus, onViewChange, bots = NO_BOTS, trackFrom = 0,
   areaLabels = NO_LABELS, tileAt, trackTo, historyBadge, statusBadge, follow = null, onFollowCancel,
-  target = null, blocks, itemLabel, miningProfile, priceOf,
+  target = null, blocks, itemLabel, miningProfile, sale,
 }: Props) {
   const { t, i18n } = useTranslation()
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -924,7 +925,7 @@ export default function GameMapCanvas({
           onToggleMark={toggleMenuMark}
           onClose={closeMenu}
           itemLabel={itemLabel ?? ((code) => ({ name: humanizeCode(code) }))}
-          priceOf={priceOf}
+          sale={sale}
           locale={intlLocale(i18n.language)}
         />
       )}

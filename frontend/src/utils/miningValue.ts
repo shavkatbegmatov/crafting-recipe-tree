@@ -1,4 +1,4 @@
-import type { MarketItemPrice } from '../api/market'
+import type { MarketItemPrice, MarketOrder } from '../api/market'
 import type { CraftItem } from '../api/types'
 import { normCode } from './craftProfit'
 import { amountAtBest } from './itemMarket'
@@ -28,6 +28,31 @@ export interface MineralValue {
   bestAsk: MineralQuote | null
   /** Berilgan miqdorni bitta habda darhol sotish (qimmat xaridorlardan boshlab) — eng ko'p tushadigan hab */
   sale: { hubId: string; capturedAt: string | null; sale: Sale } | null
+}
+
+/** `kg` miqdorni darhol sotish tushumi, ₣ (eng ko'p tushadigan bitta habda); xaridor bo'lmasa `null`. */
+export type SaleRevenue = (code: string, kg: number) => number | null
+
+/** Hamma hablardagi xarid buyurtmalari bo'yicha {@link SaleRevenue}: buyurtma hajmidan ortig'i sotilmaydi. */
+export function saleRevenue(hubs: readonly HubBook[]): SaleRevenue {
+  const books = new Map<string, MarketOrder[][]>()
+  for (const h of hubs) {
+    for (const m of h.items) {
+      if (!m.bids.length) continue
+      const key = normCode(m.code)
+      const list = books.get(key)
+      if (list) list.push(m.bids)
+      else books.set(key, [m.bids])
+    }
+  }
+  return (code, kg) => {
+    let best: number | null = null
+    for (const bids of books.get(normCode(code)) ?? []) {
+      const s = sellInto(bids, kg)
+      if (s && (best == null || s.revenue > best)) best = s.revenue
+    }
+    return best
+  }
 }
 
 const positive = (v: number | null): v is number => v != null && Number.isFinite(v) && v > 0
