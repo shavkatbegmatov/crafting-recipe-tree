@@ -69,6 +69,81 @@ export function evaluateGame(
   }
 }
 
+export interface PickupStop {
+  baseName: string
+  items: { code: string; qty: number; pieces: boolean }[]
+}
+
+export interface PickupPlan {
+  /** Hamma qolgan talab birdan yetarli bazalar — zaxirasi ko'pi oldin. */
+  bases: string[]
+  /** Bunday baza bo'lmasa: qaysi bazadan nimani olish (borib olinadigan bazalar kamroq bo'ladigan qilib). */
+  stops: PickupStop[]
+}
+
+/** Qolgan materiallar qaysi bazalar omborida. Baza bo'yicha ma'lumot bo'lmasa (yoki hech narsa yo'q) — null. */
+export function pickupPlan(reqs: readonly GameRequirement[], economics: ContractEconomics): PickupPlan | null {
+  const needs = reqs
+    .filter((r) => r.delivered < r.required)
+    .map((r) => {
+      const ev = r.itemId != null ? economics.requirements.get(r.itemId) : undefined
+      return { code: r.code, pieces: r.pieces, left: ev?.left ?? r.required - r.delivered, sources: ev?.sources ?? [] }
+    })
+  const names = [...new Set(needs.flatMap((n) => n.sources.map((s) => s.baseName)))]
+  if (names.length === 0) return null
+  const qtyAt = (n: (typeof needs)[number], base: string) => n.sources.find((s) => s.baseName === base)?.qty ?? 0
+
+  const bases = names
+    .map((name) => ({ name, times: Math.min(...needs.map((n) => qtyAt(n, name) / n.left)) }))
+    .filter((b) => b.times >= 1)
+    .sort((a, b) => b.times - a.times)
+    .map((b) => b.name)
+  if (bases.length > 0) return { bases, stops: [] }
+
+  // Boriladigan bazalar: har safar eng ko'p talabni yopadigani (avval to'liq yopilganlar soni, keyin ulushlar yig'indisi)
+  const left = new Map(needs.map((n) => [n.code, n.left]))
+  const rest = new Set(names)
+  const visit: string[] = []
+  while (rest.size > 0) {
+    let best: { name: string; closed: number; share: number } | null = null
+    for (const name of rest) {
+      let closed = 0
+      let share = 0
+      for (const n of needs) {
+        const need = left.get(n.code)!
+        const qty = Math.min(need, qtyAt(n, name))
+        if (qty <= 0) continue
+        if (qty >= need) closed++
+        share += qty / n.left
+      }
+      if (share > 0 && (!best || closed > best.closed || (closed === best.closed && share > best.share))) {
+        best = { name, closed, share }
+      }
+    }
+    if (!best) break
+    const { name } = best
+    for (const n of needs) left.set(n.code, Math.max(0, roundQty(left.get(n.code)! - qtyAt(n, name))))
+    visit.push(name)
+    rest.delete(name)
+  }
+
+  // Taqsimlash: material bitta bazada yetarli bo'lsa — faqat o'sha yerdan, aks holda zaxirasi ko'pidan boshlab
+  const items = new Map<string, PickupStop['items']>(visit.map((name) => [name, []]))
+  for (const n of needs) {
+    const whole = visit.find((name) => qtyAt(n, name) >= n.left)
+    const from = whole ? [whole] : [...visit].sort((a, b) => qtyAt(n, b) - qtyAt(n, a))
+    let need = n.left
+    for (const name of from) {
+      const qty = roundQty(Math.min(need, qtyAt(n, name)))
+      if (qty <= 0) continue
+      items.get(name)!.push({ code: n.code, qty, pieces: n.pieces })
+      need = roundQty(need - qty)
+    }
+  }
+  const stops = visit.map((baseName) => ({ baseName, items: items.get(baseName)! })).filter((s) => s.items.length > 0)
+  return { bases: [], stops }
+}
+
 export interface OfferRow {
   offer: GameContractOffer
   bonus: number

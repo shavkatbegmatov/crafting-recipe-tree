@@ -8,6 +8,7 @@ import { formatPrice, intlLocale } from '../../utils/market'
 import { useDurationText } from './useDurationText'
 import CompanyTag from './CompanyTag'
 import GameMoney from './GameMoney'
+import GamePickup from './GamePickup'
 import GameRequirements from './GameRequirements'
 import ZoneLink from './ZoneLink'
 
@@ -80,6 +81,7 @@ export default function GameOffers({ rows, hasStockData, hubLabelOf }: Props) {
                 hubLabelOf={hubLabelOf}
               />
             )}
+            {hasStockData && <GamePickup requirements={o.requirements} economics={economics} />}
             <GameMoney economics={economics} hasStockData={hasStockData} />
             {hasStockData && fromStock != null && fromStock > 0 && (
               <p className="flex items-center gap-1 text-xs text-green-400">

@@ -3,7 +3,7 @@ import type { GameActiveContract, GameContractOffer, GameContracts, GameRequirem
 import type { StockEntry } from './contractEconomics'
 import {
   activeBonus, bestOffer, calculatorLink, companyRows, currentContracts, deliveriesFromStock, evaluateGame, isStale,
-  offerRows, parseNeed, seasonPhase, zoneLink,
+  offerRows, parseNeed, pickupPlan, seasonPhase, zoneLink,
 } from './gameContracts'
 import type { HubBook } from './trade'
 
@@ -78,6 +78,48 @@ describe('gameContracts', () => {
     expect(deliveriesFromStock([req(1, 10), req(2, 1)], stock)).toBe(0)
     expect(deliveriesFromStock([req(null, 10)], stock)).toBeNull()
     expect(deliveriesFromStock([], stock)).toBeNull()
+  })
+
+  describe('qayerdan olish', () => {
+    const stockOf = (rows: Record<number, Record<string, number>>) =>
+      new Map<number, StockEntry>(Object.entries(rows).map(([id, bases]) => [Number(id), {
+        total: Object.values(bases).reduce((x, y) => x + y, 0),
+        sources: Object.entries(bases).map(([baseName, qty]) => ({ baseName, qty })),
+      }]))
+    const plan = (reqs: GameRequirement[], stock: Map<number, StockEntry>) =>
+      pickupPlan(reqs, evaluateGame(reqs, 0, stock, HUBS))
+
+    it('hammasi bitta bazada bor — zaxirasi ko\'pi oldin, yetmaydigani kirmaydi', () => {
+      const stock = stockOf({ 1: { Dia: 30, Marex: 90, Korda: 500 }, 2: { Dia: 40, Marex: 50, Korda: 1 } })
+      expect(plan([req(1, 10), req(2, 10)], stock)).toEqual({ bases: ['Marex', 'Dia'], stops: [] })
+      // topshirilgan qismi kerak emas, to'liq topshirilgani hisobga kirmaydi
+      expect(plan([req(1, 50, 25), req(2, 100, 100)], stock)).toEqual({ bases: ['Korda', 'Marex', 'Dia'], stops: [] })
+    })
+
+    it('bitta bazada hammasi yo\'q — kamroq bazaga boriladi, har biridan qoldig\'i', () => {
+      const stock = stockOf({ 1: { A: 10, B: 4 }, 2: { A: 10, C: 10 }, 3: { B: 5, C: 1 } })
+      expect(plan([req(1, 10), req(2, 10), req(3, 5)], stock)).toEqual({
+        bases: [],
+        stops: [
+          { baseName: 'A', items: [{ code: 'I1', qty: 10, pieces: false }, { code: 'I2', qty: 10, pieces: false }] },
+          { baseName: 'B', items: [{ code: 'I3', qty: 5, pieces: false }] },
+        ],
+      })
+      // A'da 1 dan ozgina bor, lekin B'da to'liq yetadi — bo'lib olinmaydi
+      const split = stockOf({ 1: { A: 3, B: 28 }, 2: { A: 9 } })
+      expect(plan([req(1, 27), req(2, 5)], split)?.stops.map((s) => [s.baseName, s.items.map((i) => [i.code, i.qty])]))
+        .toEqual([['A', [['I2', 5]]], ['B', [['I1', 27]]]])
+      // bir material ikki bazadan yig'iladi; yetmasa ham borini ko'rsatadi
+      expect(plan([req(1, 20)], stock)?.stops.map((s) => [s.baseName, s.items[0].qty])).toEqual([['A', 10], ['B', 4]])
+    })
+
+    it('baza ma\'lum bo\'lmasa yoki hech narsa yo\'q bo\'lsa — null; katalogda yo\'q item bitta bazaga yo\'l qo\'ymaydi', () => {
+      expect(plan([req(1, 10)], new Map([[1, { total: 50, sources: [] }]]))).toBeNull()
+      expect(plan([req(1, 10)], NO_STOCK)).toBeNull()
+      expect(plan([req(1, 10, 10)], stockOf({ 1: { A: 50 } }))).toBeNull()
+      expect(plan([], NO_STOCK)).toBeNull()
+      expect(plan([req(1, 10), req(null, 1)], stockOf({ 1: { A: 50 } }))).toMatchObject({ bases: [], stops: [{ baseName: 'A' }] })
+    })
   })
 
   it('kompaniyalar ulushi va mavsum bosqichi', () => {

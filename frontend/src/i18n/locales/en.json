@@ -837,6 +837,8 @@
       "bonusHint": "Shift bonus: the first delivery reward is multiplied by {{coef}}",
       "duration": "Time to complete",
       "stockDeliveries": "Your storage covers deliveries: {{n}}",
+      "pickupAll": "Everything is available at",
+      "pickupWhere": "Where to pick up",
       "calculate": "Calculate materials",
       "zone": "Delivery zone",
       "zoneHint": "Delivery zone — open on the map",

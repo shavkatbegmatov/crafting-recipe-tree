@@ -837,6 +837,8 @@
       "bonusHint": "Smena bonusi: birinchi topshirish mukofoti {{coef}} ga ko'payadi",
       "duration": "Bajarish vaqti",
       "stockDeliveries": "Ombordagisi shuncha topshirishga yetadi: {{n}}",
+      "pickupAll": "Hammasini olish mumkin",
+      "pickupWhere": "Qayerdan olish",
       "calculate": "Xomashyoni hisoblash",
       "zone": "Topshirish zonasi",
       "zoneHint": "Topshirish zonasi — xaritada ochish",
