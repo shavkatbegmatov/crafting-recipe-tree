@@ -6,6 +6,9 @@ import java.util.List;
  * Botning joriy holati va yuki (real vaqtda {@code SCBotListDynamicPatch}, {@code SCBotInventory} va
  * {@code SCBotExtractionInfo} xabarlaridan). Barcha maydonlar ixtiyoriy — eski recorder faqat joy va
  * faollik vaqtini beradi.
+ *
+ * @param cargoFull {@code cargo} trumdagi hamma narsani o'z ichiga oladimi. {@code false} — recorder o'yin
+ *                  davomida ishga tushgan va faqat keyin o'zgarganlarini biladi; null — eski recorder
  */
 public record BotTelemetryDto(
         Double cargoKg,
@@ -18,11 +21,18 @@ public record BotTelemetryDto(
         Integer queueLen,
         String status,
         Long activeAt,
-        Extraction extraction) {
+        Extraction extraction,
+        Boolean cargoFull) {
 
     public BotTelemetryDto(Double cargoKg, List<CargoItem> cargo, Double energy, Double hull, String baseId,
                            String baseName, Boolean hasProgram, Integer queueLen, String status, Long activeAt) {
-        this(cargoKg, cargo, energy, hull, baseId, baseName, hasProgram, queueLen, status, activeAt, null);
+        this(cargoKg, cargo, energy, hull, baseId, baseName, hasProgram, queueLen, status, activeAt, null, null);
+    }
+
+    public BotTelemetryDto(Double cargoKg, List<CargoItem> cargo, Double energy, Double hull, String baseId,
+                           String baseName, Boolean hasProgram, Integer queueLen, String status, Long activeAt,
+                           Extraction extraction) {
+        this(cargoKg, cargo, energy, hull, baseId, baseName, hasProgram, queueLen, status, activeAt, extraction, null);
     }
 
     public record CargoItem(String code, double amount) {

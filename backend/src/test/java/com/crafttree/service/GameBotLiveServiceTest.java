@@ -208,6 +208,30 @@ class GameBotLiveServiceTest {
         verify(botWatchService, atLeastOnce()).checkLive(eq(owner), anyList(), any());
     }
 
+    private Bot cargo(long t, Double kg, List<CargoItem> items, Boolean full) {
+        return new Bot(botId, "Bot 2", t, 100, 100, null, kg, items, 5000.0, 319.0, null, null, true, 2, null, full);
+    }
+
+    @Test
+    @DisplayName("yuk ro'yxati to'liqmi: recorder aytgani saqlanadi, bo'sh trum — doim to'liq, eski recorder — noma'lum")
+    void cargoCompleteness() {
+        ownedBy(1L);
+        List<CargoItem> items = List.of(new CargoItem("Iridium", 516.0));
+
+        service.ingest(owner, req(cargo(now - 20_000, 3984.0, items, false)));
+        assertThat(service.latest(1L).get(botId).telemetry().cargoFull()).isFalse();
+        // ro'yxatsiz xabar — ro'yxat ham, belgi ham oldingisi
+        service.ingest(owner, req(cargo(now - 15_000, 3990.0, null, null)));
+        assertThat(service.latest(1L).get(botId).telemetry().cargoFull()).isFalse();
+        service.ingest(owner, req(cargo(now - 10_000, 3990.0, items, true)));
+        assertThat(service.latest(1L).get(botId).telemetry().cargoFull()).isTrue();
+        // recorder eski versiyaga qaytsa — "to'liq" deb qolib ketmaydi
+        service.ingest(owner, req(cargo(now - 5_000, 3990.0, items, null)));
+        assertThat(service.latest(1L).get(botId).telemetry().cargoFull()).isNull();
+        service.ingest(owner, req(cargo(now, 0.0, null, null)));
+        assertThat(service.latest(1L).get(botId).telemetry().cargoFull()).isTrue();
+    }
+
     private Bot mining(long t, MapBotsLiveRequest.Extraction ext) {
         return new Bot(botId, "Bot 2", t, 100, 100, null, 70.0, null, 5000.0, 319.0, null, null, true, 2, ext);
     }

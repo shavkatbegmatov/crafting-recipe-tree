@@ -311,6 +311,11 @@ o'z tokeni bilan yuborilgan botlarni ko'radi; saytda nuqtalar 30 kun saqlanadi.
   Recorder shundan har bir ma'lum o'z botining joyi, energiyasi va yukini oladi — saytda kirishdan keyin
   barcha botlar ko'rinadi. Logda: `Kirishda botlar ro'yxati: Bot 0, Bot 1, …`. Recorder o'yinga
   kirishdan oldin ishlab turishi kerak.
+- **Yuk ro'yxati** (`SCBotInventory`, tur 54) to'liq holda ham faqat kirishda keladi, keyin — o'zgargan
+  itemlar. Recorder o'yin davomida qayta ishga tushsa, oldin yig'ilgan yukni bilmaydi: saytga
+  `cargoFull: false` yuboradi va xaritada qiymat «≥» bilan chiqadi. O'yinga qayta kirilsa yoki trum
+  bo'shasa — to'g'rilanadi. Trum og'irligi (`cargoKg`) itemlar yig'indisiga teng emas: bo'sh jins va
+  metallar (temir, platina, iridiy, rodiy) trumda ~0,35–0,5 vazn bilan sanaladi.
 - **Qadam** (`SCChunkingTickUpdateChunkUpdateInfo` ichidagi hodisa, tur 49): `31 00 n 04 u8 | uuid |
   i32 x0 | i32 y0 | 3 | 3 | i32 x1 | i32 y1 | 3 | 3 | f32 qadam vaqti`. Faqat kamera ko'rayotgan
   chunk'lar uchun keladi, lekin har hujayra.

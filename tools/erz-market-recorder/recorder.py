@@ -211,6 +211,9 @@ class Recorder:
         self._lock_warned = 0.0
         self._name_frame: bytes | None = None   # kirish freymi — yangi bot aniqlanganda nomini shundan olish
         self._bot_inv: dict[str, dict[str, float]] = {}
+        # Yuki boshidan ma'lum botlar. O'yin to'liq ro'yxatni faqat kirishda yuboradi, keyin — o'zgarganini;
+        # recorder o'yin davomida ishga tushsa, qayta kirguncha yoki trum bo'shaguncha ro'yxat to'liq emas.
+        self._bot_inv_full: set[str] = set()
         self._bot_status: dict[str, dict] = {}
         self.mining = bot_mining.ExtractionTracker()   # botlar hozir nimani qazayotgani (55)
         self._mining_last: dict[str, dict] = {}         # bot -> oxirgi qazish holati (konsol xulosasi uchun)
@@ -403,6 +406,7 @@ class Recorder:
             if bot_id in self.own_bots and s['cargo_kg'] is not None:
                 if s['cargo_kg'] <= 0.0:
                     self._bot_inv[bot_id] = {}
+                    self._bot_inv_full.add(bot_id)
                 self._bot_status[bot_id] = {
                     'base_id': s['base_id'],
                     'base_name': s['base_name'],
@@ -426,6 +430,7 @@ class Recorder:
                         cur_inv.pop(code, None)
             else:
                 self._bot_inv[bot_id] = {k: v for k, v in inv['items'].items() if v > 0}
+                self._bot_inv_full.add(bot_id)
             status_touched.add(bot_id)
         for ext in find_bot_extractions(frame, self.own_bots.keys()):
             bot_id = ext['bot_id']
@@ -498,6 +503,7 @@ class Recorder:
         if inv is not None:
             items = sorted(((c, round(v, 2)) for c, v in inv.items() if v > 0), key=lambda x: -x[1])[:32]
             out['cargo'] = [{'code': c, 'amount': v} for c, v in items]
+            out['cargoFull'] = bot_id in self._bot_inv_full
         if extraction is not None:
             out['extraction'] = extraction
         return out or None

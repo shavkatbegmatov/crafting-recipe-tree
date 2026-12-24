@@ -1338,6 +1338,7 @@
       "idleMin": "zZz {{min}} daq",
       "cargo": "Trum",
       "cargoValueHint": "Bozordagi xaridorlar shu yukka hozir qancha beradi. Xaridori yo'q qismi hisobga olinmagan",
+      "cargoPartial": "Yukning faqat bir qismi ma'lum. Hammasini ko'rish uchun o'yinga qayta kiring",
       "kg": "kg",
       "noEnergy": "Energiya tugagan"
     },
