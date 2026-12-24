@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { MiningBot } from '../api/map'
 import { ALL_ORES, blockDrops } from './mapDepositInfo'
-import { dropBreakdown, dropsValue, miningBotFor, rankedBlocks, skillChain } from './miningBreakdown'
+import { dropBreakdown, dropsValue, miningBotFor, rankedBlocks, skillChain, TRIP_KG } from './miningBreakdown'
 
 const SKILLS = [
   { code: 'Mining', level: 135, mult: 2.0484 },
@@ -47,20 +47,31 @@ describe('miningBreakdown', () => {
   it("blokning puldagi qiymati: kg × ehtimol × narx, narxi yo'q ruda hisobga olinmaydi", () => {
     const quartz = blockDrops(25, '2x2')
     const prices: Record<string, number> = { Alumite: 10, Quartz: 100 }
-    const priceOf = (c: string) => prices[c] ?? null
+    const sale = (c: string, kg: number) => (prices[c] ? prices[c] * kg : null)
     // bazaviy: 0,05 кг · 20% · 10 ₣ + 0,08 кг · 25% · 100 ₣
-    expect(dropsValue(quartz, priceOf, null)).toBeCloseTo(0.1 + 2)
+    expect(dropsValue(quartz, sale, null)).toBeCloseTo(0.1 + 2)
     const bot = { ...BOT, items: [] }
     const k = 1.1 * 2.0484 * 3.0881
-    expect(dropsValue(quartz, priceOf, { skills: SKILLS, bot, region: 2 })).toBeCloseTo(2 * k * (0.05 * 0.8 * 10 + 0.08 * 100))
-    expect(dropsValue(quartz, (c) => (c === 'Alumite' ? 10 : null), null)).toBeCloseTo(0.1)
+    expect(dropsValue(quartz, sale, { skills: SKILLS, bot, region: 2 })).toBeCloseTo(2 * k * (0.05 * 0.8 * 10 + 0.08 * 100))
+    expect(dropsValue(quartz, (c, kg) => (c === 'Alumite' ? 10 * kg : null), null)).toBeCloseTo(0.1)
     expect(dropsValue(quartz, () => null, null)).toBeNull()
-    expect(dropsValue([], priceOf, null)).toBeNull()
+    expect(dropsValue([], sale, null)).toBeNull()
+  })
+
+  it("eng qimmat xaridor ozgina olsa, qiymat uning narxida emas — reysdagi yukni sotish bo'yicha", () => {
+    // suv 1 kg har safar, borat 0,1 kg: 1 000 kg yukda ~909 kg suv va ~91 kg borat
+    const drops = [{ code: 'Water', kg: 1, pct: 100 }, { code: 'Borate', kg: 1, pct: 10 }]
+    // boratning 2 000 ₣ lik xaridori atigi 0,5 kg oladi, qolganini — 20 ₣ dan
+    const sale = (c: string, kg: number) =>
+      (c === 'Water' ? kg : Math.min(kg, 0.5) * 2000 + Math.max(0, kg - 0.5) * 20)
+    const digs = TRIP_KG / 1.1
+    expect(dropsValue(drops, sale, null)).toBeCloseTo(1 + (1000 + (0.1 * digs - 0.5) * 20) / digs)
+    expect(dropsValue(drops, sale, null)).toBeLessThan(5) // eng yuqori narxda 201 bo'lardi
   })
 
   it("bloklar qimmatidan; o'z rudasining narxi yo'q blok ro'yxatga kirmaydi", () => {
     const prices: Record<string, number> = { Alumite: 10, Quartz: 100, Zircon: 2000, MeteoricIron: 5, Rhodium: 50 }
-    const top = rankedBlocks((c) => prices[c] ?? null, null)
+    const top = rankedBlocks((c, kg) => (prices[c] ? prices[c] * kg : null), null)
     expect(top.map((b) => b.ore.oreCode)).toEqual(['Zircon', 'Quartz', 'Rhodium'])
     expect(top[0].value).toBeCloseTo(0.07 * 0.15 * 10 + 0.04 * 0.2 * 2000)
     expect(rankedBlocks(() => null, null)).toEqual([])

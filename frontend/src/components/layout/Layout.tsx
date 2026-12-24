@@ -1,5 +1,6 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { Suspense, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import Header from './Header'
 import Sidebar from './Sidebar'
 import LazyCommandPalette from './LazyCommandPalette'
@@ -13,7 +14,8 @@ export default function Layout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
-  const { user, isLoading } = useAuth()
+  const { user, isLoading, isReconnecting } = useAuth()
+  const { t } = useTranslation()
   const location = useLocation()
 
   if (!isLoading && !user && location.pathname !== '/') {
@@ -29,8 +31,11 @@ export default function Layout() {
         onOpenSearch={() => setPaletteOpen(true)}
       />
       {isLoading ? (
-        <div className="flex flex-1 items-center justify-center">
+        <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6">
           <Spinner className="h-8 w-8" />
+          {isReconnecting && (
+            <p role="alert" className="text-center text-sm text-skin-muted">{t('auth.reconnecting')}</p>
+          )}
         </div>
       ) : user ? (
         <>

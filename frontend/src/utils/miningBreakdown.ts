@@ -1,5 +1,6 @@
 import type { MiningBot, MiningProfile } from '../api/map'
 import { blockDrops, type BlockDrop } from './mapDepositInfo'
+import type { SaleRevenue } from './miningValue'
 import { BLOCK_ORES, type BlockOre } from './oreBlocks'
 
 /**
@@ -70,32 +71,46 @@ export function dropBreakdown(
   return { stages, kg, pct: Math.min(100, pct) }
 }
 
-/** Blokdan bir marta qazishda o'rtacha tushum, ₣: Σ kg × ehtimol × narx. Hech birining narxi bo'lmasa — `null`. */
+/** Blok qiymati shuncha kg yuk yig'ib, birdan sotilgandagi tushumdan hisoblanadi. */
+export const TRIP_KG = 1000
+
+/**
+ * Blokdan bir marta qazishda o'rtacha tushum, ₣. Bozordagi eng yuqori narx ko'pincha bir necha yuz grammga amal
+ * qiladi (Борат — 2 279 ₣, lekin 0,15 kg), shuning uchun u emas: shu blokdan {@link TRIP_KG} aralash yuk yig'ilib,
+ * har mineral o'z ulushicha xaridorlarga sotiladi, tushum qazishlar soniga bo'linadi. Hech biriga xaridor
+ * bo'lmasa — `null`.
+ */
 export function dropsValue(
-  drops: readonly BlockDrop[], priceOf: (code: string) => number | null | undefined,
+  drops: readonly BlockDrop[], sale: SaleRevenue,
   mining: { skills: MiningProfile['skills']; bot: MiningBot | null; region: number } | null,
 ): number | null {
+  const yields = drops.map((d) => {
+    const total = mining ? dropBreakdown(d, mining.skills, mining.bot, mining.region) : d
+    return { code: d.code, kg: total.kg * (total.pct / 100) }
+  })
+  const perDig = yields.reduce((s, y) => s + y.kg, 0)
+  if (!(perDig > 0)) return null
+  const digs = TRIP_KG / perDig
   let sum = 0
   let known = false
-  for (const d of drops) {
-    const price = priceOf(d.code)
-    if (price == null || !(price > 0)) continue
-    const total = mining ? dropBreakdown(d, mining.skills, mining.bot, mining.region) : d
-    sum += total.kg * (total.pct / 100) * price
+  for (const y of yields) {
+    const revenue = sale(y.code, y.kg * digs)
+    if (revenue == null) continue
+    sum += revenue
     known = true
   }
-  return known ? sum : null
+  return known ? sum / digs : null
 }
 
-/** Ruda bloklari bir marta qazishdagi tushumi bo'yicha, qimmatidan (narxi yo'qlari tushib qoladi). */
+/** Ruda bloklari bir marta qazishdagi tushumi bo'yicha, qimmatidan (rudasiga xaridor yo'qlari tushib qoladi). */
 export function rankedBlocks(
-  priceOf: (code: string) => number | null | undefined,
+  sale: SaleRevenue,
   mining: { skills: MiningProfile['skills']; bot: MiningBot | null; region: number } | null,
 ): { ore: BlockOre; value: number }[] {
   return BLOCK_ORES
     .flatMap((ore) => {
-      const value = dropsValue(blockDrops(ore.rockCode, ore.shape), priceOf, mining)
-      return value != null && priceOf(ore.oreCode) ? [{ ore, value }] : []
+      const value = dropsValue(blockDrops(ore.rockCode, ore.shape), sale, mining)
+      return value != null && sale(ore.oreCode, 1) != null ? [{ ore, value }] : []
     })
     .sort((a, b) => b.value - a.value)
 }

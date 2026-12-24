@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { CraftItem } from '../api/types'
-import { MINERALS, mineralValues } from './miningValue'
+import { MINERALS, mineralValues, saleRevenue } from './miningValue'
 import type { HubBook } from './trade'
 
 const order = (price: number, amountKg: number) => ({ price, amountKg, owner: null, npc: true })
@@ -51,5 +51,24 @@ describe('mineralValues', () => {
       .find((m) => m.code === 'CarbonMass')!
     expect(other.item).toBeNull()
     expect(other.bestBid?.price).toBe(1.5)
+  })
+})
+
+describe('saleRevenue', () => {
+  const sale = saleRevenue([
+    hub('transit', [quote('Borate', [], [order(2279, 0.15)])]),
+    hub('mareks', [quote('Borate', [], [order(70, 5000)]), quote('Salt', [order(5, 10)], [])]),
+  ])
+
+  it("buyurtma hajmidan ortig'i sotilmaydi — ko'proq tushadigan hab miqdorga qarab almashadi", () => {
+    expect(sale('Borate', 0.1)).toBeCloseTo(227.9)
+    expect(sale('Borate', 1)).toBeCloseTo(0.15 * 2279) // 1 kg: tranzit hali ko'proq beradi
+    expect(sale('Borate', 1000)).toBe(70000)
+  })
+
+  it("kod belgilarsiz solishtiriladi; xaridor yo'q bo'lsa — null", () => {
+    expect(sale('borate', 1000)).toBe(70000)
+    expect(sale('Salt', 1)).toBeNull()
+    expect(sale('Zircon', 1)).toBeNull()
   })
 })

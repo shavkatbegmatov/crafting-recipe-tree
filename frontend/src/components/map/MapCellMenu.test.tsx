@@ -3,6 +3,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import i18n from '../../i18n'
 import MapCellMenu, { type CellMenuInfo, type CellMenuMining } from './MapCellMenu'
+import type { SaleRevenue } from '../../utils/miningValue'
 
 // React act() muhiti (testing-library'siz render)
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -38,12 +39,12 @@ const MINING: CellMenuMining = {
 }
 
 function render(info: CellMenuInfo, marked = false, mining: CellMenuMining | null = null,
-  priceOf?: (code: string) => number | null) {
+  sale?: SaleRevenue) {
   act(() => root.render(
     <MapCellMenu
       cell={[4801, 20888]} info={info} anchor={{ left: 100, right: 140, top: 80 }} size={{ w: 800, h: 600 }}
       mining={mining} marked={marked} onToggleMark={onToggleMark} onClose={onClose}
-      itemLabel={(code) => ({ name: NAMES[code] ?? code, imageUrl: null })} locale="ru-RU" priceOf={priceOf}
+      itemLabel={(code) => ({ name: NAMES[code] ?? code, imageUrl: null })} locale="ru-RU" sale={sale}
     />,
   ))
   return host.textContent!.replace(/\s/g, ' ')
@@ -100,10 +101,10 @@ describe('MapCellMenu', () => {
   })
 
   it("puldagi qiymat: bozor narxi bilan, narx bo'lmasa qator chiqmaydi", () => {
-    const priceOf = (code: string) => (code === 'Quartz' ? 100 : null)
+    const sale: SaleRevenue = (code, kg) => (code === 'Quartz' ? 100 * kg : null)
     // bazaviy: 0,08 кг · 25% · 100 ₣; to'liq: 0,08 · 1,1 · 2,0484 · 3,0881 · 100% · 100 ₣
-    expect(render(QUARTZ, false, null, priceOf)).toContain('В деньгах за раз≈ 2,00 ₣')
-    expect(render(QUARTZ, false, MINING, priceOf)).toContain('В деньгах за раз≈ 55,67 ₣')
+    expect(render(QUARTZ, false, null, sale)).toContain('В деньгах за раз≈ 2,00 ₣')
+    expect(render(QUARTZ, false, MINING, sale)).toContain('В деньгах за раз≈ 55,67 ₣')
     expect(render(QUARTZ, false, MINING, () => null)).not.toContain('₣')
     expect(render(QUARTZ, false, MINING)).not.toContain('₣')
   })
