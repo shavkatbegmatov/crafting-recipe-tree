@@ -37,12 +37,13 @@ const MINING: CellMenuMining = {
   onBot,
 }
 
-function render(info: CellMenuInfo, marked = false, mining: CellMenuMining | null = null) {
+function render(info: CellMenuInfo, marked = false, mining: CellMenuMining | null = null,
+  priceOf?: (code: string) => number | null) {
   act(() => root.render(
     <MapCellMenu
       cell={[4801, 20888]} info={info} anchor={{ left: 100, right: 140, top: 80 }} size={{ w: 800, h: 600 }}
       mining={mining} marked={marked} onToggleMark={onToggleMark} onClose={onClose}
-      itemLabel={(code) => ({ name: NAMES[code] ?? code, imageUrl: null })} locale="ru-RU"
+      itemLabel={(code) => ({ name: NAMES[code] ?? code, imageUrl: null })} locale="ru-RU" priceOf={priceOf}
     />,
   ))
   return host.textContent!.replace(/\s/g, ' ')
@@ -96,6 +97,15 @@ describe('MapCellMenu', () => {
     const text = render(QUARTZ, false, { ...MINING, botId: 'b' })
     expect(text).not.toContain('отбойник')
     expect(text).toContain('ИТОГО0,56 кг · вер. 25%')
+  })
+
+  it("puldagi qiymat: bozor narxi bilan, narx bo'lmasa qator chiqmaydi", () => {
+    const priceOf = (code: string) => (code === 'Quartz' ? 100 : null)
+    // bazaviy: 0,08 кг · 25% · 100 ₣; to'liq: 0,08 · 1,1 · 2,0484 · 3,0881 · 100% · 100 ₣
+    expect(render(QUARTZ, false, null, priceOf)).toContain('В деньгах за раз≈ 2,00 ₣')
+    expect(render(QUARTZ, false, MINING, priceOf)).toContain('В деньгах за раз≈ 55,67 ₣')
+    expect(render(QUARTZ, false, MINING, () => null)).not.toContain('₣')
+    expect(render(QUARTZ, false, MINING)).not.toContain('₣')
   })
 
   it("qaziladigan, lekin rudasiz jins va qazilmaydigan hujayra", () => {

@@ -213,4 +213,36 @@ describe('DepositFinderPanel', () => {
     expect(host.textContent).toContain('No such whole blocks')
     expect(host.textContent).not.toContain('Search the whole map')
   })
+
+  it("qimmat bloklar: faqat hududda bor jinslardan, bot modullari bilan; bosilsa shu ruda qidiriladi", async () => {
+    vi.mocked(fetchOreBlocks).mockReset().mockResolvedValue({ total: 0, blocks: [] })
+    const prices: Record<string, number> = { Uraninite: 1000, Coltan: 100, Rhodium: 9999, Salt: 1 }
+    await act(async () => {
+      render(
+        <DepositFinderPanel
+          chunks={chunks}
+          bots={bots}
+          followedBotId="bot-1"
+          highlight={new Set()}
+          selectedTargetId={null}
+          lang="en"
+          locale="en-US"
+          onSelectDeposit={vi.fn()}
+          onClearTarget={vi.fn()}
+          priceOf={(c) => prices[c] ?? null}
+          miningProfile={{
+            capturedAt: new Date().toISOString(),
+            skills: [{ code: 'Mining', level: 10, mult: 2 }],
+            bots: [{ id: 'bot-1', drill: 4, body: 1, drillCode: 'Impactor', bodyCode: null, items: [] }],
+          }}
+        />,
+      )
+    })
+    const top = [...host.querySelectorAll('[data-testid="top-blocks"] button')] as HTMLButtonElement[]
+    // Korda ×2 · Mining ×2, bur ehtimolni ×4: 0,01 kg · 40% · 1000 va 0,1 kg · 8% · 100; metall (Rhodium) bu yerda yo'q
+    expect(top.map((b) => b.textContent)).toEqual(['Uraninite4×3≈ 16.00 ₣', 'Coltan2×2≈ 3.20 ₣', 'Salt3×2≈ 0.10 ₣'])
+    await act(async () => { top[1].click() })
+    expect(vi.mocked(fetchOreBlocks).mock.lastCall!.slice(0, 2)).toEqual([DENSE_ORE, '2x2'])
+    expect(host.querySelector('[data-testid="top-blocks"] button[aria-pressed="true"]')?.textContent).toContain('Coltan')
+  })
 })
