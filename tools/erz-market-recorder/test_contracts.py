@@ -87,6 +87,14 @@ class ParseContractsTest(unittest.TestCase):
         self.assertEqual((st['offers'][0]['project'], st['offers'][0]['template']), ('#60', '#99'))
         self.assertIsNone(st['active'][0]['expiresAt'])
 
+    def test_uzoq_yoki_manfiy_muddat_xabarni_yiqitmaydi(self):
+        for far in (0.0, -1.0, 4.95e9, 9e15, float('inf'), float('nan')):
+            state, end = contracts.parse_contracts(b := frame([offer(seconds=far)], [active(expires=far)]))
+            self.assertEqual(end, len(b))
+            self.assertEqual((state['offers'][0]['durationSeconds'], state['active'][0]['expiresAt']), (0.0, None), far)
+        self.assertEqual(contracts.parse_contracts(frame([offer(target=-1)]))[0]['offers'][0]['objectiveTarget'], 0)
+        self.assertRaises(ParseError, contracts.parse_contracts, frame([offer(target=-2)]))
+
     def test_buzilgan_xabar(self):
         good = frame([offer()], [active()])
         for bad in (good[:-1], good[:40], b'\x1c\x7f' + good[2:], good[:1] + b'\x01' + b'\xff' * 60, b'\x1d' + good[1:]):

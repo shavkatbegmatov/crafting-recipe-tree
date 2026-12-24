@@ -67,7 +67,7 @@ _MAX_LIST = 64
 _MAX_FED = 1e15
 _MAX_COORD = 10_000_000
 _MIN_UNIX, _MAX_UNIX = 1.6e9, 4.1e9
-_MAX_DURATION = 100 * 365 * 86400.0
+_MAX_DURATION = 366 * 86400.0       # bundan uzuni — muddatsiz
 
 
 def _code(names: tuple[str, ...], value: int) -> str:
@@ -100,11 +100,33 @@ def _unix(r: _Reader) -> float | None:
     return round(v, 3)
 
 
+def _any_f64(r: _Reader) -> float:
+    """f64, cheksizi ham: `r.f64()` uni xato deydi, "muddatsiz" esa shunday yozilgan bo'lishi mumkin."""
+    r.need(8)
+    v = struct.unpack_from('<d', r.b, r.p)[0]
+    r.p += 8
+    return v
+
+
+def _deadline(r: _Reader) -> float | None:
+    """Tugash vaqti. Muddatsiz kontraktda istalgan uzoq sana bo'lishi mumkin — butun xabarni yiqitmaydi."""
+    v = _any_f64(r)
+    if 0 < v < _MIN_UNIX:
+        raise ParseError('vaqt g\'alati')
+    return round(v, 3) if _MIN_UNIX <= v <= _MAX_UNIX else None
+
+
+def _duration(r: _Reader) -> float:
+    """Bajarish muddati (s); muddatsiz (0, manfiy yoki juda uzun) — 0."""
+    v = _any_f64(r)
+    return v if 0 < v <= _MAX_DURATION else 0.0
+
+
 def _non_negative(r: _Reader) -> int:
     v = _i32(r)
-    if v < 0:
+    if v < -1:
         raise ParseError('manfiy son')
-    return v
+    return max(v, 0)        # -1 — "yo'q"
 
 
 def _amounts(r: _Reader) -> list[dict]:
@@ -139,10 +161,7 @@ def _progress(r: _Reader) -> dict:
 def _offer(r: _Reader) -> dict:
     out = _head(r) | {'recipe': _amounts(r)} | _progress(r)
     out['fromBaseStorage'] = _bit(r)
-    duration = r.f64()
-    if not 0 <= duration <= _MAX_DURATION:
-        raise ParseError('muddat g\'alati')
-    out['durationSeconds'] = duration
+    out['durationSeconds'] = _duration(r)
     out['objectiveTarget'] = _non_negative(r)
     return out
 
@@ -161,7 +180,7 @@ def _active(r: _Reader) -> dict:
     out['recipe'] = _amounts(r)
     out['delivered'] = _amounts(r)
     out |= _progress(r)
-    out['acceptedAt'], out['expiresAt'] = _unix(r), _unix(r)
+    out['acceptedAt'], out['expiresAt'] = _unix(r), _deadline(r)
     out['deliveredCount'], out['deliveredFed'] = _non_negative(r), _fed(r)
     out['bonusCoef'] = _non_negative(r)
     out['fromBaseStorage'] = _bit(r)
