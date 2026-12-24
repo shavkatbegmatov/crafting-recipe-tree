@@ -56,7 +56,11 @@ export async function updateContract(id: number, payload: SaveContractPayload): 
 export interface ContractDeadlineParams {
   contractId: number
   corporation: string | null
+  /** O'yindan kelgan kontraktda nom to'rt tilda (`titleUz`, …), qo'lda kiritilganida — faqat `title`. */
   title: string
+  titleUz?: string
+  titleEn?: string
+  titleUzCyr?: string
   stage: string
   minutesLeft: number
   progressPct: number
@@ -72,6 +76,8 @@ export function parseContractDeadlineParams(raw?: string | null): ContractDeadli
       contractId: typeof p.contractId === 'number' ? p.contractId : 0,
       corporation: typeof p.corporation === 'string' && p.corporation.trim() ? p.corporation.trim() : null,
       title: p.title,
+      ...(['titleUz', 'titleEn', 'titleUzCyr'] as const).reduce<Partial<ContractDeadlineParams>>(
+        (acc, k) => (typeof p[k] === 'string' ? { ...acc, [k]: p[k] } : acc), {}),
       stage: typeof p.stage === 'string' ? p.stage : '24h',
       minutesLeft: p.minutesLeft,
       progressPct: typeof p.progressPct === 'number' ? p.progressPct : 0,

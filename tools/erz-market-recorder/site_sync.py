@@ -388,7 +388,7 @@ def sync_base_names(db, cfg: dict, names: dict, log=print) -> int:
 MINING_META = 'mining_stats'
 MINING_SENT_META = 'mining_stats_sent'
 MINING_PATH = '/api/market/map/mining'
-_MINING_RETRY = 600.0
+_STATE_RETRY = 600.0
 
 
 def build_mining_payload(state: dict) -> dict:
@@ -404,19 +404,59 @@ def build_mining_payload(state: dict) -> dict:
     }
 
 
-def sync_mining(db, cfg: dict, log=print) -> bool:
-    """Qazish ko'paytmalari o'zgargan bo'lsa yuboradi. Qaytaradi: yuborildimi."""
-    raw = market_db.get_meta(db, MINING_META)
-    if not raw or raw == market_db.get_meta(db, MINING_SENT_META):
+def _sync_state(db, cfg: dict, meta: str, sent_meta: str, path: str, build, name: str, log) -> bool:
+    """`meta` dagi oxirgi holat o'zgargan bo'lsa yuboradi. Qaytaradi: yuborildimi."""
+    raw = market_db.get_meta(db, meta)
+    if not raw or raw == market_db.get_meta(db, sent_meta):
         return False
     try:
-        push(cfg, build_mining_payload(json.loads(raw)), MINING_PATH)
+        push(cfg, build(json.loads(raw)), path)
         sent = True
     except Rejected as e:
-        log(f'    qazish ko\'paytmalari saytda rad etildi: {e}')   # qayta yuborish foydasiz
+        log(f'    {name} saytda rad etildi: {e}')   # qayta yuborish foydasiz
         sent = False
-    market_db.set_meta(db, MINING_SENT_META, raw)
+    market_db.set_meta(db, sent_meta, raw)
     return sent
+
+
+def sync_mining(db, cfg: dict, log=print) -> bool:
+    """Qazish ko'paytmalari o'zgargan bo'lsa yuboradi. Qaytaradi: yuborildimi."""
+    return _sync_state(db, cfg, MINING_META, MINING_SENT_META, MINING_PATH, build_mining_payload,
+                       'qazish ko\'paytmalari', log)
+
+
+# --- kontraktlar (contracts) --------------------------------------------------
+
+CONTRACTS_META = 'contracts_state'
+CONTRACTS_SENT_META = 'contracts_state_sent'
+CONTRACTS_PATH = '/api/market/contracts'
+
+
+def _iso_or_none(unix: float | None) -> str | None:
+    return _iso_utc(unix) if unix else None
+
+
+def build_contracts_payload(state: dict) -> dict:
+    """`contracts.parse_contracts` holati -> /api/market/contracts so'rovi."""
+    return {
+        'capturedAt': _iso_utc(state['captured']),
+        'offers': state['offers'],
+        'active': [{**c, 'acceptedAt': _iso_or_none(c['acceptedAt']), 'expiresAt': _iso_or_none(c['expiresAt'])}
+                   for c in state['active']],
+        'totals': [{'company': c, 'fed': fed} for c, fed in state['totals'].items()],
+        'mine': [{'company': c, 'fed': fed} for c, fed in state['mine'].items()],
+        'seasonBoundary': _iso_or_none(state['seasonBoundary']),
+        'seasonEnd': _iso_or_none(state['seasonEnd']),
+        'bonusAvailable': state['bonusAvailable'],
+        'bonusReadyAt': _iso_or_none(state['bonusReadyAt']),
+        'bonusCoef': state['bonusCoef'],
+    }
+
+
+def sync_contracts(db, cfg: dict, log=print) -> bool:
+    """Kontraktlar holati yangilangan bo'lsa yuboradi. Qaytaradi: yuborildimi."""
+    return _sync_state(db, cfg, CONTRACTS_META, CONTRACTS_SENT_META, CONTRACTS_PATH, build_contracts_payload,
+                       'kontraktlar', log)
 
 
 class Pusher(threading.Thread):
@@ -430,7 +470,7 @@ class Pusher(threading.Thread):
         self.base_names = base_names
         self.wake = threading.Event()
         self.stopped = False
-        self.mining_after = 0.0
+        self.state_after: dict = {}     # sync funksiyasi -> shundan oldin qayta urinilmaydi
 
     def notify(self):
         self.wake.set()
@@ -460,13 +500,16 @@ class Pusher(threading.Thread):
                     print(f"    botlar yo'li saytga yuborildi: {points} nuqta")
                 # Oxirida: tasdiq har ~30 s da keladi, qolganlarini to'sib qo'ymasin
                 sync_seen(db, self.cfg)
-                if time.time() >= self.mining_after:
+                for sync, done in ((sync_contracts, None),   # tez-tez keladi — logni to'ldirmasin
+                                   (sync_mining, 'qazish ko\'paytmalari saytga yuborildi')):
+                    if time.time() < self.state_after.get(sync, 0.0):
+                        continue
                     try:
-                        if sync_mining(db, self.cfg):
-                            print('    qazish ko\'paytmalari saytga yuborildi')
+                        if sync(db, self.cfg) and done:
+                            print(f'    {done}')
                     except (AuthError, RetryLater):
                         # Saytning eski versiyasida bu manzil yo'q (401/404) — narxlar yuborilishini to'xtatmasin
-                        self.mining_after = time.time() + _MINING_RETRY
+                        self.state_after[sync] = time.time() + _STATE_RETRY
                 delay = 30.0
             except AuthError as e:
                 print(f'    [sayt] token qabul qilinmadi ({e}). Yuborish to\'xtatildi — '

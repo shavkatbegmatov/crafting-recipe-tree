@@ -167,7 +167,8 @@ export function notificationText(
   if (n.type === 'CONTRACT_DEADLINE') {
     const p = parseContractDeadlineParams(n.params)
     if (!p) return t('notification.contractDeadlineGeneric')
-    const title = p.corporation ? `${p.corporation} — ${p.title}` : p.title
+    const name = getField(p, 'title') || p.title
+    const title = p.corporation ? `${p.corporation} — ${name}` : name
     const mins = Math.max(1, Math.round(p.minutesLeft))
     const hours = Math.floor(mins / 60)
     const remMins = mins % 60

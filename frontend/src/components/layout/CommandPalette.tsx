@@ -38,6 +38,7 @@ import { useItemLabels } from '../../hooks/useItemLabels'
 import { useLocalizedField } from '../../hooks/useLanguage'
 import { useMarketBases } from '../../hooks/useMarket'
 import { useContracts } from '../../hooks/useContracts'
+import { useGameContracts } from '../../hooks/useGameContracts'
 import { useMapBots } from '../../hooks/useMap'
 import ItemImageIcon from '../ui/ItemImageIcon'
 import { DEFAULT_CATEGORY_COLOR } from '../../utils/constants'
@@ -123,6 +124,7 @@ export default function CommandPalette({ open, onOpenChange }: Props) {
   const { data: categories } = useCategories()
   const { data: bases } = useMarketBases(open)
   const { data: contracts } = useContracts(open)
+  const { data: gameContracts } = useGameContracts(open)
   const { data: botsData } = useMapBots(24, open)
 
   // Ctrl+K / ⌘K (kirillcha Ctrl+Л ham `KeyK` orqali ishlaydi)
@@ -471,6 +473,18 @@ export default function CommandPalette({ open, onOpenChange }: Props) {
     }
 
     // 4. Faol kontraktlar
+    for (const c of gameContracts?.active ?? []) {
+      const { templateName, projectName, company } = c.stage
+      out.push({
+        id: `contract:g:${c.instanceId}`,
+        group: 'contracts',
+        title: getField(templateName, 'name'),
+        subtitle: `${company} · ${getField(projectName, 'name')}`,
+        to: '/contracts',
+        keywords: [company, ...Object.values(templateName), ...Object.values(projectName), 'контракт', 'contract', 'kontrakt'],
+        icon: 'contracts',
+      })
+    }
     for (const c of contracts ?? []) {
       if (c.completed) continue
       const subtitle = [c.corporation, c.project, c.referenceCode].filter(Boolean).join(' · ') || undefined
@@ -552,7 +566,7 @@ export default function CommandPalette({ open, onOpenChange }: Props) {
     }
 
     return out
-  }, [open, t, isAdmin, isSuperAdmin, items, categories, bases, contracts, botsData, getField, itemName, lang, locale])
+  }, [open, t, isAdmin, isSuperAdmin, items, categories, bases, contracts, gameContracts, botsData, getField, itemName, lang, locale])
 
   const groups = useMemo(
     () => (open ? searchCommands(entries, query, recentIds) : []),

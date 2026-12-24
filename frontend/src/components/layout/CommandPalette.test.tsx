@@ -106,6 +106,23 @@ vi.mock('../../hooks/useContracts', () => ({
   }),
 }))
 
+vi.mock('../../hooks/useGameContracts', () => ({
+  useGameContracts: (enabled: boolean) => ({
+    data: enabled
+      ? {
+          active: [{
+            instanceId: 'g1',
+            stage: {
+              company: 'Valtera',
+              templateName: { name: 'Заливка фундамента', nameUz: 'Poydevor quyish', nameEn: 'Pour Foundation', nameUzCyr: 'Пойдевор қуйиш' },
+              projectName: { name: 'Солнечная ферма', nameUz: 'Quyosh fermasi', nameEn: 'Solar Farm', nameUzCyr: 'Қуёш фермаси' },
+            },
+          }],
+        }
+      : undefined,
+  }),
+}))
+
 vi.mock('../../hooks/useMap', () => ({
   useMapBots: (_hours: number, enabled: boolean) => ({
     data: enabled
@@ -212,6 +229,10 @@ describe('CommandPalette', () => {
 
     await setInputValue(input, 'MAREX')
     expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain('Доставка секций')
+
+    // O'yindagi kontrakt — istalgan tildagi nomi bilan
+    await setInputValue(input, 'Pour Foundation')
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain('Заливка фундамента')
   })
 
   it('Enter bilan item sahifasiga o\'tadi va yaqinda ochilganlarga yozadi', async () => {

@@ -1,10 +1,13 @@
 package com.crafttree.service;
 
+import com.crafttree.dto.GameContractsDto;
 import com.crafttree.entity.Contract;
 import com.crafttree.entity.ContractRequirement;
 import com.crafttree.entity.NotificationType;
+import com.crafttree.entity.User;
 import com.crafttree.repository.ContractRepository;
 import com.crafttree.repository.NotificationRepository;
+import com.crafttree.repository.UserRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +31,9 @@ import java.util.Set;
  * Telegram'ga eslatma yuboradi. Takror yuborilmasligi uchun {@code notifications.params}
  * ichidagi {@code key} ({@code <contractId>|<stage>|<deadlineEpoch>}) bo'yicha tekshiriladi —
  * muddat o'zgartirilsa eslatma qaytadan ishlaydi.
+ * <p>
+ * Qo'lda kiritilgan kontraktlar ham, recorder yuborgan o'yindagisi ({@link GameContractService},
+ * kaliti {@code g:<instanceId>|...}) ham tekshiriladi.
  */
 @Slf4j
 @Service
@@ -41,6 +47,8 @@ public class ContractDeadlineService {
     private final ContractRepository contractRepository;
     private final NotificationRepository notificationRepository;
     private final NotificationService notificationService;
+    private final GameContractService gameContractService;
+    private final UserRepository userRepository;
 
     @Scheduled(
             fixedDelayString = "${app.contracts.deadline-check-ms:300000}",
@@ -94,44 +102,74 @@ public class ContractDeadlineService {
                 continue;
             }
 
-            String stage = left.compareTo(WARN_3H) <= 0 ? "3h" : "24h";
-            String key = c.getId() + "|" + stage + "|" + c.getDeadline().getEpochSecond();
-            String pattern = "%\"key\":\"" + key + "\"%";
-            if (notificationRepository.existsByRecipientAndTypeAndParamsLike(
-                    c.getUser().getId(), NotificationType.CONTRACT_DEADLINE, pattern)) {
+            Map<String, Object> about = new LinkedHashMap<>();
+            about.put("contractId", c.getId());
+            if (c.getCorporation() != null && !c.getCorporation().isBlank()) {
+                about.put("corporation", c.getCorporation());
+            }
+            about.put("title", c.getTitle());
+            long progressPct = Math.round((sum / c.getRequirements().size()) * 100.0);
+            if (remind(c.getUser(), String.valueOf(c.getId()), about, c.getDeadline(), now, progressPct,
+                    remainingItems, codes)) {
+                sent++;
+            }
+        }
+        return sent + checkGameContracts(now);
+    }
+
+    /** O'yindan kelgan kontrakt: nomi foydalanuvchi tilida chiqishi uchun 4 tilda yoziladi. */
+    private int checkGameContracts(Instant now) {
+        int sent = 0;
+        for (GameContractService.Upcoming u : gameContractService.upcoming(now, now.plus(WARN_24H))) {
+            GameContractsDto.Active c = u.contract();
+            int remaining = GameContractService.remaining(c);
+            User user = remaining == 0 ? null : userRepository.findById(u.userId()).orElse(null);
+            if (user == null) {
                 continue;
             }
-
-            long progressPct = Math.round((sum / c.getRequirements().size()) * 100.0);
-            long minutesLeft = Math.max(1L, left.toMinutes());
-            String paramsJson = buildParams(key, c, stage, minutesLeft, progressPct, remainingItems, new ArrayList<>(codes));
-            notificationService.notifyUser(c.getUser(), NotificationType.CONTRACT_DEADLINE, null,
-                    "/contracts", paramsJson);
-            sent++;
+            GameContractsDto.Name title = c.stage().templateName();
+            Map<String, Object> about = new LinkedHashMap<>();
+            about.put("corporation", c.stage().company());
+            about.put("title", title.name());
+            about.put("titleUz", title.nameUz());
+            about.put("titleEn", title.nameEn());
+            about.put("titleUzCyr", title.nameUzCyr());
+            Set<String> codes = new LinkedHashSet<>();
+            c.requirements().stream().filter(q -> q.delivered() < q.required()).limit(4)
+                    .forEach(q -> codes.add(q.code()));
+            if (remind(user, "g:" + c.instanceId(), about, c.expiresAt(), now, c.progressPct(), remaining, codes)) {
+                sent++;
+            }
         }
         return sent;
     }
 
-    private static String buildParams(String key, Contract c, String stage, long minutesLeft,
-                                      long progressPct, int remainingItems, List<String> codes) {
+    /** Bosqich (24 yoki 3 soat) bo'yicha bir marta yuboradi. Qaytaradi: yuborildimi. */
+    private boolean remind(User user, String id, Map<String, Object> about, Instant deadline, Instant now,
+                           long progressPct, int remainingItems, Set<String> codes) {
+        Duration left = Duration.between(now, deadline);
+        String stage = left.compareTo(WARN_3H) <= 0 ? "3h" : "24h";
+        String key = id + "|" + stage + "|" + deadline.getEpochSecond();
+        if (notificationRepository.existsByRecipientAndTypeAndParamsLike(
+                user.getId(), NotificationType.CONTRACT_DEADLINE, "%\"key\":\"" + key + "\"%")) {
+            return false;
+        }
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("key", key);
-        m.put("contractId", c.getId());
-        if (c.getCorporation() != null && !c.getCorporation().isBlank()) {
-            m.put("corporation", c.getCorporation());
-        }
-        m.put("title", c.getTitle());
+        m.putAll(about);
         m.put("stage", stage);
-        m.put("minutesLeft", minutesLeft);
+        m.put("minutesLeft", Math.max(1L, left.toMinutes()));
         m.put("progressPct", progressPct);
         m.put("remainingItems", remainingItems);
-        if (codes != null && !codes.isEmpty()) {
-            m.put("codes", codes);
+        if (!codes.isEmpty()) {
+            m.put("codes", new ArrayList<>(codes));
         }
         try {
-            return JSON.writeValueAsString(m);
+            notificationService.notifyUser(user, NotificationType.CONTRACT_DEADLINE, null, "/contracts",
+                    JSON.writeValueAsString(m));
         } catch (JsonProcessingException e) {
             throw new IllegalStateException(e);
         }
+        return true;
     }
 }

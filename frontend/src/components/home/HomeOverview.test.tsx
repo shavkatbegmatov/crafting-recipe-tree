@@ -53,6 +53,7 @@ const fullState = () => ({
     { id: 'transit', name: 'Transit', capturedAt: new Date().toISOString(), items: [quote('Ore', [], [order(30, 200)])] },
   ],
   contracts: [] as unknown[],
+  game: undefined as unknown,
 })
 
 const state = vi.hoisted(() => ({ current: null as unknown as ReturnType<typeof fullState> }))
@@ -93,6 +94,10 @@ vi.mock('../../hooks/useMarket', () => ({
 }))
 vi.mock('../../hooks/useContracts', () => ({
   useContracts: () => ({ data: state.current.contracts, isLoading: false }),
+}))
+
+vi.mock('../../hooks/useGameContracts', () => ({
+  useGameContracts: () => ({ data: state.current.game, isLoading: false }),
 }))
 
 let root: Root
@@ -212,5 +217,18 @@ describe('HomeOverview', () => {
     expect(content).toContain('MAREX — Brake Section')
     expect(content).toContain('50%')
     expect(hrefs(el)).toContain('/contracts')
+  })
+
+  it('o\'yindagi kontrakt ham chiqadi, muddati o\'tgani — yo\'q', () => {
+    const contract = (instanceId: string, template: string, hours: number) => ({
+      instanceId, stage: { company: 'Marex', templateName: names(template) }, progressPct: 25,
+      expiresAt: new Date(Date.now() + hours * 3600_000).toISOString(),
+    })
+    state.current.game = { active: [contract('a', 'Pour Foundation', 5), contract('b', 'Old stage', -1)] }
+    render()
+    const content = tile('Active contracts')?.textContent ?? ''
+    expect(content).toContain('Marex — Pour Foundation')
+    expect(content).toContain('25%')
+    expect(content).not.toContain('Old stage')
   })
 })
