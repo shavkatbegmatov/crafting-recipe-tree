@@ -1275,6 +1275,7 @@
       "idleShort": "zZz",
       "idleMin": "zZz {{min}} daq",
       "cargo": "Trum",
+      "cargoValueHint": "Bozordagi xaridorlar shu yukka hozir qancha beradi. Xaridori yo'q qismi hisobga olinmagan",
       "kg": "kg",
       "noEnergy": "Energiya tugagan"
     },
@@ -1289,7 +1290,7 @@
       "perHour": "{{value}}/soat",
       "earlier": "Seansda avvalroq",
       "valuePerHour": "≈ {{value}} ₣/soat",
-      "valueHint": "Hablardagi eng yaxshi xarid narxi (bid) bo'yicha taxmin",
+      "valueHint": "Bir soatlik qazish qancha tushiradi: 1 000 kg yig'ib, bozordagi xaridorlarga birdan sotilsa",
       "missed": "Olinmay qoldi",
       "missedHint": "Bot seansda yig'a olmagan miqdor (o'yin ma'lumoti)",
       "oresLine": "Qazimoqda: {{ores}}"

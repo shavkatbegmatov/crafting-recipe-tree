@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { MiningBot } from '../api/map'
 import { ALL_ORES, blockDrops } from './mapDepositInfo'
-import { dropBreakdown, dropsValue, miningBotFor, rankedBlocks, skillChain, TRIP_KG } from './miningBreakdown'
+import { dropBreakdown, dropsValue, miningBotFor, rankedBlocks, skillChain } from './miningBreakdown'
+import { TRIP_KG } from './miningValue'
 
 const SKILLS = [
   { code: 'Mining', level: 135, mult: 2.0484 },

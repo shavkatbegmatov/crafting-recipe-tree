@@ -41,9 +41,12 @@ describe('botMining', () => {
 
   it('soatiga qiymat faqat hozir qazilayotganlar va narxi borlar bo\'yicha', () => {
     const m = botMining(tel(), AT)!
-    const bids = new Map([['chalcopyrite', 11], ['molybdenite', 100]])
-    expect(miningValuePerHour(m, bids)).toBeCloseTo(411.6 * 11)
-    expect(miningValuePerHour(m, new Map())).toBeNull()
+    expect(miningValuePerHour(m, (c, kg) => (c === 'Chalcopyrite' ? kg * 11 : null))).toBeCloseTo(411.6 * 11)
+    expect(miningValuePerHour(m, () => null)).toBeNull()
+    // qimmat xaridor 1 kg oladi, qolgani 11 ₣ dan: soatlik qiymat uning 500 ₣ iga ko'tarilib ketmaydi
+    const thin = miningValuePerHour(m, (c, kg) => (c === 'Chalcopyrite' ? 500 + (kg - 1) * 11 : null))!
+    expect(thin).toBeGreaterThan(411.6 * 11)
+    expect(thin).toBeLessThan(411.6 * 11 * 1.1)
   })
 
   it('taymer: yurayotganda 15 s gacha oldinga, to\'xtaganda oxirgi qiymat', () => {

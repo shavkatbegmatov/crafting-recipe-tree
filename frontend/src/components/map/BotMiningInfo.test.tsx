@@ -56,7 +56,7 @@ function render(open: boolean, onToggle = () => {}) {
         open={open}
         onToggle={onToggle}
         itemLabel={itemLabel}
-        bestBidByCode={new Map([['chalcopyrite', 11]])}
+        sale={(code, kg) => (code === 'Chalcopyrite' ? kg * 11 : null)}
         locale="ru-RU"
       />,
     )

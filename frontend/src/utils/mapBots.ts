@@ -1,6 +1,7 @@
 import type { BotCargoItem, BotTelemetry, BotTrackPoint, MapBot, MapBotLive } from '../api/map'
 import { CHUNK } from './mapCells'
 import type { ChunkBounds } from './mapView'
+import type { SaleRevenue } from './miningValue'
 
 /** Ko'rsatiladigan davrlar (soat): 1 soat, 6 soat, 24 soat, 7 kun. */
 export const BOT_PERIODS = [1, 6, 24, 168] as const
@@ -285,18 +286,18 @@ export function formatBotCargo(kg: number, locale: string): string {
   return kg.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })
 }
 
-/** Bot trumidagi itemlarning eng qimmat xaridor (bid) bo'yicha taxminiy qiymati. */
+/** Bot trumidagi yukni hozir xaridorlarga sotish tushumi, ₣; xaridori yo'q qismi hisobga kirmaydi. */
 export function botCargoValue(
   cargo: readonly BotCargoItem[] | null | undefined,
-  bestBidByCode: ReadonlyMap<string, number>,
+  sale: SaleRevenue,
 ): number | null {
   if (!cargo || cargo.length === 0) return null
   let sum = 0
   let anyPriced = false
   for (const item of cargo) {
-    const bid = bestBidByCode.get(item.code.toLowerCase())
-    if (bid != null && item.amount > 0) {
-      sum += bid * item.amount
+    const revenue = item.amount > 0 ? sale(item.code, item.amount) : null
+    if (revenue != null) {
+      sum += revenue
       anyPriced = true
     }
   }

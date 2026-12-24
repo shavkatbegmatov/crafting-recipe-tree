@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { CraftItem } from '../api/types'
-import { MINERALS, mineralValues, saleRevenue } from './miningValue'
+import { MINERALS, mineralValues, saleRevenue, tripValue } from './miningValue'
 import type { HubBook } from './trade'
 
 const order = (price: number, amountKg: number) => ({ price, amountKg, owner: null, npc: true })
@@ -70,5 +70,15 @@ describe('saleRevenue', () => {
     expect(sale('borate', 1000)).toBe(70000)
     expect(sale('Salt', 1)).toBeNull()
     expect(sale('Zircon', 1)).toBeNull()
+  })
+
+  it("qiymat 1 000 kg aralash yukdagi ulush bo'yicha (backend MiningSaleTest bilan bir xil)", () => {
+    const water = saleRevenue([
+      hub('transit', [quote('Borate', [], [order(2279, 0.15)])]),
+      hub('mareks', [quote('Borate', [], [order(70, 5000)]), quote('Water', [], [order(1, 5000)])]),
+    ])
+    expect(tripValue([{ code: 'Water', kg: 9 }, { code: 'Borate', kg: 1 }], water)).toBeCloseTo(79)
+    expect(tripValue([{ code: 'Salt', kg: 5 }], water)).toBeNull()
+    expect(tripValue([], water)).toBeNull()
   })
 })

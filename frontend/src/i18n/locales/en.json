@@ -1275,6 +1275,7 @@
       "idleShort": "zZz",
       "idleMin": "zZz {{min}}m",
       "cargo": "Cargo",
+      "cargoValueHint": "What buyers on the market would pay for this cargo right now. Anything without a buyer is not counted",
       "kg": "kg",
       "noEnergy": "Out of energy"
     },
@@ -1289,7 +1290,7 @@
       "perHour": "{{value}}/h",
       "earlier": "Earlier this session",
       "valuePerHour": "≈ {{value}} ₣/h",
-      "valueHint": "Estimate at the best buy price (bid) across hubs",
+      "valueHint": "What an hour of this mining earns if you gather 1,000 kg and sell it at once to buyers on the market",
       "missed": "Not collected",
       "missedHint": "Amount the bot could not collect this session (game data)",
       "oresLine": "Mining: {{ores}}"

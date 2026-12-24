@@ -55,6 +55,30 @@ export function saleRevenue(hubs: readonly HubBook[]): SaleRevenue {
   }
 }
 
+/** Qazish qiymati shuncha kg yuk yig'ib, birdan sotilgandagi tushumdan hisoblanadi. */
+export const TRIP_KG = 1000
+
+/**
+ * Bir qazish (yoki bir soatlik qazish) o'rtacha qancha tushiradi, ₣. `yields` — shu birlikda chiqadigan
+ * minerallar, kg. Bozordagi eng yuqori narx ko'pincha bir necha yuz grammga amal qiladi (Борат — 2 279 ₣,
+ * lekin 0,15 kg), shuning uchun u emas: shu nisbatda {@link TRIP_KG} aralash yuk yig'ilib, har mineral o'z
+ * ulushicha xaridorlarga sotiladi. Hech biriga xaridor bo'lmasa — `null`.
+ */
+export function tripValue(yields: readonly { code: string; kg: number }[], sale: SaleRevenue): number | null {
+  const perUnit = yields.reduce((s, y) => s + y.kg, 0)
+  if (!(perUnit > 0)) return null
+  const units = TRIP_KG / perUnit
+  let sum = 0
+  let known = false
+  for (const y of yields) {
+    const revenue = sale(y.code, y.kg * units)
+    if (revenue == null) continue
+    sum += revenue
+    known = true
+  }
+  return known ? sum / units : null
+}
+
 const positive = (v: number | null): v is number => v != null && Number.isFinite(v) && v > 0
 
 /**
