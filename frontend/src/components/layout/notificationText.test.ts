@@ -123,6 +123,11 @@ describe('notificationText', () => {
     })
     expect(notificationText({ ...n, params: energy }, i18n.t, 'ru-RU', getField))
       .toBe('Bot 2: закончилась энергия (—)')
+    const energyCargo = JSON.stringify({
+      kind: 'energy', botId: '3f09f548-7377-4210-8211-8f1b1ac15c80', botName: 'Bot 1', x: 4587, y: 21064, energy: 7, cargoKg: 4006,
+    })
+    expect(notificationText({ ...n, params: energyCargo }, i18n.t, 'ru-RU', getField).replace(/\s/g, ' '))
+      .toBe('Bot 1: закончилась энергия, в трюме 4 006 кг (4 587 : 21 064)')
 
     expect(notificationText({ ...n, params: '{"kind":"idle"}' }, i18n.t, 'ru-RU', getField))
       .toBe('Сработало уведомление о боте')

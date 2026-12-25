@@ -24,6 +24,19 @@ public record BotTelemetryDto(
         Extraction extraction,
         Boolean cargoFull) {
 
+    /**
+     * Energiya shundan kam qolsa — bot energiyasiz. O'yin bot holatini faqat o'zgarganda yuboradi: navbatdagi
+     * qadamga energiyasi yetmagan bot bir necha birlik qoldiq (kuzatilgani 1–12) bilan qotib qoladi va undan
+     * boshqa xabar kelmaydi, ya'ni aniq 0 ni kutib bo'lmaydi. Qazish daqiqasiga ~1000 birlik sarflaydi —
+     * 100 birlik bir necha soniyaga yetadi.
+     */
+    public static final double OUT_OF_ENERGY = 100.0;
+
+    /** Energiyasi (deyarli) tugagan; noma'lum bo'lsa — yo'q. */
+    public static boolean outOfEnergy(Double energy) {
+        return energy != null && energy <= OUT_OF_ENERGY;
+    }
+
     public BotTelemetryDto(Double cargoKg, List<CargoItem> cargo, Double energy, Double hull, String baseId,
                            String baseName, Boolean hasProgram, Integer queueLen, String status, Long activeAt) {
         this(cargoKg, cargo, energy, hull, baseId, baseName, hasProgram, queueLen, status, activeAt, null, null);

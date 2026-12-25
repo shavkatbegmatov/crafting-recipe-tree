@@ -26,7 +26,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Botlarning hozirgi joyi real vaqtda: recorder har necha soniyada yuboradi, sayt bot egasiga
- * {@value #USER_QUEUE} orqali darhol uzatadi. Joy faqat xotirada turadi ({@link #KEEP} gacha) —
+ * {@value #USER_QUEUE} orqali darhol uzatadi. Joy faqat xotirada turadi ({@link #STATE_KEEP} gacha) —
  * bazaga yo'l nuqtalari {@link GameBotTrackService} orqali (kechikib, siqilgan holda) yoziladi.
  * Sahifa yangi ochilganda {@link GameBotTrackService#list} shu yerdagi yangiroq joyni va oxirgi
  * jonli yo'l nuqtalarini oladi.
@@ -42,6 +42,11 @@ public class GameBotLiveService {
     public static final String USER_QUEUE = "/queue/map-bots";
     /** Joy shundan eski bo'lsa — jonli emas, saqlanmaydi va berilmaydi. */
     static final Duration KEEP = Duration.ofHours(1);
+    /**
+     * To'xtab qolgan botning oxirgi holati (yuki, energiyasi) shuncha vaqt ko'rinadi: o'yin undan xabar
+     * yubormay qo'yadi, egasi esa ko'pincha bir necha soatdan keyin qaraydi.
+     */
+    static final Duration STATE_KEEP = Duration.ofHours(24);
     /** Xotirada saqlanadigan oxirgi jonli yo'l nuqtalari muddati va soni (sahifa yangilanganda yo'qolmasin). */
     static final Duration TRAIL_KEEP = Duration.ofMinutes(10);
     static final int MAX_TRAIL_POINTS = 2_000;
@@ -112,7 +117,8 @@ public class GameBotLiveService {
                 if (old != null && b.t() < old.t()) {
                     return old;
                 }
-                BotTelemetryDto oldTel = old != null ? old.telemetry() : null;
+                // uzoq tanaffusdan oldingi energiya va yuk yangi xabarga qo'shilmaydi
+                BotTelemetryDto oldTel = old != null && old.t() >= minT ? old.telemetry() : null;
                 BotTelemetryDto telemetry = buildTelemetry(b, oldTel, minT);
                 botUrgent[0] = isUrgentChange(oldTel, telemetry);
                 botAccepted[0] = true;
@@ -129,7 +135,8 @@ public class GameBotLiveService {
                 skipped++;
             }
         }
-        mine.values().removeIf(p -> p.t() < minT);
+        long stateMinT = now.minus(STATE_KEEP).toEpochMilli();
+        mine.values().removeIf(p -> p.t() < stateMinT);
 
         if (!accepted.isEmpty()) {
             try {
@@ -158,13 +165,13 @@ public class GameBotLiveService {
         return new MapIngestResultDto(accepted.size(), skipped);
     }
 
-    /** Foydalanuvchi botlarining jonli joyi ({@link #KEEP} dan yangilari). */
+    /** Foydalanuvchi botlarining oxirgi ma'lum joyi va holati ({@link #STATE_KEEP} dan yangilari). */
     public Map<UUID, MapBotsLiveDto.Bot> latest(long ownerId) {
         Map<UUID, MapBotsLiveDto.Bot> mine = live.get(ownerId);
         if (mine == null) {
             return Map.of();
         }
-        long minT = Instant.now().minus(KEEP).toEpochMilli();
+        long minT = Instant.now().minus(STATE_KEEP).toEpochMilli();
         Map<UUID, MapBotsLiveDto.Bot> out = new ConcurrentHashMap<>();
         mine.forEach((id, p) -> {
             if (p.t() >= minT) {
@@ -413,12 +420,12 @@ public class GameBotLiveService {
             return false;
         }
         if (prev == null) {
-            return cur.energy() != null && cur.energy() <= 0.0;
+            return BotTelemetryDto.outOfEnergy(cur.energy());
         }
         if (!Objects.equals(prev.baseId(), cur.baseId())) {
             return true;
         }
-        if ((prev.energy() != null && prev.energy() <= 0.0) != (cur.energy() != null && cur.energy() <= 0.0)) {
+        if (BotTelemetryDto.outOfEnergy(prev.energy()) != BotTelemetryDto.outOfEnergy(cur.energy())) {
             return true;
         }
         return !Objects.equals(prev.status(), cur.status()) && "idle".equals(cur.status());

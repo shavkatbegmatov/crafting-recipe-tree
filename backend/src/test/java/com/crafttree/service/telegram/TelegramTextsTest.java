@@ -255,7 +255,10 @@ class TelegramTextsTest {
         assertThat(TelegramTexts.botAlert("uz", BOT_CARGO_PARAMS, null))
                 .contains("Bot trumi to'ldi").contains("6\u00A0143 kg");
         assertThat(TelegramTexts.botAlert("en", BOT_ENERGY_PARAMS, null))
-                .isEqualTo("⚡ <b>Bot out of energy</b>\n<b>Bot 2</b>: energy <b>0</b> (4\u202F903 : 21\u202F578)");
+                .isEqualTo("⚡ <b>Bot out of energy</b>\n<b>Bot 2</b> has stopped (4\u202F903 : 21\u202F578)");
+        assertThat(TelegramTexts.botAlert("ru", BOT_ENERGY_PARAMS.replace("\"energy\":0", "\"energy\":7,\"cargoKg\":4006.5"), null))
+                .startsWith("⚡ <b>Закончилась энергия бота</b>\n<b>Bot 2</b> остановился, в трюме <b>4\u00A000")
+                .endsWith("</b> кг (4\u202F903 : 21\u202F578)");
         assertThat(TelegramTexts.botAlert("ru", "not json", null)).isNull();
         assertThat(TelegramTexts.botAlert("ru", "{\"kind\":\"unknown\"}", null)).isNull();
         assertThat(TelegramTexts.supports(NotificationType.BOT_ALERT)).isTrue();

@@ -43,6 +43,8 @@ public class GameBotTrackService {
     static final int MAX_HOURS = 720;
     /** Bitta bot uchun javobdagi nuqtalar chegarasi — ko'p bo'lsa geometriyaga ko'ra siyraklashtiriladi. */
     static final int MAX_RESPONSE_POINTS = 40_000;
+    /** Yo'l nuqtasi jonli holatdan shunchagacha keyin bo'lsa ham holat hali o'sha (ikki yozuv biroz farq qiladi). */
+    static final Duration STATE_LAG = Duration.ofMinutes(2);
     /** Dunyo hujayrasi koordinatasi chegarasi (chunk koordinatasi u16). */
     static final long MAX_CELL = 65_536L * CHUNK_SIZE - 1;
     static final double MAX_SPEED = 35.0;
@@ -194,7 +196,9 @@ public class GameBotTrackService {
                 name = now.name();
             }
         }
-        return new BotSummary(id, name, seenAt, x, y, now != null ? now.telemetry() : null);
+        // bot shu holatdan keyin ham yurgan bo'lsa (yo'li bazada yangiroq) — yuki va energiyasi eskirgan
+        boolean actual = now != null && now.t() >= seenAt.minus(STATE_LAG).toEpochMilli();
+        return new BotSummary(id, name, seenAt, x, y, actual ? now.telemetry() : null);
     }
 
     static void validatePoint(long[] p, long minT, long maxT) {

@@ -92,7 +92,8 @@ public final class TelegramTexts {
                     Map.entry("botCargoTitle", "Трюм бота заполнен"),
                     Map.entry("botCargoLine", "<b>{bot}</b>: в трюме <b>{cargo} кг</b> (порог {threshold} кг, {coords})"),
                     Map.entry("botEnergyTitle", "Закончилась энергия бота"),
-                    Map.entry("botEnergyLine", "<b>{bot}</b>: энергия <b>0</b> ({coords})"),
+                    Map.entry("botEnergyLine", "<b>{bot}</b> остановился ({coords})"),
+                    Map.entry("botEnergyCargoLine", "<b>{bot}</b> остановился, в трюме <b>{cargo}</b> кг ({coords})"),
                     Map.entry("depositBotTitle", "Бот у богатой жилы"),
                     Map.entry("depositBotLine", "<b>{bot}</b>: <b>{rock}</b> ({place}, {coords})"),
                     Map.entry("depositChunkTitle", "Найдена богатая жила"),
@@ -150,6 +151,7 @@ public final class TelegramTexts {
                     Map.entry("botIdle", "Простой zZz"),
                     Map.entry("botIdleMin", "Простой zZz ({min} мин)"),
                     Map.entry("botOffline", "Нет связи"),
+                    Map.entry("botNoEnergy", "Стоит без энергии"),
                     Map.entry("botCargo", "трюм {kg} кг"),
                     Map.entry("minedItem", "{item} {kg} кг ({rate}/ч)"),
                     Map.entry("minedItemTotal", "{item} {kg} кг"),
@@ -225,7 +227,8 @@ public final class TelegramTexts {
                     Map.entry("botCargoTitle", "Bot trumi to'ldi"),
                     Map.entry("botCargoLine", "<b>{bot}</b>: trumda <b>{cargo} kg</b> (chegara {threshold} kg, {coords})"),
                     Map.entry("botEnergyTitle", "Bot energiyasi tugadi"),
-                    Map.entry("botEnergyLine", "<b>{bot}</b>: energiya <b>0</b> ({coords})"),
+                    Map.entry("botEnergyLine", "<b>{bot}</b> to'xtadi ({coords})"),
+                    Map.entry("botEnergyCargoLine", "<b>{bot}</b> to'xtadi, trumida <b>{cargo}</b> kg ({coords})"),
                     Map.entry("depositBotTitle", "Bot boy kon yonida"),
                     Map.entry("depositBotLine", "<b>{bot}</b>: <b>{rock}</b> ({place}, {coords})"),
                     Map.entry("depositChunkTitle", "Yangi boy kon topildi"),
@@ -283,6 +286,7 @@ public final class TelegramTexts {
                     Map.entry("botIdle", "To'xtagan zZz"),
                     Map.entry("botIdleMin", "To'xtagan zZz ({min} daq)"),
                     Map.entry("botOffline", "Aloqa yo'q"),
+                    Map.entry("botNoEnergy", "Energiyasiz turibdi"),
                     Map.entry("botCargo", "trum {kg} kg"),
                     Map.entry("minedItem", "{item} {kg} kg ({rate}/soat)"),
                     Map.entry("minedItemTotal", "{item} {kg} kg"),
@@ -358,7 +362,8 @@ public final class TelegramTexts {
                     Map.entry("botCargoTitle", "Бот трюми тўлди"),
                     Map.entry("botCargoLine", "<b>{bot}</b>: трюмда <b>{cargo} кг</b> (чегара {threshold} кг, {coords})"),
                     Map.entry("botEnergyTitle", "Бот энергияси тугади"),
-                    Map.entry("botEnergyLine", "<b>{bot}</b>: энергия <b>0</b> ({coords})"),
+                    Map.entry("botEnergyLine", "<b>{bot}</b> тўхтади ({coords})"),
+                    Map.entry("botEnergyCargoLine", "<b>{bot}</b> тўхтади, трюмида <b>{cargo}</b> кг ({coords})"),
                     Map.entry("depositBotTitle", "Бот бой кон ёнида"),
                     Map.entry("depositBotLine", "<b>{bot}</b>: <b>{rock}</b> ({place}, {coords})"),
                     Map.entry("depositChunkTitle", "Янги бой кон топилди"),
@@ -416,6 +421,7 @@ public final class TelegramTexts {
                     Map.entry("botIdle", "Тўхтаган zZz"),
                     Map.entry("botIdleMin", "Тўхтаган zZz ({min} дақ)"),
                     Map.entry("botOffline", "Алоқа йўқ"),
+                    Map.entry("botNoEnergy", "Энергиясиз турибди"),
                     Map.entry("botCargo", "трюм {kg} кг"),
                     Map.entry("minedItem", "{item} {kg} кг ({rate}/соат)"),
                     Map.entry("minedItemTotal", "{item} {kg} кг"),
@@ -491,7 +497,8 @@ public final class TelegramTexts {
                     Map.entry("botCargoTitle", "Bot cargo full"),
                     Map.entry("botCargoLine", "<b>{bot}</b>: cargo <b>{cargo} kg</b> (limit {threshold} kg, {coords})"),
                     Map.entry("botEnergyTitle", "Bot out of energy"),
-                    Map.entry("botEnergyLine", "<b>{bot}</b>: energy <b>0</b> ({coords})"),
+                    Map.entry("botEnergyLine", "<b>{bot}</b> has stopped ({coords})"),
+                    Map.entry("botEnergyCargoLine", "<b>{bot}</b> has stopped with <b>{cargo}</b> kg on board ({coords})"),
                     Map.entry("depositBotTitle", "Bot near rich vein"),
                     Map.entry("depositBotLine", "<b>{bot}</b>: <b>{rock}</b> ({place}, {coords})"),
                     Map.entry("depositChunkTitle", "Rich deposit discovered"),
@@ -549,6 +556,7 @@ public final class TelegramTexts {
                     Map.entry("botIdle", "Idle zZz"),
                     Map.entry("botIdleMin", "Idle zZz ({min} min)"),
                     Map.entry("botOffline", "Offline"),
+                    Map.entry("botNoEnergy", "Stopped, out of energy"),
                     Map.entry("botCargo", "cargo {kg} kg"),
                     Map.entry("minedItem", "{item} {kg} kg ({rate}/h)"),
                     Map.entry("minedItemTotal", "{item} {kg} kg"),
@@ -985,9 +993,14 @@ public final class TelegramTexts {
                         "threshold", formatPrice(p.path("thresholdKg").asDouble(), l),
                         "coords", esc(coords));
             }
-            case "energy" -> "⚡ <b>" + text(l, "botEnergyTitle") + "</b>\n" + text(l, "botEnergyLine",
-                    "bot", esc(botName),
-                    "coords", esc(coords));
+            case "energy" -> "⚡ <b>" + text(l, "botEnergyTitle") + "</b>\n" + (p.path("cargoKg").isNumber()
+                    ? text(l, "botEnergyCargoLine",
+                            "bot", esc(botName),
+                            "cargo", formatPrice(p.path("cargoKg").asDouble(), l),
+                            "coords", esc(coords))
+                    : text(l, "botEnergyLine",
+                            "bot", esc(botName),
+                            "coords", esc(coords)));
             default -> null;
         };
         return body == null ? null : withLink(body, url, text(l, "openMap"));

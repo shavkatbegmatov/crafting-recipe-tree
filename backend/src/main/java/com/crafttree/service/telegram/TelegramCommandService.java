@@ -147,7 +147,7 @@ public class TelegramCommandService {
             return;
         }
         // nomlar va narxlar faqat kimdir qazayotgan bo'lsa olinadi
-        MiningContext mining = bots.stream().anyMatch(b -> activeExtraction(b) != null)
+        MiningContext mining = bots.stream().anyMatch(b -> activeExtraction(b, now) != null)
                 ? miningContext() : MiningContext.EMPTY;
         StringBuilder html = new StringBuilder(text(lang, "botsTitle", "n", bots.size()));
         int shown = 0;
@@ -176,9 +176,9 @@ public class TelegramCommandService {
     }
 
     /** Joriy qazish seansi: bot qazish qadami {@link GameBotLiveService#EXTRACTION_STALE_MS} ichida bo'lsa. */
-    static BotTelemetryDto.Extraction activeExtraction(GameBotTrackService.BotSummary b) {
+    static BotTelemetryDto.Extraction activeExtraction(GameBotTrackService.BotSummary b, Instant now) {
         BotTelemetryDto tel = b.telemetry();
-        if (tel == null || tel.extraction() == null || tel.extraction().items().isEmpty()) {
+        if (!isFresh(b.lastSeenAt(), now) || tel == null || tel.extraction() == null || tel.extraction().items().isEmpty()) {
             return null;
         }
         long seen = b.lastSeenAt() != null ? b.lastSeenAt().toEpochMilli() : tel.extraction().at();
@@ -186,6 +186,12 @@ public class TelegramCommandService {
     }
 
     static final int MAX_MINED_SHOWN = 4;
+    /** Bot shundan beri ko'rinmagan bo'lsa, oxirgi holati (qazish, harakat) endi to'g'ri emas — to'xtagan. */
+    static final Duration STATUS_FRESH = Duration.ofMinutes(3);
+
+    private static boolean isFresh(Instant lastSeenAt, Instant now) {
+        return lastSeenAt != null && Duration.between(lastSeenAt, now).compareTo(STATUS_FRESH) <= 0;
+    }
 
     private static String formatBotLine(GameBotTrackService.BotSummary b, String lang, Instant now,
                                         MiningContext mining) {
@@ -193,8 +199,8 @@ public class TelegramCommandService {
                 ? b.name()
                 : "Bot " + b.id().toString().substring(0, 8);
         BotTelemetryDto tel = b.telemetry();
-        BotTelemetryDto.Extraction ext = activeExtraction(b);
-        String statusText = formatBotStatus(tel, b.lastSeenAt(), lang);
+        BotTelemetryDto.Extraction ext = activeExtraction(b, now);
+        String statusText = formatBotStatus(tel, b.lastSeenAt(), now, lang);
         if (ext != null && tel != null && "mining".equals(tel.status())) {
             statusText += " · " + formatDuration(ext.at() - ext.startedAt());
         }
@@ -209,7 +215,8 @@ public class TelegramCommandService {
         }
         if (tel != null && tel.energy() != null) {
             long energy = Math.round(tel.energy());
-            metrics.add(energy <= 0 ? "⚡ <b>0!</b>" : "⚡ " + formatInt(energy));
+            metrics.add(BotTelemetryDto.outOfEnergy(tel.energy())
+                    ? "⚡ <b>" + formatInt(energy) + "!</b>" : "⚡ " + formatInt(energy));
         }
         if (!metrics.isEmpty()) {
             sb.append("\n").append(String.join(" · ", metrics));
@@ -301,9 +308,14 @@ public class TelegramCommandService {
                 : String.format(Locale.ROOT, "%02d:%02d", m, sec);
     }
 
-    private static String formatBotStatus(BotTelemetryDto tel, Instant lastSeenAt, String lang) {
+    private static String formatBotStatus(BotTelemetryDto tel, Instant lastSeenAt, Instant now, String lang) {
         if (tel == null || tel.status() == null) {
             return "⏸ " + text(lang, "botOffline");
+        }
+        if (!isFresh(lastSeenAt, now) && !"docked".equals(tel.status())) {
+            return BotTelemetryDto.outOfEnergy(tel.energy())
+                    ? "🪫 " + text(lang, "botNoEnergy")
+                    : "⏸ " + text(lang, "botOffline");
         }
         return switch (tel.status()) {
             case "docked" -> {

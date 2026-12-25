@@ -208,6 +208,24 @@ class GameBotLiveServiceTest {
         verify(botWatchService, atLeastOnce()).checkLive(eq(owner), anyList(), any());
     }
 
+    @Test
+    @DisplayName("energiya tugashi: 15 s kutilmay tekshiriladi; to'xtagan botning holati keyin ham ko'rinadi")
+    void outOfEnergyIsUrgent() {
+        ownedBy(1L);
+        service.ingest(owner, req(new Bot(botId, "Bot 2", now - 4000, 100, 100, null,
+                2000.0, null, 700.0, 319.0, null, null, false, 0)));
+        verify(botWatchService, times(1)).checkLive(eq(owner), anyList(), any());
+        service.ingest(owner, req(new Bot(botId, "Bot 2", now - 2000, 100, 100, null,
+                2000.0, null, 400.0, 319.0, null, null, false, 0)));
+        verify(botWatchService, times(1)).checkLive(eq(owner), anyList(), any());
+
+        service.ingest(owner, req(new Bot(botId, "Bot 2", now, 100, 100, null,
+                2001.0, null, 9.0, 319.0, null, null, false, 0)));
+        verify(botWatchService, times(2)).checkLive(eq(owner), anyList(), any());
+        assertThat(service.latest(1L).get(botId).telemetry().energy()).isEqualTo(9.0);
+        assertThat(GameBotLiveService.STATE_KEEP).isGreaterThan(GameBotLiveService.KEEP);
+    }
+
     private Bot cargo(long t, Double kg, List<CargoItem> items, Boolean full) {
         return new Bot(botId, "Bot 2", t, 100, 100, null, kg, items, 5000.0, 319.0, null, null, true, 2, null, full);
     }
