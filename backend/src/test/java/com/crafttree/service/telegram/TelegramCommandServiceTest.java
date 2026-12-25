@@ -148,6 +148,32 @@ class TelegramCommandServiceTest {
     }
 
     @Test
+    @DisplayName("/bots — soatlab jim turgan bot: energiyasiz qotgani aytiladi, eski «Добыча» ko'rsatilmaydi, yuki qoladi")
+    void botsShowsStoppedBots() throws Exception {
+        stubLinked("ru");
+        long stopped = NOW.minusSeconds(4 * 3600).toEpochMilli();
+        BotTelemetryDto.Extraction ext = new BotTelemetryDto.Extraction(stopped - 60_000L, stopped, List.of(
+                new BotTelemetryDto.ExtractionItem("Iridium", 68.7, 40.0, null)));
+        when(botTracks.summary(user)).thenReturn(List.of(
+                new GameBotTrackService.BotSummary(UUID.fromString("11111111-1111-1111-1111-111111111111"), "Bot 1",
+                        Instant.ofEpochMilli(stopped), 4587, 21064,
+                        new BotTelemetryDto(4006.0, List.of(), 7.0, 267.0, null, null, false, 0, "mining", stopped, ext)),
+                new GameBotTrackService.BotSummary(UUID.fromString("22222222-2222-2222-2222-222222222222"), "Bot 2",
+                        Instant.ofEpochMilli(stopped), 4599, 20910,
+                        new BotTelemetryDto(1266.0, List.of(), 90_000.0, 319.0, null, null, false, 0, "mining", stopped))));
+
+        commands.handleUpdate(update("/bots", "private"), NOW);
+
+        assertThat(captureReply())
+                .contains("<b>Bot 1</b> — 🪫 Стоит без энергии")
+                .contains("⚡ <b>7!</b>")
+                .contains("<b>Bot 2</b> — ⏸ Нет связи")
+                .contains("4\u00A0006")
+                .doesNotContain("Добыча");
+        verifyNoInteractions(marketService);
+    }
+
+    @Test
     @DisplayName("/bots — barcha holatlar (docked, mining, idle zZz, energy 0!, offline) va HTML ekranlash")
     void botsFormatsStatuses() throws Exception {
         stubLinked("ru");

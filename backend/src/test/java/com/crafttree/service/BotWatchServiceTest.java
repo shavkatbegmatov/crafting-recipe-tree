@@ -189,4 +189,32 @@ class BotWatchServiceTest {
                 NOW.plusSeconds(10))).isZero();
         assertThat(store).isEmpty();
     }
+
+    @Test
+    @DisplayName("energiya bir necha birlik qolib qotgan bot — xabar bir marta, yuki bilan; ishlayotgani bezovta qilmaydi")
+    void energyResidueCountsAsEmpty() throws Exception {
+        watch(null, null, true);
+        long nowMs = NOW.toEpochMilli();
+
+        // kam, lekin hali ishlayapti
+        assertThat(service.checkLive(user, List.of(bot(nowMs,
+                new BotTelemetryDto(2900.0, null, 4035.0, 319.0, null, null, false, 0, "mining", nowMs))),
+                NOW)).isZero();
+
+        // o'yin oxirgi marta 12 birlik bilan yuborgan va jim bo'lgan
+        assertThat(service.checkLive(user, List.of(bot(nowMs + 5000,
+                new BotTelemetryDto(3160.24, null, 12.0, 319.0, null, null, false, 0, "idle", nowMs + 5000))),
+                NOW.plusSeconds(25))).isEqualTo(1);
+        ArgumentCaptor<String> params = ArgumentCaptor.forClass(String.class);
+        verify(notificationService).notifyUser(eq(user), eq(NotificationType.BOT_ALERT), any(), any(), params.capture());
+        JsonNode json = new ObjectMapper().readTree(params.getValue());
+        assertThat(json.get("kind").asText()).isEqualTo("energy");
+        assertThat(json.get("energy").asDouble()).isEqualTo(12.0);
+        assertThat(json.get("cargoKg").asDouble()).isEqualTo(3160.24);
+
+        // egasi qaytib qimirlatdi, energiya 0 bo'ldi — takror xabar yo'q
+        assertThat(service.checkLive(user, List.of(bot(nowMs + 600_000,
+                new BotTelemetryDto(3160.24, null, 0.0, 319.0, null, null, false, 0, "idle", nowMs + 600_000))),
+                NOW.plusSeconds(600))).isZero();
+    }
 }

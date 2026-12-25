@@ -18,7 +18,7 @@ import { PROTOFLUID, protofluidForecast } from '../../utils/protofluid'
 import { hasMark, loadMarks, saveMarks, toggleMark } from '../../utils/mapMarks'
 import type { CellRect, MapMark } from '../../utils/mapMarks'
 import {
-  botHeading, botIdleMinutes, buildAnimPath, formatBotCargo, formatCoord, isBotLive, polylineAt, trackAlpha,
+  botHeading, botIdleMinutes, buildAnimPath, formatBotCargo, formatCoord, isBotLive, outOfEnergy, polylineAt, trackAlpha,
   trackSegments,
 } from '../../utils/mapBots'
 import { humanizeCode, intlLocale, relativeTime } from '../../utils/market'
@@ -600,7 +600,8 @@ export default function GameMapCanvas({
 
         if (x < -160 || y < -30 || x > size.w + 30 || y > size.h + 30) continue
         if (live) busy = true
-        drawBot(ctx, x, y, b, state.heading ?? botHeading(b.points, b.pos), live, b.id === follow, pulse)
+        drawBot(ctx, x, y, b, state.heading ?? botHeading(b.points, b.pos), live, !history && outOfEnergy(b.telemetry),
+          b.id === follow, pulse)
       }
 
       if (target) {
@@ -783,7 +784,9 @@ export default function GameMapCanvas({
     const wall = Date.now()
     const locale = intlLocale(i18n.language)
     const liveBot = !history && isBotLive(nearBot.lastSeenAt, wall)
-    const tel = liveBot ? nearBot.telemetry : null
+    // to'xtagan botning oxirgi yuki va energiyasi ham ko'rinadi, holati (qazish, zZz) — faqat jonlisiniki
+    const lastTel = history ? null : nearBot.telemetry
+    const tel = liveBot ? lastTel : null
     const idleMin = tel ? botIdleMinutes(tel, wall) : null
     const titleParts = [nearBot.label]
     if (tel?.status === 'docked') titleParts.push(tel.baseName || t('map.botStatus.docked'))
@@ -794,8 +797,8 @@ export default function GameMapCanvas({
       titleParts.push(formatMiningDuration(miningElapsed(mining, wall, true)))
     }
     const subParts: string[] = []
-    if (tel?.cargoKg != null) subParts.push(`${t('map.botStatus.cargo')}: ${formatBotCargo(tel.cargoKg, locale)} ${t('map.botStatus.kg')}`)
-    if (tel?.energy != null && tel.energy <= 0) subParts.push(t('map.botStatus.noEnergy'))
+    if (lastTel?.cargoKg != null) subParts.push(`${t('map.botStatus.cargo')}: ${formatBotCargo(lastTel.cargoKg, locale)} ${t('map.botStatus.kg')}`)
+    if (outOfEnergy(lastTel)) subParts.push(t('map.botStatus.noEnergy'))
     if (nearBot.lastSeenAt) subParts.push(t('map.botLastSeen', { time: relativeTime(nearBot.lastSeenAt, locale) }))
     const minedNow = mining?.active.slice(0, 4).map((i) => {
       const name = oreName(i.code)
@@ -960,7 +963,7 @@ export default function GameMapCanvas({
 /** Bot belgisi: jonli halqa, yo'nalish strelkasi, tana va nom yorlig'i. */
 function drawBot(
   ctx: CanvasRenderingContext2D, x: number, y: number, b: CanvasBot, heading: number | null,
-  live: boolean, followed: boolean, pulse: number,
+  live: boolean, noEnergy: boolean, followed: boolean, pulse: number,
 ) {
   if (live) {
     ctx.beginPath()
@@ -1002,8 +1005,7 @@ function drawBot(
   ctx.fill()
 
   const isIdle = live && b.telemetry?.status === 'idle'
-  const noEnergy = live && b.telemetry?.energy === 0
-  const pillLabel = `${b.label}${isIdle ? ' · zZz' : ''}${noEnergy ? ' ⚡0' : ''}`
+  const pillLabel = `${b.label}${isIdle ? ' · zZz' : ''}${noEnergy ? ' ⚡' : ''}`
 
   ctx.font = '600 11px system-ui, sans-serif'
   ctx.textBaseline = 'middle'

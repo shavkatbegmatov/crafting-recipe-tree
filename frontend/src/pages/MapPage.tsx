@@ -28,7 +28,7 @@ import { CELL_GROUPS, CHUNK, SPACE_COLOR, codesMask, isSpace, nearColor, rgbCss,
 import type { MapMode } from '../utils/mapCells'
 import {
   BOT_PERIODS, DEFAULT_BOT_PERIOD, botCargoValue, botColor, botFocus, botIdleMinutes, botLabel,
-  botPosition, formatBotCargo, formatCoord, isBotLive, parseBotPeriod, withLive,
+  botPosition, formatBotCargo, formatCoord, isBotLive, outOfEnergy, parseBotPeriod, withLive,
 } from '../utils/mapBots'
 import { botMining, cargoPartial } from '../utils/botMining'
 import type { DepositCluster } from '../utils/mapDeposits'
@@ -604,7 +604,7 @@ export default function MapPage() {
                   </p>
                 ) : (
                   <>
-                    <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-0.5">
+                    <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-x-4 gap-y-0.5">
                       {allBots.map((b) => {
                         const shown = !hiddenBots.has(b.id)
                         const isLive = isBotLive(b.lastSeenAt, now)
@@ -614,14 +614,16 @@ export default function MapPage() {
                         const following = follow === b.id
                         const sat = b.pos ? satelliteAtCell(b.pos[0], b.pos[1]) : null
                         const where = sat ? satelliteName(sat, lang) : null
-                        const tel = isLive ? b.telemetry : null
-                        const idleMin = tel ? botIdleMinutes(tel, now) : null
+                        // to'xtagan bot ham oxirgi yuki va energiyasi bilan ko'rinadi; qazish va zZz — faqat jonlisida
+                        const tel = b.telemetry
+                        const noEnergy = outOfEnergy(tel)
+                        const idleMin = isLive && tel ? botIdleMinutes(tel, now) : null
                         const cargoOpen = expandedCargo === b.id
                         const cargoItems = tel?.cargo?.filter((c) => c.amount > 0) ?? []
                         const cargoSales = sellCargo(cargoItems)
                         const bestSale = cargoSales[0]
                         const partial = tel != null && cargoPartial(tel)
-                        const mining = tel ? botMining(tel, b.lastSeenAt ? Date.parse(b.lastSeenAt) : null) : null
+                        const mining = isLive && tel ? botMining(tel, b.lastSeenAt ? Date.parse(b.lastSeenAt) : null) : null
                         return (
                           <li key={b.id} className="space-y-0.5">
                             <div className="flex items-center gap-0.5">
@@ -708,7 +710,7 @@ export default function MapPage() {
                                 </button>
                               )}
                             </div>
-                            {tel && (mining || tel.cargoKg != null || tel.energy === 0) && (
+                            {tel && (mining || tel.cargoKg != null || noEnergy) && (
                               <div className="pl-6 pr-1 pb-0.5 space-y-1">
                                 {mining && (
                                   <BotMiningInfo
@@ -721,7 +723,7 @@ export default function MapPage() {
                                     locale={locale}
                                   />
                                 )}
-                                {(tel.cargoKg != null || tel.energy === 0) && (
+                                {(tel.cargoKg != null || noEnergy) && (
                                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-skin-muted">
                                   {tel.cargoKg != null && (
                                     cargoItems.length > 0 ? (
@@ -754,9 +756,9 @@ export default function MapPage() {
                                       </span>
                                     )
                                   )}
-                                  {tel.energy === 0 && (
+                                  {noEnergy && (
                                     <span className="inline-flex items-center gap-0.5 text-red-400 font-medium">
-                                      <Zap size={10} /> 0
+                                      <Zap size={10} className="shrink-0" /> {t('map.botStatus.noEnergy')}
                                     </span>
                                   )}
                                 </div>

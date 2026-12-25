@@ -169,17 +169,17 @@ public class BotWatchService {
                 }
             }
 
-            // 3. Energiya tugashi (energy == 0)
+            // 3. Energiya tugashi (qoldig'i harakatga yetmaydi)
             boolean watchEnergy = Boolean.TRUE.equals(watch.getLowEnergy());
             Double energy = tel != null ? tel.energy() : null;
-            boolean energyActive = watchEnergy && !docked && energy != null && energy <= 0.0;
+            boolean energyActive = watchEnergy && !docked && BotTelemetryDto.outOfEnergy(energy);
             boolean energyCleared = docked || !watchEnergy || (energy != null && energy > ENERGY_CLEAR_THRESHOLD);
             String energyKey = b.id() + "|energy";
             if (energyActive) {
                 if (!hits.containsKey(energyKey)) {
                     hitRepository.save(hit(owner.getId(), b, "energy", nowLocal));
                     notificationService.notifyUser(owner, NotificationType.BOT_ALERT, null, link,
-                            energyParams(b, botName, energy));
+                            energyParams(b, botName, energy, cargoKg));
                     sent++;
                 }
             } else if (energyCleared) {
@@ -209,9 +209,12 @@ public class BotWatchService {
         return json(m);
     }
 
-    private static String energyParams(MapBotsLiveDto.Bot b, String botName, double energy) {
+    private static String energyParams(MapBotsLiveDto.Bot b, String botName, double energy, Double cargoKg) {
         Map<String, Object> m = baseParams(b, botName, "energy");
         m.put("energy", energy);
+        if (cargoKg != null && cargoKg > 0.0) {
+            m.put("cargoKg", cargoKg);
+        }
         return json(m);
     }
 

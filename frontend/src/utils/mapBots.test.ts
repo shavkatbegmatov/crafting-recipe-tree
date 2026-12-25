@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import type { BotTrackPoint, MapBot } from '../api/map'
 import {
   BOT_COLORS, DEFAULT_BOT_PERIOD, applyLive, botCargoValue, botColor, botFocus, botHeading, botIdleMinutes,
-  botLabel, botPosition, buildAnimPath, formatBotCargo, formatCoord, isBotLive, mergeLiveTrack,
+  botLabel, botPosition, buildAnimPath, formatBotCargo, formatCoord, isBotLive, mergeLiveTrack, outOfEnergy,
   parseBotPeriod, polylineAt, trackAlpha, trackSegments, withLive,
 } from './mapBots'
 
@@ -17,6 +17,13 @@ const bot = (over: Partial<MapBot> = {}): MapBot => ({
 })
 
 describe('mapBots', () => {
+  it('energiyasi tugagan: aniq 0 shart emas — qotgan botda bir necha birlik qoladi', () => {
+    expect([0, 1, 12, 100].map((energy) => outOfEnergy({ energy }))).toEqual([true, true, true, true])
+    expect(outOfEnergy({ energy: 4035 })).toBe(false)
+    expect(outOfEnergy({ energy: null })).toBe(false)
+    expect(outOfEnergy(undefined)).toBe(false)
+  })
+
   it('davr: faqat ruxsat etilgan qiymatlar, aks holda 24 soat', () => {
     expect(parseBotPeriod('6')).toBe(6)
     expect(parseBotPeriod('168')).toBe(168)

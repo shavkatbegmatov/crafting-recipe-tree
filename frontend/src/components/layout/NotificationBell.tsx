@@ -144,6 +144,9 @@ export function notificationText(
         coords,
       })
     }
+    if (typeof p.cargoKg === 'number') {
+      return t('notification.type.BOT_ALERT_ENERGY_CARGO', { bot, cargo: formatPrice(p.cargoKg, locale), coords })
+    }
     return t('notification.type.BOT_ALERT_ENERGY', { bot, coords })
   }
   if (n.type === 'MAP_DEPOSIT_ALERT') {

@@ -972,6 +972,7 @@
       "BOT_ALERT_IDLE": "{{bot}} {{minutes}} дақиқадан бери ҳаракатсиз ({{coords}})",
       "BOT_ALERT_CARGO": "{{bot}}: трюм {{cargo}} кг (чегара {{threshold}} кг, {{coords}})",
       "BOT_ALERT_ENERGY": "{{bot}}: энергия тугади ({{coords}})",
+      "BOT_ALERT_ENERGY_CARGO": "{{bot}}: энергия тугади, трюмида {{cargo}} кг ({{coords}})",
       "MAP_DEPOSIT_BOT": "{{bot}} бой кон ёнида: {{rock}} ({{place}}, {{coords}})",
       "MAP_DEPOSIT_CHUNK": "Янги бой кон топилди: {{rock}} ({{place}}, {{coords}})",
       "MAP_PROTOFLUID_BOT": "Протофлюид: бу ерда янги жинс ҳосил бўлмоқда, {{bot}} ёнида ({{place}}, {{coords}})",
@@ -2024,17 +2025,17 @@
     "idleUnit": "дақ",
     "cargoLabel": "Трюм",
     "cargoUnit": "кг",
-    "lowEnergy": "Энергия = 0",
+    "lowEnergy": "Энергия тугади",
     "enable": "Ёқиш",
     "save": "Сақлаш",
     "disable": "Ўчириш",
     "savedToast": "Бот билдиришномалари сақланди",
     "disabledToast": "Бот билдиришномалари ўчирилди",
-    "hint": "Recorder ёқилган пайтда бот фазода ҳаракатсиз қолса, трюми тўлса ёки энергияси 0 га тушса сайтда ва Telegram'да хабар келади (базадаги ботлар безовта қилмайди).",
+    "hint": "Recorder ёқилган пайтда бот фазода ҳаракатсиз қолса, трюми тўлса ёки энергияси тугаб тўхтаса сайтда ва Telegram'да хабар келади (базадаги ботлар безовта қилмайди).",
     "needOne": "Камида битта шартни белгиланг",
     "summaryIdle": "тўхташ ≥ {{min}} дақ",
     "summaryCargo": "трюм ≥ {{kg}} кг",
-    "summaryEnergy": "энергия = 0"
+    "summaryEnergy": "энергия тугади"
   },
   "command": {
     "trigger": "Қидирув",

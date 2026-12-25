@@ -65,6 +65,16 @@ const GAP_MS = 60_000
 /** Sahifa ochiq turganda yig'iladigan jonli nuqtalar chegarasi (bitta bot uchun). */
 export const LIVE_TRAIL_MAX = 3000
 
+/**
+ * Energiya shundan kam qolsa — bot energiyasiz (backend'dagi `BotTelemetryDto.OUT_OF_ENERGY` bilan bir xil):
+ * navbatdagi qadamga yetmaydigan bir necha birlik qoldiq bilan qotib qoladi, aniq 0 bo'lishi shart emas.
+ */
+export const OUT_OF_ENERGY = 100
+
+export function outOfEnergy(tel: { energy?: number | null } | null | undefined): boolean {
+  return tel?.energy != null && tel.energy <= OUT_OF_ENERGY
+}
+
 export function isBotLive(lastSeenAt: string | null, now = Date.now()): boolean {
   return !!lastSeenAt && now - Date.parse(lastSeenAt) <= LIVE_MS
 }

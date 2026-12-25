@@ -283,4 +283,32 @@ class GameBotTrackServiceTest {
         verify(jdbc, never()).query(startsWith("SELECT p.bot_id"), any(RowCallbackHandler.class), any(), any());
         verifyNoMoreInteractions(liveService);
     }
+
+    @Test
+    @DisplayName("summary: to'xtagan bot oxirgi holati bilan; bot keyin ham yurgan bo'lsa eski yuki ko'rsatilmaydi")
+    @SuppressWarnings("unchecked")
+    void summaryKeepsLastStateOnlyWhileActual() throws Exception {
+        long stopped = now - 4 * 3600_000L;
+        BotTelemetryDto tel = new BotTelemetryDto(4006.0, List.of(), 7.0, 267.0, null, null, false, 0, "mining", stopped);
+        when(liveService.latest(1L)).thenReturn(Map.of(
+                botId, new MapBotsLiveDto.Bot(botId, "Bot 1", stopped, 4587, 21064, List.of(), tel)));
+        Instant[] dbSeen = {Instant.ofEpochMilli(stopped + 30_000)};
+        when(jdbc.query(startsWith("SELECT id, name"), any(RowMapper.class), eq(1L))).thenAnswer(inv -> {
+            RowMapper<GameBotTrackService.BotSummary> mapper = inv.getArgument(1);
+            ResultSet rs = mock(ResultSet.class);
+            when(rs.getObject(1, UUID.class)).thenReturn(botId);
+            when(rs.getString(2)).thenReturn("Bot 1");
+            when(rs.getTimestamp(3)).thenReturn(Timestamp.from(dbSeen[0]));
+            when(rs.getObject(4)).thenReturn(4587);
+            when(rs.getObject(5)).thenReturn(21064);
+            return List.of(mapper.mapRow(rs, 0));
+        });
+
+        assertThat(service.summary(uploader)).singleElement()
+                .satisfies(b -> assertThat(b.telemetry()).isEqualTo(tel));
+
+        dbSeen[0] = Instant.ofEpochMilli(now - 60_000);
+        assertThat(service.summary(uploader)).singleElement()
+                .satisfies(b -> assertThat(b.telemetry()).isNull());
+    }
 }

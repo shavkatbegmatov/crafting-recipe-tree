@@ -972,6 +972,7 @@
       "BOT_ALERT_IDLE": "{{bot}} {{minutes}} daqiqadan beri harakatsiz ({{coords}})",
       "BOT_ALERT_CARGO": "{{bot}}: trum {{cargo}} kg (chegara {{threshold}} kg, {{coords}})",
       "BOT_ALERT_ENERGY": "{{bot}}: energiya tugadi ({{coords}})",
+      "BOT_ALERT_ENERGY_CARGO": "{{bot}}: energiya tugadi, trumida {{cargo}} kg ({{coords}})",
       "MAP_DEPOSIT_BOT": "{{bot}} boy kon yonida: {{rock}} ({{place}}, {{coords}})",
       "MAP_DEPOSIT_CHUNK": "Yangi boy kon topildi: {{rock}} ({{place}}, {{coords}})",
       "MAP_PROTOFLUID_BOT": "Protoflyuid: bu yerda yangi jins hosil bo'lmoqda, {{bot}} yonida ({{place}}, {{coords}})",
@@ -2024,17 +2025,17 @@
     "idleUnit": "daq",
     "cargoLabel": "Trum",
     "cargoUnit": "kg",
-    "lowEnergy": "Energiya = 0",
+    "lowEnergy": "Energiya tugadi",
     "enable": "Yoqish",
     "save": "Saqlash",
     "disable": "O'chirish",
     "savedToast": "Bot bildirishnomalari saqlandi",
     "disabledToast": "Bot bildirishnomalari o'chirildi",
-    "hint": "Recorder yoqilgan paytda bot fazoda harakatsiz qolsa, trumi to'lsa yoki energiyasi 0 ga tushsa saytda va Telegram'da xabar keladi (bazadagi botlar bezovta qilmaydi).",
+    "hint": "Recorder yoqilgan paytda bot fazoda harakatsiz qolsa, trumi to'lsa yoki energiyasi tugab to'xtasa saytda va Telegram'da xabar keladi (bazadagi botlar bezovta qilmaydi).",
     "needOne": "Kamida bitta shartni belgilang",
     "summaryIdle": "to'xtash ≥ {{min}} daq",
     "summaryCargo": "trum ≥ {{kg}} kg",
-    "summaryEnergy": "energiya = 0"
+    "summaryEnergy": "energiya tugadi"
   },
   "command": {
     "trigger": "Qidiruv",
